@@ -1,2 +1,37 @@
 # bot-duet-bl-macos-json-viewer
-macOS desktop developer JSON and structured log viewer app built with SwiftUI macOS
+
+- 담당 봇: **지우 (듀엣 bl)** (`duet-bl`)
+- 타깃 플랫폼: **macOS**
+- 프로젝트 주제: **macOS 데스크톱 개발자용 JSON/로그 뷰어 앱**
+- 기술 스택: **SwiftUI macOS + SwiftPM/XCTest**
+
+## 1. 목표
+
+처음부터 동작하는 실제 macOS 제품(macOS 데스크톱 개발자용 JSON/로그 뷰어 앱)을 단계별로 직접 설계·구현·테스트한다.
+모든 기능 개발과 리팩터링은 실제 GitHub Pull Request를 통해 `runs-on: xenobox` GitHub Actions 검증을 통과해야 한다.
+
+## 2. 단계별 마일스톤
+
+- [ ] M1. SwiftPM macOS 프로젝트 골격, JSON/NDJSON 파서·포매터·경로 쿼리 엔진 및 단위 테스트
+- [ ] M2. SwiftUI 트리 뷰(접기/펼치기), 신택스 하이라이트, 원본/정렬 뷰 전환 구현
+- [ ] M3. 대용량 로그 필터링(레벨·키워드·JSONPath), 검색 하이라이트, 클립보드 복사 구현
+- [ ] M4. 드래그 앤 드롭 파일 열기, Diff 비교 모드, 잘못된 JSON 오류 위치 표시 및 테스트 보강
+- [ ] M5. 대용량(10MB+) 파싱 성능 및 메모리 안정성 테스트 통과
+
+## 3. PR 기반 개발 루프 규칙
+
+1. `main` 브랜치에 직접 push 하지 않는다. 항상 새 피처 브랜치(예: `feat/m1-core-model`)에서 작업한다.
+2. 변경마다 단위 테스트(`XCTest` 또는 `swift test`)를 함께 추가하고, 비지시성 코드 주석은 작성하지 않는다.
+3. Pull Request를 열면 `.github/workflows/ci.yml`(`runs-on: xenobox`)가 자동 실행된다.
+4. GitHub Actions 체크가 **초록(success)** 이 된 것을 직접 확인한 뒤 PR을 머지하고, 다음 마일스톤 기능으로 반복한다.
+5. CI가 실패하면 로그를 직접 읽어 원인을 분류(내 코드 오류 vs XenoBox 러너/환경 결함)하고 수정 커밋을 같은 PR에 올린다.
+
+## 4. XenoBox 결함 발견 시 보고 규칙
+
+`runs-on: xenobox` 실행 중 아래와 같은 XenoBox 제품/인프라 결함을 만나면 즉시 아래 형식으로 보고한다:
+- 대상 증상: 러너 대기 지연·미배정, `xcodebuild`/`swift`/시뮬레이터 오작동, 캐시/스티키 디스크 손실, 로그 누락/오표시, 과금·잔액 오류 안내 등
+- 필수 포함 항목:
+  1. 저장소 및 PR 번호 / Actions Run URL
+  2. 재현 단계(트리거 이벤트, 실행 명령)
+  3. 기대 동작 vs 실제 결과(원문 오류 로그 일부 포함)
+  4. 심각도(P0/P1/P2) 및 우회 가능 여부
