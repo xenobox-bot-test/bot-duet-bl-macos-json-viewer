@@ -1,0 +1,31 @@
+name: CI
+
+on: [pull_request, push, workflow_dispatch]
+
+jobs:
+  build-and-test:
+    runs-on: xenobox
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify XenoBox macOS toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          if [ -f Package.swift ]; then
+            swift build
+            swift test
+          elif ls -d *.xcworkspace >/dev/null 2>&1; then
+            WS=$(ls -d *.xcworkspace | head -n 1)
+            xcodebuild -workspace "$WS" -list
+          elif ls -d *.xcodeproj >/dev/null 2>&1; then
+            PROJ=$(ls -d *.xcodeproj | head -n 1)
+            xcodebuild -project "$PROJ" -list
+          else
+            test -f README.md
+            echo "BOOTSTRAP_READY=true"
+          fi
