@@ -20,8 +20,8 @@ struct ParsedContent: Sendable {
     let entries: [LogEntry]?
     let levelCounts: [LogLevel: Int]
 
-    var document: ViewerDocument? {
-        entries.map { .lines($0.map(\.record)) } ?? value.map(ViewerDocument.json)
+    var comparisonSource: ComparisonSource? {
+        entries.map(ComparisonSource.entries) ?? value.map(ComparisonSource.value)
     }
 
     private static let whitespace: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
@@ -65,22 +65,6 @@ struct ParsedContent: Sendable {
             outline = nil
             entries = nil
             levelCounts = [:]
-        }
-    }
-}
-
-private struct ReplacedContent: Sendable {
-    private static let delay = Duration.seconds(1)
-
-    let value: JSONValue?
-    let outline: TreeOutline?
-    let entries: [LogEntry]?
-
-    func releaseInBackground() {
-        guard value != nil || entries != nil else { return }
-        Task.detached(priority: .utility) {
-            try? await Task.sleep(for: Self.delay)
-            withExtendedLifetime(self) {}
         }
     }
 }
@@ -269,20 +253,18 @@ public final class DocumentModel {
     }
 
     public func compare(with url: URL) async {
-        guard let root = document?.rootValue else { return }
+        guard hasDocument else { return }
         do {
             guard let content = try await load(url)?.content else { return }
-            let comparison = try await Task.detached {
-                guard let other = content.document?.rootValue else {
+            guard let source = comparisonSource else { return }
+            let (other, diff) = try await Task.detached {
+                guard let other = content.comparisonSource?.root else {
                     throw ComparisonError.unreadable(content.error)
                 }
-                return Comparison(
-                    title: url.lastPathComponent,
-                    other: other,
-                    diff: JSONDiff(left: root, right: other)
-                )
+                return (other, JSONDiff(left: source.root, right: other))
             }.value
-            self.comparison = comparison
+            comparison?.releaseInBackground()
+            comparison = Comparison(title: url.lastPathComponent, other: other, diff: diff)
             isComparisonStale = false
             mode = .diff
             fileError = nil
@@ -309,6 +291,10 @@ public final class DocumentModel {
         }
     }
 
+    private var comparisonSource: ComparisonSource? {
+        log.map { ComparisonSource.entries($0.entries) } ?? jsonValue.map(ComparisonSource.value)
+    }
+
     private func refreshComparison() {
         isComparisonStale = true
         runComparison()
@@ -316,14 +302,15 @@ public final class DocumentModel {
 
     private func runComparison() {
         guard mode == .diff, isComparisonStale, comparisonTask == nil else { return }
-        guard let comparison, let root = document?.rootValue else { return }
+        guard let comparison, let source = comparisonSource else { return }
         isComparisonStale = false
         comparisonTask = Task { [weak self] in
-            let diff = await Task.detached { JSONDiff(left: root, right: comparison.other) }.value
+            let other = comparison.other
+            let diff = await Task.detached { JSONDiff(left: source.root, right: other) }.value
             guard let self else { return }
             comparisonTask = nil
-            if self.comparison?.id == comparison.id, !isComparisonStale {
-                self.comparison?.diff = diff
+            if self.comparison === comparison, !isComparisonStale {
+                comparison.show(diff)
             }
             runComparison()
         }

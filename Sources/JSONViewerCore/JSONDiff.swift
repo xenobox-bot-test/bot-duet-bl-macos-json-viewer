@@ -14,13 +14,18 @@ public struct JSONChange: Identifiable, Hashable, Sendable {
 
 public struct JSONDiff: Hashable, Sendable {
     public private(set) var changes: [JSONChange] = []
+    private var counts: [JSONChange.Kind: Int] = [:]
 
     public init(left: JSONValue, right: JSONValue) {
         compare(left, right, at: .root)
     }
 
     public func count(of kind: JSONChange.Kind) -> Int {
-        changes.reduce(0) { $0 + ($1.kind == kind ? 1 : 0) }
+        counts[kind, default: 0]
+    }
+
+    public func changes(hiding kinds: Set<JSONChange.Kind>) -> [JSONChange] {
+        kinds.isEmpty ? changes : changes.filter { !kinds.contains($0.kind) }
     }
 
     private mutating func record(
@@ -29,6 +34,7 @@ public struct JSONDiff: Hashable, Sendable {
         left: JSONValue?,
         right: JSONValue?
     ) {
+        counts[kind, default: 0] += 1
         changes.append(JSONChange(id: changes.count, kind: kind, location: location, left: left, right: right))
     }
 

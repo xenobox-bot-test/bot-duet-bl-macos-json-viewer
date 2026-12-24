@@ -22,8 +22,8 @@ final class OpeningPerformanceTests: XCTestCase {
         return url
     }
 
-    private func documentFile() throws -> URL {
-        let records = LargeInput.document.dropFirst(2).dropLast(2)
+    private func documentFile(_ document: Data = LargeInput.document) throws -> URL {
+        let records = document.dropFirst(2).dropLast(2)
         let separator = Data(",\n".utf8)
         let parts = (0..<Self.copies).flatMap { $0 == 0 ? [records] : [separator, records] }
         return try file("huge.json", [Data("[\n".utf8)] + parts + [Data("\n]".utf8)])
@@ -138,6 +138,57 @@ final class OpeningPerformanceTests: XCTestCase {
 
     func testOpensLargeDocumentAsFormatted() async throws {
         try await measureOpening(try file("large.json", [LargeInput.document]), mode: .formatted)
+    }
+
+    private func edited(_ data: Data) -> Data {
+        Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"tags\":[\"api\"", with: "\"tags\":[\"app\"").utf8)
+    }
+
+    private func measureComparing(_ name: String, _ url: URL, with other: URL) async throws {
+        let model = DocumentModel()
+        await model.open(url)
+        let window = showWindow(model)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(500))
+        let monitor = StallMonitor()
+        let start = ContinuousClock.now
+        await model.compare(with: other)
+        let compared = start.duration(to: .now)
+        try await Task.sleep(for: .milliseconds(1_000))
+        let firstStall = await monitor.stop()
+        let replacing = StallMonitor()
+        await model.compare(with: other)
+        try await Task.sleep(for: .milliseconds(1_000))
+        let secondStall = await replacing.stop()
+        let filtering = StallMonitor()
+        for isHidden in [true, false] {
+            model.comparison?.setHidden(isHidden, .changed)
+            await model.comparison?.waitForFilter()
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let filterStall = await filtering.stop()
+        Measurement.report(
+            "compare \(name) with \(model.comparison?.diff.changes.count ?? 0) changes",
+            "ready \(compared), longest stall \(firstStall), when replacing \(secondStall), when filtering \(filterStall), \(monitor.stalls), \(replacing.stalls)"
+        )
+        XCTAssertEqual(model.comparison?.diff.changes.count, LargeInput.recordCount * Self.copies)
+        XCTAssertLessThan(firstStall, .seconds(Self.longestStall))
+        XCTAssertLessThan(secondStall, .seconds(Self.longestStall))
+        XCTAssertLessThan(filterStall, .seconds(Self.longestStall))
+    }
+
+    func testComparesHugeDocumentsWithoutStalling() async throws {
+        try await measureComparing(
+            "documents", try documentFile(), with: try documentFile(edited(LargeInput.document))
+        )
+    }
+
+    func testComparesHugeLogsWithoutStalling() async throws {
+        try await measureComparing(
+            "logs",
+            try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies)),
+            with: try file("other.log", Array(repeating: edited(LargeInput.lines), count: Self.copies))
+        )
     }
 
     func testCancelStopsQuickly() async throws {

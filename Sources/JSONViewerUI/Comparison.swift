@@ -1,11 +1,77 @@
 import Foundation
 import JSONViewerCore
+import Observation
 
-struct Comparison: Identifiable, Sendable {
-    let id = UUID()
+enum ComparisonSource: Sendable {
+    case value(JSONValue)
+    case entries([LogEntry])
+
+    var root: JSONValue {
+        switch self {
+        case .value(let value):
+            return value
+        case .entries(let entries):
+            return ViewerDocument.lines(entries.map(\.record)).rootValue
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class Comparison {
     let title: String
     let other: JSONValue
-    var diff: JSONDiff
+
+    private(set) var hiddenKinds: Set<JSONChange.Kind> = []
+    private(set) var listRevision = 0
+
+    @ObservationIgnored private(set) var diff: JSONDiff
+    @ObservationIgnored private(set) var visibleChanges: [JSONChange]
+    @ObservationIgnored private var filterTask: Task<Void, Never>?
+
+    init(title: String, other: JSONValue, diff: JSONDiff) {
+        self.title = title
+        self.other = other
+        self.diff = diff
+        visibleChanges = diff.changes
+    }
+
+    func show(_ diff: JSONDiff) {
+        ReplacedContent(diff: self.diff).releaseInBackground()
+        self.diff = diff
+        updateVisibleChanges()
+    }
+
+    func setHidden(_ isHidden: Bool, _ kind: JSONChange.Kind) {
+        if isHidden {
+            hiddenKinds.insert(kind)
+        } else {
+            hiddenKinds.remove(kind)
+        }
+        updateVisibleChanges()
+    }
+
+    func waitForFilter() async {
+        await filterTask?.value
+    }
+
+    func releaseInBackground() {
+        filterTask?.cancel()
+        ReplacedContent(value: other, diff: diff, changes: visibleChanges).releaseInBackground()
+    }
+
+    private func updateVisibleChanges() {
+        filterTask?.cancel()
+        let diff = diff
+        let hiddenKinds = hiddenKinds
+        filterTask = Task { [weak self] in
+            let changes = await Task.detached { diff.changes(hiding: hiddenKinds) }.value
+            guard !Task.isCancelled, let self else { return }
+            ReplacedContent(changes: visibleChanges).releaseInBackground()
+            visibleChanges = changes
+            listRevision += 1
+        }
+    }
 }
 
 enum ComparisonError: LocalizedError {

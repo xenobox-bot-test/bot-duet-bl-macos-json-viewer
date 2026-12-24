@@ -116,6 +116,18 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(model.log?.levelCounts, [.info: 1, .error: 1, .warning: 1])
     }
 
+    func testRendersDiff() async throws {
+        let model = DocumentModel(text: sample)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data(sample.replacingOccurrences(of: "12.5", with: "80").replacingOccurrences(of: "null", with: "\"지우\"").utf8)
+            .write(to: url)
+        await model.compare(with: url)
+        let view = try render(ContentView(model: model), name: "diff")
+        let table = try XCTUnwrap(descendant(NSTableView.self, of: view))
+        XCTAssertEqual(table.numberOfRows, 2)
+    }
+
     func testRendersLoading() throws {
         let model = DocumentModel(text: sample)
         let loading = FileLoading(url: URL(fileURLWithPath: "/logs/production-2026-12-24.json"))

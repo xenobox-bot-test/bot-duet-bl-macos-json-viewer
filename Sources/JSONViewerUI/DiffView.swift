@@ -1,16 +1,9 @@
+import AppKit
 import JSONViewerCore
 import SwiftUI
 
 struct DiffView: View {
     let comparison: Comparison
-    @State private var hiddenKinds: Set<JSONChange.Kind> = []
-    @State private var selection: JSONChange.ID?
-
-    private var visibleChanges: [JSONChange] {
-        hiddenKinds.isEmpty
-            ? comparison.diff.changes
-            : comparison.diff.changes.filter { !hiddenKinds.contains($0.kind) }
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,13 +12,7 @@ struct DiffView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
-                ForEach(JSONChange.Kind.allCases, id: \.self) { kind in
-                    Toggle(isOn: visibility(of: kind)) {
-                        Text("\(kind.rawValue.capitalized) \(comparison.diff.count(of: kind))")
-                    }
-                    .toggleStyle(.button)
-                    .tint(kind.color)
-                }
+                counts(revision: comparison.listRevision)
             }
             .controlSize(.small)
             .padding(8)
@@ -33,93 +20,194 @@ struct DiffView: View {
             if comparison.diff.changes.isEmpty {
                 ContentUnavailableView("No differences", systemImage: "equal.circle")
             } else {
-                table
+                DiffTableView(comparison: comparison, revision: comparison.listRevision)
             }
         }
     }
 
-    private var table: some View {
-        Table(visibleChanges, selection: $selection) {
-            TableColumn("Change") { change in
-                Label(change.kind.rawValue.capitalized, systemImage: change.kind.symbol)
-                    .foregroundStyle(change.kind.color)
+    private func counts(revision: Int) -> some View {
+        ForEach(JSONChange.Kind.allCases, id: \.self) { kind in
+            Toggle(isOn: Binding(
+                get: { !comparison.hiddenKinds.contains(kind) },
+                set: { comparison.setHidden(!$0, kind) }
+            )) {
+                Text("\(kind.rawValue.capitalized) \(comparison.diff.count(of: kind))")
             }
-            .width(min: 80, ideal: 90, max: 110)
-            TableColumn("Path") { change in
-                Text(change.location.description)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(change.location.description)
-            }
-            TableColumn("Before") { change in
-                DiffValueText(value: change.left)
-            }
-            TableColumn("After") { change in
-                DiffValueText(value: change.right)
-            }
+            .toggleStyle(.button)
+            .tint(Color(nsColor: kind.color))
         }
-        .font(.system(size: 12, design: .monospaced))
-        .contextMenu(forSelectionType: JSONChange.ID.self) { ids in
-            if let change = comparison.diff.changes.first(where: { ids.contains($0.id) }) {
-                Button("Copy Path") { Clipboard.copy(change.location.description) }
-                copyButton("Copy Before", change.left)
-                copyButton("Copy After", change.right)
-            }
-        }
-    }
-
-    @ViewBuilder private func copyButton(_ title: String, _ value: JSONValue?) -> some View {
-        if let value {
-            Button(title) { Clipboard.copy(value.scalarText ?? JSONFormatter().string(from: value)) }
-        }
-    }
-
-    private func visibility(of kind: JSONChange.Kind) -> Binding<Bool> {
-        Binding(
-            get: { !hiddenKinds.contains(kind) },
-            set: { isVisible in
-                if isVisible {
-                    hiddenKinds.remove(kind)
-                } else {
-                    hiddenKinds.insert(kind)
-                }
-            }
-        )
     }
 }
 
-struct DiffValueText: View {
-    let value: JSONValue?
+struct DiffTableView: NSViewRepresentable {
+    let comparison: Comparison
+    let revision: Int
 
-    var body: some View {
-        if let value {
-            Text(value.previewText)
-                .lineLimit(1)
-                .help(value.previewText)
+    enum Column: String, CaseIterable {
+        case change = "Change"
+        case path = "Path"
+        case before = "Before"
+        case after = "After"
+
+        var identifier: NSUserInterfaceItemIdentifier {
+            NSUserInterfaceItemIdentifier(rawValue)
+        }
+
+        var width: CGFloat {
+            self == .change ? 96 : 220
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(comparison: comparison)
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let tableView = NSTableView()
+        tableView.style = .fullWidth
+        tableView.rowHeight = 20
+        tableView.allowsMultipleSelection = false
+        tableView.usesAlternatingRowBackgroundColors = true
+        for column in Column.allCases {
+            let tableColumn = NSTableColumn(identifier: column.identifier)
+            tableColumn.title = column.rawValue
+            tableColumn.width = column.width
+            tableColumn.minWidth = 60
+            tableView.addTableColumn(tableColumn)
+        }
+        let menu = NSMenu()
+        menu.delegate = context.coordinator
+        tableView.menu = menu
+        tableView.dataSource = context.coordinator
+        tableView.delegate = context.coordinator
+        context.coordinator.tableView = tableView
+        let scrollView = NSScrollView()
+        scrollView.documentView = tableView
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = true
+        scrollView.autohidesScrollers = true
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.display(comparison)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+        weak var tableView: NSTableView?
+        private var comparison: Comparison
+        private var displayedRevision = -1
+        private var selectedID: JSONChange.ID?
+        private var isUpdating = false
+
+        init(comparison: Comparison) {
+            self.comparison = comparison
+        }
+
+        func display(_ comparison: Comparison) {
+            guard let tableView else { return }
+            guard comparison !== self.comparison || comparison.listRevision != displayedRevision else { return }
+            let isNewComparison = comparison !== self.comparison
+            self.comparison = comparison
+            displayedRevision = comparison.listRevision
+            if isNewComparison { selectedID = nil }
+            isUpdating = true
+            defer { isUpdating = false }
+            tableView.reloadData()
+            if let selectedID, let row = comparison.visibleChanges.firstIndex(where: { $0.id == selectedID }) {
+                tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            } else {
+                tableView.deselectAll(nil)
+            }
+            if isNewComparison { tableView.scrollRowToVisible(0) }
+        }
+
+        func tableViewSelectionDidChange(_ notification: Notification) {
+            guard !isUpdating, let tableView else { return }
+            selectedID = change(at: tableView.selectedRow)?.id
+        }
+
+        func numberOfRows(in tableView: NSTableView) -> Int {
+            comparison.visibleChanges.count
+        }
+
+        func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+            guard let tableColumn,
+                  let column = Column(rawValue: tableColumn.identifier.rawValue),
+                  let change = change(at: row) else { return nil }
+            let cell = tableView.makeView(withIdentifier: column.identifier, owner: self) as? NSTableCellView
+                ?? NSTableCellView.label(identifier: column.identifier)
+            let field = cell.textField
+            field?.lineBreakMode = column == .path ? .byTruncatingMiddle : .byTruncatingTail
+            field?.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+            field?.textColor = column == .change ? change.kind.color : .labelColor
+            field?.stringValue = text(for: column, of: change)
+            cell.toolTip = column == .change ? nil : field?.stringValue
+            return cell
+        }
+
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            menu.removeAllItems()
+            guard let tableView, let change = change(at: tableView.clickedRow) else { return }
+            addCopyItem("Copy Path", change.location.description, to: menu)
+            if let value = change.left { addCopyItem("Copy Before", value, to: menu) }
+            if let value = change.right { addCopyItem("Copy After", value, to: menu) }
+        }
+
+        private func addCopyItem(_ title: String, _ content: Any, to menu: NSMenu) {
+            let item = menu.addItem(withTitle: title, action: #selector(copyContent), keyEquivalent: "")
+            item.target = self
+            item.representedObject = content
+        }
+
+        @objc private func copyContent(_ item: NSMenuItem) {
+            if let text = item.representedObject as? String {
+                Clipboard.copy(text)
+            } else if let value = item.representedObject as? JSONValue {
+                Clipboard.copy(value.scalarText ?? JSONFormatter().string(from: value))
+            }
+        }
+
+        private func change(at row: Int) -> JSONChange? {
+            comparison.visibleChanges.indices.contains(row) ? comparison.visibleChanges[row] : nil
+        }
+
+        private func text(for column: Column, of change: JSONChange) -> String {
+            switch column {
+            case .change:
+                return "\(change.kind.symbol) \(change.kind.rawValue.capitalized)"
+            case .path:
+                return change.location.description
+            case .before:
+                return change.left?.previewText ?? ""
+            case .after:
+                return change.right?.previewText ?? ""
+            }
         }
     }
 }
 
 extension JSONChange.Kind {
-    var color: Color {
+    var color: NSColor {
         switch self {
         case .added:
-            return .green
+            return .systemGreen
         case .removed:
-            return .red
+            return .systemRed
         case .changed:
-            return .orange
+            return .systemOrange
         }
     }
 
     var symbol: String {
         switch self {
         case .added:
-            return "plus.circle"
+            return "+"
         case .removed:
-            return "minus.circle"
+            return "−"
         case .changed:
-            return "pencil.circle"
+            return "±"
         }
     }
 }
