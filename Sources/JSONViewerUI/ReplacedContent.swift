@@ -17,3 +17,9 @@ struct ReplacedContent: Sendable {
         }
     }
 }
+
+extension ReplacedContent {
+    init(_ content: ParsedContent) {
+        self.init(value: content.value, outline: content.outline, entries: content.entries)
+    }
+}

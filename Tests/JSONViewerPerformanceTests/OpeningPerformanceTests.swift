@@ -184,11 +184,32 @@ final class OpeningPerformanceTests: XCTestCase {
     }
 
     func testComparesHugeLogsWithoutStalling() async throws {
-        try await measureComparing(
-            "logs",
-            try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies)),
-            with: try file("other.log", Array(repeating: edited(LargeInput.lines), count: Self.copies))
-        )
+        let url = try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies))
+        let other = try file("other.log", Array(repeating: edited(LargeInput.lines), count: Self.copies))
+        try await measureComparing("logs", url, with: other)
+        try await measureReturningToComparison(url, with: other)
+    }
+
+    private func measureReturningToComparison(_ url: URL, with other: URL) async throws {
+        var unused: LoadedFile? = try await Task.detached { try LoadedFile(url: other) }.value
+        let lines = unused?.content.entries?.count ?? 0
+        let (_, releaseSeconds) = Measurement.seconds("release log of \(lines) lines") { unused = nil }
+        XCTAssertGreaterThan(releaseSeconds, 0)
+        let model = DocumentModel()
+        await model.open(url)
+        let window = showWindow(model)
+        defer { window.close() }
+        var stalls: [Duration] = []
+        for _ in 0..<4 {
+            model.mode = .tree
+            try await Task.sleep(for: .milliseconds(1_300))
+            let monitor = StallMonitor()
+            await model.compare(with: other)
+            try await Task.sleep(for: .milliseconds(300))
+            stalls.append(await monitor.stop())
+        }
+        Measurement.report("compare logs again", "longest stalls \(stalls)")
+        XCTAssertLessThan(try XCTUnwrap(stalls.max()), .seconds(Self.longestStall))
     }
 
     func testCancelStopsQuickly() async throws {
