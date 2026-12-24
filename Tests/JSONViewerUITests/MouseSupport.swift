@@ -53,3 +53,23 @@ struct MouseDrag: Sendable {
             .post(tap: .cghidEventTap)
     }
 }
+
+struct RightClick: Sendable {
+    let at: CGPoint
+
+    func start() {
+        Thread.detachNewThread { run() }
+    }
+
+    private func run() {
+        for type in [CGEventType.mouseMoved, .rightMouseDown, .rightMouseUp] {
+            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .right)?
+                .post(tap: .cghidEventTap)
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        Thread.sleep(forTimeInterval: 0.6)
+        for isDown in [true, false] {
+            CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: isDown)?.post(tap: .cghidEventTap)
+        }
+    }
+}

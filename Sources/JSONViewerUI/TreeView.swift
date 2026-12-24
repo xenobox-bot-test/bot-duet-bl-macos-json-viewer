@@ -1,95 +1,266 @@
+import AppKit
 import JSONViewerCore
 import SwiftUI
 
 struct TreeView: View {
-    @Bindable var model: TreeModel
+    let model: TreeModel
 
     var body: some View {
-        ScrollViewReader { proxy in
-            List(selection: $model.selection) {
-                ForEach(model.outline.rows) { row in
-                    TreeRowView(row: row, query: model.searchText) { model.toggle(row.id) }
-                        .listRowSeparator(.hidden)
-                        .contextMenu { copyMenu(for: row) }
-                }
-            }
-            .listStyle(.plain)
-            .environment(\.defaultMinListRowHeight, 20)
-            .onChange(of: model.currentMatch) { scrollToSelection(proxy) }
-            .onChange(of: model.matches) { scrollToSelection(proxy) }
-            .onKeyPress(.rightArrow) {
-                model.setSelectionExpanded(true)
-                return .handled
-            }
-            .onKeyPress(.leftArrow) {
-                model.setSelectionExpanded(false)
-                return .handled
-            }
-            .onCopyCommand {
-                guard let selection = model.selection, let text = model.valueText(at: selection) else { return [] }
-                return [NSItemProvider(object: text as NSString)]
-            }
-        }
-    }
-
-    @ViewBuilder private func copyMenu(for row: TreeRow) -> some View {
-        Button("Copy Value") { copy(model.valueText(at: row.id)) }
-        if case .key = row.label {
-            Button("Copy Key") { copy(model.keyText(at: row.id)) }
-        }
-        Button("Copy Path") { copy(model.pathText(at: row.id)) }
-    }
-
-    private func copy(_ text: String?) {
-        guard let text else { return }
-        Clipboard.copy(text)
-    }
-
-    private func scrollToSelection(_ proxy: ScrollViewProxy) {
-        guard model.currentMatch != nil, let selection = model.selection else { return }
-        proxy.scrollTo(selection, anchor: .center)
+        TreeTableView(
+            model: model,
+            revision: model.outlineRevision,
+            selection: model.selection,
+            matches: model.matches,
+            currentMatch: model.currentMatch
+        )
     }
 }
 
-struct TreeRowView: View {
-    let row: TreeRow
-    let query: String
-    let onToggle: () -> Void
+struct TreeTableView: NSViewRepresentable {
+    let model: TreeModel
+    let revision: Int
+    let selection: TreePath?
+    let matches: [TreePath]
+    let currentMatch: Int?
 
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Button(action: onToggle) {
-                Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.semibold))
-                    .rotationEffect(.degrees(row.isExpanded ? 90 : 0))
-                    .frame(width: 14, height: 14)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .opacity(row.isExpandable ? 1 : 0)
-            .disabled(!row.isExpandable)
-            .accessibilityLabel(row.isExpanded ? "Collapse" : "Expand")
-            label
-            HighlightedText(text: row.text, query: query)
-                .foregroundStyle(SyntaxPalette.color(for: row.kind))
-                .lineLimit(1)
-                .truncationMode(.tail)
-            Spacer(minLength: 0)
-        }
-        .font(.system(size: 12, design: .monospaced))
-        .padding(.leading, CGFloat(row.depth) * 14)
-        .contentShape(Rectangle())
+    func makeCoordinator() -> Coordinator {
+        Coordinator(model: model)
     }
 
-    @ViewBuilder private var label: some View {
+    func makeNSView(context: Context) -> NSScrollView {
+        let tableView = TreeKeyTableView()
+        let column = NSTableColumn(identifier: TreeCellView.reuseIdentifier)
+        column.resizingMask = .autoresizingMask
+        tableView.addTableColumn(column)
+        tableView.headerView = nil
+        tableView.style = .fullWidth
+        tableView.rowHeight = 20
+        tableView.intercellSpacing = .zero
+        tableView.allowsMultipleSelection = false
+        tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        let coordinator = context.coordinator
+        tableView.onCopy = { [weak coordinator] in coordinator?.copySelectedValue() }
+        tableView.onExpand = { [weak coordinator] in coordinator?.setSelectionExpanded($0) }
+        let menu = NSMenu()
+        menu.delegate = coordinator
+        tableView.menu = menu
+        tableView.dataSource = coordinator
+        tableView.delegate = coordinator
+        coordinator.tableView = tableView
+        let scrollView = NSScrollView()
+        scrollView.documentView = tableView
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.display(model)
+    }
+
+    final class TreeKeyTableView: NSTableView {
+        private static let leftArrow: UInt16 = 123
+        private static let rightArrow: UInt16 = 124
+
+        var onCopy: () -> Void = {}
+        var onExpand: (Bool) -> Void = { _ in }
+
+        override func keyDown(with event: NSEvent) {
+            switch event.keyCode {
+            case Self.leftArrow:
+                onExpand(false)
+            case Self.rightArrow:
+                onExpand(true)
+            default:
+                super.keyDown(with: event)
+            }
+        }
+
+        @objc func copy(_ sender: Any?) {
+            onCopy()
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+        weak var tableView: NSTableView?
+        private var model: TreeModel
+        private var displayedRevision = -1
+        private var displayedMatches: [TreePath] = []
+        private var displayedMatch: Int?
+        private var isUpdating = false
+
+        init(model: TreeModel) {
+            self.model = model
+        }
+
+        func display(_ model: TreeModel) {
+            guard let tableView else { return }
+            let isNewModel = model !== self.model || displayedRevision < 0
+            let hasNewMatches = model.matches != displayedMatches
+            let isNewMatch = hasNewMatches || model.currentMatch != displayedMatch
+            isUpdating = true
+            defer { isUpdating = false }
+            if isNewModel || hasNewMatches || model.outlineRevision != displayedRevision {
+                self.model = model
+                tableView.reloadData()
+            }
+            if isNewModel { tableView.scrollRowToVisible(0) }
+            displayedRevision = model.outlineRevision
+            displayedMatches = model.matches
+            displayedMatch = model.currentMatch
+            showSelection(in: tableView, isCentered: isNewMatch && model.currentMatch != nil)
+        }
+
+        func numberOfRows(in tableView: NSTableView) -> Int {
+            model.outline.rows.count
+        }
+
+        func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+            guard let treeRow = treeRow(at: row) else { return nil }
+            let cell = tableView.makeView(withIdentifier: TreeCellView.reuseIdentifier, owner: self) as? TreeCellView
+                ?? TreeCellView(target: self, action: #selector(toggleRow))
+            cell.show(treeRow, query: model.searchText)
+            return cell
+        }
+
+        func tableViewSelectionDidChange(_ notification: Notification) {
+            guard !isUpdating, let tableView else { return }
+            model.selection = treeRow(at: tableView.selectedRow)?.id
+        }
+
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            menu.removeAllItems()
+            guard let tableView, let row = treeRow(at: tableView.clickedRow) else { return }
+            addCopyItem("Copy Value", #selector(copyValue), for: row, to: menu)
+            if case .key = row.label {
+                addCopyItem("Copy Key", #selector(copyKey), for: row, to: menu)
+            }
+            addCopyItem("Copy Path", #selector(copyPath), for: row, to: menu)
+        }
+
+        private func addCopyItem(_ title: String, _ action: Selector, for row: TreeRow, to menu: NSMenu) {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.representedObject = row.id
+        }
+
+        func copySelectedValue() {
+            copy(model.selection.flatMap(model.valueText(at:)))
+        }
+
+        func setSelectionExpanded(_ expanded: Bool) {
+            model.setSelectionExpanded(expanded)
+        }
+
+        @objc private func toggleRow(_ sender: NSView) {
+            guard let tableView, let row = treeRow(at: tableView.row(for: sender)) else { return }
+            model.toggle(row.id)
+        }
+
+        @objc private func copyValue(_ item: NSMenuItem) {
+            copy(path(of: item).flatMap(model.valueText(at:)))
+        }
+
+        @objc private func copyKey(_ item: NSMenuItem) {
+            copy(path(of: item).flatMap(model.keyText(at:)))
+        }
+
+        @objc private func copyPath(_ item: NSMenuItem) {
+            copy(path(of: item).flatMap(model.pathText(at:)))
+        }
+
+        private func path(of item: NSMenuItem) -> TreePath? {
+            item.representedObject as? TreePath
+        }
+
+        private func copy(_ text: String?) {
+            guard let text else { return }
+            Clipboard.copy(text)
+        }
+
+        private func treeRow(at index: Int) -> TreeRow? {
+            model.outline.rows.indices.contains(index) ? model.outline.rows[index] : nil
+        }
+
+        private func showSelection(in tableView: NSTableView, isCentered: Bool) {
+            guard let row = model.selection.flatMap(model.outline.rowIndex(of:)) else {
+                if tableView.selectedRow >= 0 { tableView.deselectAll(nil) }
+                return
+            }
+            if row != tableView.selectedRow {
+                tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            }
+            guard isCentered else { return }
+            let height = tableView.enclosingScrollView?.contentView.bounds.height ?? 0
+            let area = tableView.rect(ofRow: row)
+            tableView.scrollToVisible(area.insetBy(dx: 0, dy: -max(height - area.height, 0) / 2))
+        }
+    }
+}
+
+final class TreeCellView: NSTableCellView {
+    static let reuseIdentifier = NSUserInterfaceItemIdentifier("Tree")
+    private static let indentation: CGFloat = 14
+    private static let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+
+    private let disclosure = NSButton()
+    private var leading: NSLayoutConstraint?
+
+    init(target: AnyObject, action: Selector) {
+        super.init(frame: .zero)
+        identifier = Self.reuseIdentifier
+        disclosure.bezelStyle = .disclosure
+        disclosure.setButtonType(.pushOnPushOff)
+        disclosure.title = ""
+        disclosure.target = target
+        disclosure.action = action
+        let field = NSTextField(labelWithString: "")
+        field.lineBreakMode = .byTruncatingTail
+        field.maximumNumberOfLines = 1
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        textField = field
+        for view in [disclosure, field] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+        let leading = disclosure.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 0)
+        self.leading = leading
+        NSLayoutConstraint.activate([
+            leading,
+            disclosure.widthAnchor.constraint(equalToConstant: 16),
+            disclosure.centerYAnchor.constraint(equalTo: centerYAnchor),
+            field.leadingAnchor.constraint(equalTo: disclosure.trailingAnchor, constant: 2),
+            field.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
+            field.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("TreeCellView is not created from a nib")
+    }
+
+    func show(_ row: TreeRow, query: String) {
+        leading?.constant = 6 + CGFloat(row.depth) * Self.indentation
+        disclosure.isHidden = !row.isExpandable
+        disclosure.state = row.isExpanded ? .on : .off
+        disclosure.setAccessibilityLabel(row.isExpanded ? "Collapse" : "Expand")
+        let text = NSMutableAttributedString()
         switch row.label {
         case .root:
-            Text("$").foregroundStyle(.secondary)
+            text.append(TreeCellView.styled("$", .secondaryLabelColor))
         case .index(let index):
-            Text("\(index):").foregroundStyle(.secondary)
+            text.append(TreeCellView.styled("\(index):", .secondaryLabelColor))
         case .key(let key):
-            HighlightedText(text: "\(key):", query: query).foregroundStyle(SyntaxPalette.key).lineLimit(1)
+            text.append(TreeCellView.styled("\(key):", SyntaxPalette.keyColor, matching: query))
         }
+        text.append(TreeCellView.styled(" ", .labelColor))
+        text.append(TreeCellView.styled(row.text, SyntaxPalette.color(for: row.kind), matching: query))
+        textField?.attributedStringValue = text
+    }
+
+    private static func styled(_ text: String, _ color: NSColor, matching query: String = "") -> NSAttributedString {
+        HighlightedText.attributed(text, matching: query, font: font, color: color)
     }
 }

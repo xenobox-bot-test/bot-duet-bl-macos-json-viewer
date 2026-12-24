@@ -6,6 +6,7 @@ import Observation
 public final class TreeModel {
     public var selection: TreePath?
     public private(set) var outline: TreeOutline
+    public private(set) var outlineRevision = 0
     public private(set) var matches: [TreePath] = []
     public private(set) var currentMatch: Int?
 
@@ -34,20 +35,20 @@ public final class TreeModel {
     }
 
     public func toggle(_ path: TreePath) {
-        outline.toggle(path)
+        change { $0.toggle(path) }
     }
 
     public func setSelectionExpanded(_ expanded: Bool) {
         guard let selection else { return }
-        outline.setExpanded(expanded, at: selection)
+        change { $0.setExpanded(expanded, at: selection) }
     }
 
     public func expandAll() {
-        outline.expandAll()
+        change { $0.expandAll() }
     }
 
     public func collapseAll() {
-        outline.collapseAll()
+        change { $0.collapseAll() }
     }
 
     public func selectNextMatch() {
@@ -76,10 +77,15 @@ public final class TreeModel {
         return key
     }
 
+    private func change(_ edit: (inout TreeOutline) -> Void) {
+        edit(&outline)
+        outlineRevision += 1
+    }
+
     private func selectMatch(_ index: Int) {
         guard matches.indices.contains(index) else { return }
         currentMatch = index
-        outline.reveal(matches[index])
+        change { $0.reveal(matches[index]) }
         selection = matches[index]
     }
 

@@ -209,19 +209,7 @@ struct LogTableView: NSViewRepresentable {
         private func message(of entry: LogEntry) -> NSAttributedString {
             let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
             let shown = String(entry.message.prefix(Self.maximumMessageLength))
-            let result = NSMutableAttributedString()
-            for segment in TextSearch.segments(of: shown, matching: keyword) {
-                let piece = NSMutableAttributedString(attributedString: styled(segment.text, font, .labelColor))
-                if segment.isMatch {
-                    piece.addAttribute(
-                        .backgroundColor,
-                        value: NSColor.systemYellow.withAlphaComponent(0.55),
-                        range: NSRange(location: 0, length: piece.length)
-                    )
-                }
-                result.append(piece)
-            }
-            return result
+            return HighlightedText.attributed(shown, matching: keyword, font: font, color: .labelColor)
         }
 
         private func styled(_ text: String, _ font: NSFont, _ color: NSColor) -> NSAttributedString {

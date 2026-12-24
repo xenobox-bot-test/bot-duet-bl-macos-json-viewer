@@ -1,6 +1,5 @@
 import AppKit
 import JSONViewerCore
-import SwiftUI
 
 enum SyntaxPalette {
     static let keyColor = NSColor.systemIndigo
@@ -8,8 +7,6 @@ enum SyntaxPalette {
     static let numberColor = NSColor.systemBlue
     static let literalColor = NSColor.systemPurple
     static let punctuationColor = NSColor.secondaryLabelColor
-
-    static let key = Color(nsColor: keyColor)
 
     static func color(for kind: SyntaxToken.Kind) -> NSColor {
         switch kind {
@@ -26,16 +23,16 @@ enum SyntaxPalette {
         }
     }
 
-    static func color(for kind: TreeRow.Kind) -> Color {
+    static func color(for kind: TreeRow.Kind) -> NSColor {
         switch kind {
         case .string:
-            return Color(nsColor: stringColor)
+            return stringColor
         case .number:
-            return Color(nsColor: numberColor)
+            return numberColor
         case .bool, .null:
-            return Color(nsColor: literalColor)
+            return literalColor
         case .array, .object:
-            return Color(nsColor: punctuationColor)
+            return punctuationColor
         }
     }
 }
