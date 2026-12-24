@@ -15,6 +15,26 @@ final class EnginePerformanceTests: XCTestCase {
         }
         XCTAssertEqual(value.childCount, LargeInput.recordCount)
         XCTAssertLessThan(seconds, 2)
+        let nodes = countNodes(in: value)
+        Measurement.report("bytes and nodes parsed", "\(LargeInput.document.count) bytes, \(nodes) nodes")
+        XCTAssertEqual(nodes, 1 + LargeInput.recordCount * 14)
+        let rewritten = JSONFormatter(style: .compact).string(from: value)
+        XCTAssertTrue(rewritten.utf8.elementsEqual(LargeInput.document.lazy.filter { $0 != 0x0A }))
+        let (reference, _) = try Measurement.seconds("parse the same document with Foundation") {
+            try JSONSerialization.jsonObject(with: LargeInput.document)
+        }
+        XCTAssertEqual((reference as? [Any])?.count, LargeInput.recordCount)
+    }
+
+    private func countNodes(in value: JSONValue) -> Int {
+        switch value {
+        case .array(let elements):
+            return elements.reduce(1) { $0 + countNodes(in: $1) }
+        case .object(let members):
+            return members.reduce(1) { $0 + countNodes(in: $1.value) }
+        case .null, .bool, .number, .string:
+            return 1
+        }
     }
 
     func testFormatsLargeDocument() throws {
