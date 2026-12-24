@@ -30,35 +30,53 @@ public struct ContentView: View {
             .labelsHidden()
             .fixedSize()
             Spacer()
-            Button("Expand All", systemImage: "arrow.up.left.and.arrow.down.right", action: model.expandAll)
-                .disabled(model.mode != .tree || model.outline == nil)
-            Button("Collapse All", systemImage: "arrow.down.right.and.arrow.up.left", action: model.collapseAll)
-                .disabled(model.mode != .tree || model.outline == nil)
+            modeControls
         }
         .padding(8)
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private var modeControls: some View {
         switch model.mode {
-        case .raw:
-            TextEditor(text: $model.text)
-                .font(.system(size: 12, design: .monospaced))
         case .tree:
-            if let outline = model.outline {
-                TreeView(model: model, outline: outline)
-            } else if let error = model.error {
-                ContentUnavailableView(
-                    "Cannot read this JSON",
-                    systemImage: "exclamationmark.triangle",
-                    description: Text(error.localizedDescription)
-                )
-            } else {
-                ContentUnavailableView(
-                    "No document",
-                    systemImage: "curlybraces",
-                    description: Text("Switch to Raw and paste JSON or NDJSON")
-                )
+            Button("Expand All", systemImage: "arrow.up.left.and.arrow.down.right", action: model.expandAll)
+                .disabled(model.outline == nil)
+            Button("Collapse All", systemImage: "arrow.down.right.and.arrow.up.left", action: model.collapseAll)
+                .disabled(model.outline == nil)
+        case .formatted:
+            Toggle("Sort Keys", isOn: $model.formatter.sortsKeys)
+            Picker("Layout", selection: $model.formatter.style) {
+                Text("2 Spaces").tag(JSONFormatter.Style.pretty(indent: "  "))
+                Text("4 Spaces").tag(JSONFormatter.Style.pretty(indent: "    "))
+                Text("Tabs").tag(JSONFormatter.Style.pretty(indent: "\t"))
+                Text("Compact").tag(JSONFormatter.Style.compact)
             }
+            .fixedSize()
+        case .raw:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if model.mode == .raw {
+            CodeTextView(text: $model.text, isEditable: true)
+        } else if let outline = model.outline {
+            if model.mode == .tree {
+                TreeView(model: model, outline: outline)
+            } else {
+                CodeTextView(text: .constant(model.formattedText), isEditable: false)
+            }
+        } else if let error = model.error {
+            ContentUnavailableView(
+                "Cannot read this JSON",
+                systemImage: "exclamationmark.triangle",
+                description: Text(error.localizedDescription)
+            )
+        } else {
+            ContentUnavailableView(
+                "No document",
+                systemImage: "curlybraces",
+                description: Text("Switch to Raw and paste JSON or NDJSON")
+            )
         }
     }
 }

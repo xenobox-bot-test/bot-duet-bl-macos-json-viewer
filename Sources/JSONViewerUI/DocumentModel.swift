@@ -4,6 +4,7 @@ import Observation
 
 public enum ViewMode: String, CaseIterable, Identifiable, Sendable {
     case tree = "Tree"
+    case formatted = "Formatted"
     case raw = "Raw"
 
     public var id: String {
@@ -57,12 +58,26 @@ public final class DocumentModel {
         }
     }
 
-    public var mode: ViewMode = .tree
+    public var mode: ViewMode = .tree {
+        didSet { refreshFormattedText() }
+    }
+
+    public var formatter = JSONFormatter() {
+        didSet {
+            guard formatter != oldValue else { return }
+            isFormattedTextStale = true
+            refreshFormattedText()
+        }
+    }
+
     public var selection: TreePath?
     public private(set) var document: ViewerDocument?
     public private(set) var error: JSONParseError?
     public private(set) var outline: TreeOutline?
+    public private(set) var formattedText = ""
 
+    @ObservationIgnored private var isFormattedTextStale = true
+    @ObservationIgnored private var formatTask: Task<Void, Never>?
     @ObservationIgnored private var parseTask: Task<Void, Never>?
 
     public init(text: String = "") {
@@ -93,6 +108,23 @@ public final class DocumentModel {
 
     public func waitForParse() async {
         await parseTask?.value
+        await formatTask?.value
+    }
+
+    private func refreshFormattedText() {
+        guard mode == .formatted, isFormattedTextStale else { return }
+        isFormattedTextStale = false
+        formatTask?.cancel()
+        guard let document else {
+            formattedText = ""
+            return
+        }
+        let formatter = formatter
+        formatTask = Task { [weak self] in
+            let output = await Task.detached { document.formatted(with: formatter) }.value
+            guard !Task.isCancelled else { return }
+            self?.formattedText = output
+        }
     }
 
     private func scheduleParse() {
@@ -112,5 +144,7 @@ public final class DocumentModel {
         error = content.error
         outline = content.outline
         selection = nil
+        isFormattedTextStale = true
+        refreshFormattedText()
     }
 }
