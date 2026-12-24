@@ -91,6 +91,8 @@ public struct TreeOutline: Sendable {
     }
 
     public mutating func expandAll(rowLimit: Int = TreeOutline.defaultRowLimit) {
+        let previouslyExpanded = expandedPaths
+        expandedPaths = []
         var remaining = rowLimit - 1
         var queue: [(path: TreePath, value: JSONValue)] = [([], root)]
         var next = 0
@@ -105,6 +107,7 @@ public struct TreeOutline: Sendable {
                 if child.isContainer { queue.append((path + [position], child)) }
             }
         }
+        if expandedPaths.isEmpty { expandedPaths = previouslyExpanded }
         rebuildRows()
     }
 
