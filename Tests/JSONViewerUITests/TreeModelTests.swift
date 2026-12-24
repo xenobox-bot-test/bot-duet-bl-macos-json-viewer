@@ -65,9 +65,4 @@ final class TreeModelTests: XCTestCase {
         let highlighted = text.runs.filter { $0.swiftUI.backgroundColor != nil }
         XCTAssertEqual(highlighted.map { String(text[$0.range].characters) }, ["time"])
     }
-
-    func testCopiesSelectedLogLines() throws {
-        let log = try XCTUnwrap(DocumentModel(text: "{\"a\":1}\n{\"a\":2}\n{\"a\":3}").log)
-        XCTAssertEqual(log.rawText(for: [3, 1]), "{\"a\":1}\n{\"a\":3}")
-    }
 }

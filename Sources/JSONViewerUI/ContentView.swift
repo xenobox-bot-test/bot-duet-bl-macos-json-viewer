@@ -107,7 +107,7 @@ public struct ContentView: View {
             EmptyView()
         case .diff:
             Button("Compare With…", systemImage: "arrow.left.arrow.right") { isChoosingComparison = true }
-                .disabled(model.document == nil)
+                .disabled(!model.hasDocument)
                 .fileImporter(
                     isPresented: $isChoosingComparison,
                     allowedContentTypes: Self.readableTypes
@@ -121,16 +121,17 @@ public struct ContentView: View {
     @ViewBuilder private var content: some View {
         if model.mode == .raw {
             CodeTextView(
-                text: $model.text,
-                isEditable: true,
+                buffer: model.rawText,
+                revision: model.rawText.revision,
+                onEdit: { model.text = $0 },
                 errorRange: model.error?.utf16Range(in: model.text),
                 errorFocusRequest: model.errorFocusRequest,
                 onFileDrop: { url in Task { await model.openDropped(url) } },
                 onFileDropTargeted: { isDropTarget = $0 }
             )
-        } else if model.document != nil, model.mode == .formatted {
-            CodeTextView(text: .constant(model.formattedText), isEditable: false)
-        } else if model.document != nil, model.mode == .diff {
+        } else if model.hasDocument, model.mode == .formatted {
+            CodeTextView(buffer: model.formattedOutput, revision: model.formattedOutput.revision)
+        } else if model.hasDocument, model.mode == .diff {
             if let comparison = model.comparison {
                 DiffView(comparison: comparison)
             } else {
@@ -210,19 +211,16 @@ struct StatusBar: View {
         if let error = model.error {
             Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
                 .foregroundStyle(.red)
+        } else if let log = model.log {
+            Label(
+                "\(log.visibleEntries.count) of \(log.entries.count) lines",
+                systemImage: "list.bullet"
+            )
+        } else if let value = model.jsonValue {
+            Label("Valid JSON, \(value.childCount) top-level items", systemImage: "checkmark.circle")
         } else {
-            switch model.document {
-            case .json(let value)?:
-                Label("Valid JSON, \(value.childCount) top-level items", systemImage: "checkmark.circle")
-            case .lines(let records)?:
-                Label(
-                    "\(model.log?.visibleEntries.count ?? records.count) of \(records.count) lines",
-                    systemImage: "list.bullet"
-                )
-            case nil:
-                Text("Empty")
-                    .foregroundStyle(.secondary)
-            }
+            Text("Empty")
+                .foregroundStyle(.secondary)
         }
     }
 }

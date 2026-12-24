@@ -68,17 +68,29 @@ struct ParsedContent: Sendable {
 @MainActor
 @Observable
 public final class DocumentModel {
+    public let rawText: TextBuffer
+    public let formattedOutput = TextBuffer()
+
     public var text: String {
-        didSet {
-            guard !isLoadingFile, text != oldValue else { return }
+        get { rawText.text }
+        set {
+            guard newValue != rawText.text else { return }
+            rawText.replace(with: newValue)
             isEdited = true
             stopFollowing()
             scheduleParse()
         }
     }
 
+    public var formattedText: String {
+        formattedOutput.text
+    }
+
     public var mode: ViewMode = .tree {
-        didSet { refreshFormattedText() }
+        didSet {
+            refreshFormattedText()
+            runComparison()
+        }
     }
 
     public var formatter = JSONFormatter() {
@@ -92,27 +104,37 @@ public final class DocumentModel {
     public private(set) var fileURL: URL?
     public private(set) var fileError: String?
     public private(set) var errorFocusRequest = 0
-    public private(set) var document: ViewerDocument?
+    public private(set) var jsonValue: JSONValue?
     public private(set) var error: JSONParseError?
     public private(set) var tree: TreeModel?
     public private(set) var log: LogModel?
-    public private(set) var formattedText = ""
     private(set) var comparison: Comparison?
 
     public private(set) var isFollowing = false
     public private(set) var isEdited = false
 
     @ObservationIgnored private var followTask: Task<Void, Never>?
-    @ObservationIgnored private var isLoadingFile = false
     @ObservationIgnored private var format = ViewerDocument.Format.automatic
     @ObservationIgnored private var isFormattedTextStale = true
+    @ObservationIgnored private var formattedLog: FormattedLog?
+    @ObservationIgnored private var updatesDuringFormat: [LogUpdate] = []
+    @ObservationIgnored private var isComparisonStale = false
     @ObservationIgnored private var comparisonTask: Task<Void, Never>?
     @ObservationIgnored private var formatTask: Task<Void, Never>?
     @ObservationIgnored private var parseTask: Task<Void, Never>?
 
     public init(text: String = "") {
-        self.text = text
+        rawText = TextBuffer(text)
         apply(ParsedContent(text: text))
+    }
+
+    public var hasDocument: Bool {
+        jsonValue != nil || log != nil
+    }
+
+    public var document: ViewerDocument? {
+        if let log { return .lines(log.entries.map(\.record)) }
+        return jsonValue.map(ViewerDocument.json)
     }
 
     public var activeTree: TreeModel? {
@@ -128,9 +150,7 @@ public final class DocumentModel {
         stopFollowing()
         do {
             let file = try await Task.detached { try LoadedFile(url: url) }.value
-            isLoadingFile = true
-            text = file.text
-            isLoadingFile = false
+            rawText.replace(with: file.text)
             isEdited = false
             format = ViewerDocument.Format(fileExtension: url.pathExtension)
             fileURL = url
@@ -177,22 +197,27 @@ public final class DocumentModel {
         followTask = nil
     }
 
-    private func show(_ update: LogUpdate) {
+    func show(_ update: LogUpdate) {
         guard let log else { return }
-        isLoadingFile = true
-        let utf8 = text.utf8
-        let end = utf8.index(utf8.startIndex, offsetBy: update.keptTextLength, limitedBy: utf8.endIndex) ?? utf8.endIndex
-        text.replaceSubrange(end..., with: update.text)
-        isLoadingFile = false
+        rawText.replaceTail(after: update.keptTextLength, with: update.text)
         log.replaceEntries(from: update.firstLine, with: update.records.map(LogEntry.init(record:)))
-        document = .lines(log.entries.map(\.record))
-        isFormattedTextStale = true
-        refreshFormattedText()
+        if mode != .formatted || isFormattedTextStale {
+            isFormattedTextStale = true
+        } else if formattedLog == nil {
+            updatesDuringFormat.append(update)
+        } else {
+            showFormatted(update)
+        }
         refreshComparison()
     }
 
+    private func showFormatted(_ update: LogUpdate) {
+        guard let edit = formattedLog?.replaceRecords(from: update.firstLine, with: update.records) else { return }
+        formattedOutput.replaceTail(after: edit.keptLength, with: edit.text)
+    }
+
     public func openDropped(_ url: URL) async {
-        if mode == .diff, document != nil {
+        if mode == .diff, hasDocument {
             await compare(with: url)
         } else {
             await open(url)
@@ -214,6 +239,7 @@ public final class DocumentModel {
                 )
             }.value
             self.comparison = comparison
+            isComparisonStale = false
             mode = .diff
             fileError = nil
         } catch {
@@ -234,16 +260,28 @@ public final class DocumentModel {
     public func waitForParse() async {
         await parseTask?.value
         await formatTask?.value
-        await comparisonTask?.value
+        while let comparisonTask {
+            await comparisonTask.value
+        }
     }
 
     private func refreshComparison() {
-        comparisonTask?.cancel()
+        isComparisonStale = true
+        runComparison()
+    }
+
+    private func runComparison() {
+        guard mode == .diff, isComparisonStale, comparisonTask == nil else { return }
         guard let comparison, let root = document?.rootValue else { return }
+        isComparisonStale = false
         comparisonTask = Task { [weak self] in
             let diff = await Task.detached { JSONDiff(left: root, right: comparison.other) }.value
-            guard !Task.isCancelled else { return }
-            self?.comparison = Comparison(title: comparison.title, other: comparison.other, diff: diff)
+            guard let self else { return }
+            comparisonTask = nil
+            if self.comparison?.id == comparison.id, !isComparisonStale {
+                self.comparison?.diff = diff
+            }
+            runComparison()
         }
     }
 
@@ -251,15 +289,30 @@ public final class DocumentModel {
         guard mode == .formatted, isFormattedTextStale else { return }
         isFormattedTextStale = false
         formatTask?.cancel()
-        guard let document else {
-            formattedText = ""
-            return
-        }
+        formattedLog = nil
+        updatesDuringFormat = []
         let formatter = formatter
-        formatTask = Task { [weak self] in
-            let output = await Task.detached { document.formatted(with: formatter) }.value
-            guard !Task.isCancelled else { return }
-            self?.formattedText = output
+        if let entries = log?.entries {
+            formatTask = Task { [weak self] in
+                let (formattedLog, text) = await Task.detached {
+                    var formattedLog = FormattedLog(formatter: formatter)
+                    let edit = formattedLog.replaceRecords(from: 1, with: entries.lazy.map(\.record))
+                    return (formattedLog, edit.text)
+                }.value
+                guard !Task.isCancelled, let self else { return }
+                self.formattedLog = formattedLog
+                formattedOutput.replace(with: text)
+                for update in updatesDuringFormat { showFormatted(update) }
+                updatesDuringFormat = []
+            }
+        } else if let jsonValue {
+            formatTask = Task { [weak self] in
+                let text = await Task.detached { formatter.string(from: jsonValue) }.value
+                guard !Task.isCancelled else { return }
+                self?.formattedOutput.replace(with: text)
+            }
+        } else {
+            formattedOutput.replace(with: "")
         }
     }
 
@@ -277,7 +330,11 @@ public final class DocumentModel {
     }
 
     private func apply(_ content: ParsedContent) {
-        document = content.document
+        if case .json(let value)? = content.document {
+            jsonValue = value
+        } else {
+            jsonValue = nil
+        }
         error = content.error
         tree = content.outline.map(TreeModel.init(outline:))
         log = content.entries.map(LogModel.init(entries:))

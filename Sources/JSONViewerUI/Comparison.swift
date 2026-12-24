@@ -1,10 +1,11 @@
 import Foundation
 import JSONViewerCore
 
-struct Comparison: Sendable {
+struct Comparison: Identifiable, Sendable {
+    let id = UUID()
     let title: String
     let other: JSONValue
-    let diff: JSONDiff
+    var diff: JSONDiff
 }
 
 enum ComparisonError: LocalizedError {
