@@ -66,6 +66,23 @@ final class TreeOutlineTests: XCTestCase {
         XCTAssertFalse(outline.isExpanded([1]))
     }
 
+    func testExpandAllKeepsRowsThatAreAlreadyOpen() throws {
+        var outline = try outline("[[1,2,3],[4,5,6]]")
+        outline.expandAll(rowLimit: 2)
+        XCTAssertEqual(outline.rows.count, 3)
+        XCTAssertTrue(outline.isExpanded([]))
+    }
+
+    func testFindsRowsByPath() throws {
+        var outline = try outline(sample)
+        outline.expandAll()
+        for (index, row) in outline.rows.enumerated() {
+            XCTAssertEqual(outline.rowIndex(of: row.id), index)
+        }
+        XCTAssertNil(outline.rowIndex(of: [0, 9]))
+        XCTAssertNil(outline.rowIndex(of: [99]))
+    }
+
     func testRevealsDeepPath() throws {
         var outline = try outline(sample, depth: 0)
         outline.reveal([0, 1, 0])

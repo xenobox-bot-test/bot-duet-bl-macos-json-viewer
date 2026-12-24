@@ -61,8 +61,14 @@ final class TreeModelTests: XCTestCase {
     }
 
     func testHighlightsMatches() {
-        let text = HighlightedText.attributed("payment timeout", matching: "TIME")
-        let highlighted = text.runs.filter { $0.swiftUI.backgroundColor != nil }
-        XCTAssertEqual(highlighted.map { String(text[$0.range].characters) }, ["time"])
+        let text = HighlightedText.attributed(
+            "payment timeout", matching: "TIME", font: .systemFont(ofSize: 12), color: .labelColor
+        )
+        var highlighted: [String] = []
+        text.enumerateAttribute(.backgroundColor, in: NSRange(location: 0, length: text.length)) { color, range, _ in
+            if color != nil { highlighted.append(text.attributedSubstring(from: range).string) }
+        }
+        XCTAssertEqual(text.string, "payment timeout")
+        XCTAssertEqual(highlighted, ["time"])
     }
 }

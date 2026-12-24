@@ -102,6 +102,31 @@ final class OpeningPerformanceTests: XCTestCase {
         XCTAssertLessThan(secondStall, .seconds(Self.longestStall))
     }
 
+    func testOpensHugeDocumentAsTree() async throws {
+        try await measureOpening(try documentFile(), mode: .tree)
+    }
+
+    func testChangesHugeTreeWithoutStalling() async throws {
+        let model = DocumentModel()
+        await model.open(try documentFile())
+        let tree = try XCTUnwrap(model.tree)
+        let rows = tree.outline.rows.count
+        let window = showWindow(model)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(500))
+        let monitor = StallMonitor()
+        tree.toggle([rows / 2])
+        try await Task.sleep(for: .milliseconds(200))
+        tree.selection = [rows / 2, 0]
+        tree.setSelectionExpanded(true)
+        tree.toggle([3])
+        try await Task.sleep(for: .milliseconds(200))
+        let stall = await monitor.stop()
+        Measurement.report("change tree of \(rows) rows in a window", "longest stall \(stall)")
+        XCTAssertGreaterThan(tree.outline.rows.count, rows)
+        XCTAssertLessThan(stall, .seconds(Self.longestStall))
+    }
+
     func testOpensHugeLog() async throws {
         let lines = Array(repeating: LargeInput.lines, count: Self.copies)
         try await measureOpening(try file("huge.log", lines), mode: .tree)

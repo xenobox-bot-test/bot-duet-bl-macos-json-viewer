@@ -53,13 +53,27 @@ public struct TreeOutline: Sendable {
         expandedPaths.contains(path)
     }
 
+    public func rowIndex(of path: TreePath) -> Int? {
+        var lower = 0
+        var upper = rows.count
+        while lower < upper {
+            let middle = (lower + upper) / 2
+            if rows[middle].id.lexicographicallyPrecedes(path) {
+                lower = middle + 1
+            } else {
+                upper = middle
+            }
+        }
+        return lower < rows.count && rows[lower].id == path ? lower : nil
+    }
+
     public mutating func toggle(_ path: TreePath) {
         setExpanded(!isExpanded(path), at: path)
     }
 
     public mutating func setExpanded(_ expanded: Bool, at path: TreePath) {
         guard expanded != isExpanded(path),
-              let index = rows.firstIndex(where: { $0.id == path }),
+              let index = rowIndex(of: path),
               rows[index].isExpandable,
               let value = value(at: path) else { return }
         if expanded {
@@ -77,7 +91,6 @@ public struct TreeOutline: Sendable {
     }
 
     public mutating func expandAll(rowLimit: Int = TreeOutline.defaultRowLimit) {
-        expandedPaths = []
         var remaining = rowLimit - 1
         var queue: [(path: TreePath, value: JSONValue)] = [([], root)]
         var next = 0

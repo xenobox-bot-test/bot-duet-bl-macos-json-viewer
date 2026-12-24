@@ -1,21 +1,21 @@
+import AppKit
 import JSONViewerCore
-import SwiftUI
 
-struct HighlightedText: View {
-    let text: String
-    let query: String
-
-    var body: some View {
-        Text(HighlightedText.attributed(text, matching: query))
-    }
-
-    static func attributed(_ text: String, matching query: String) -> AttributedString {
-        TextSearch.segments(of: text, matching: query).reduce(into: AttributedString()) { result, segment in
-            var piece = AttributedString(segment.text)
+enum HighlightedText {
+    static func attributed(
+        _ text: String,
+        matching query: String,
+        font: NSFont,
+        color: NSColor
+    ) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        for segment in TextSearch.segments(of: text, matching: query) {
+            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
             if segment.isMatch {
-                piece.swiftUI.backgroundColor = Color.yellow.opacity(0.55)
+                attributes[.backgroundColor] = NSColor.systemYellow.withAlphaComponent(0.55)
             }
-            result += piece
+            result.append(NSAttributedString(string: segment.text, attributes: attributes))
         }
+        return result
     }
 }
