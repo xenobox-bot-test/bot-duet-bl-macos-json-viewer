@@ -1,4 +1,5 @@
 import AppKit
+import JSONViewerUI
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -15,10 +16,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct JSONViewerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var model = DocumentModel(text: "{\n  \"level\": \"info\",\n  \"message\": \"ready\"\n}")
 
     var body: some Scene {
         WindowGroup("JSON Viewer") {
-            ContentView()
+            ContentView(model: model)
                 .frame(minWidth: 640, minHeight: 420)
         }
     }
