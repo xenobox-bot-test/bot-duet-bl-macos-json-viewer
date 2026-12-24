@@ -60,11 +60,11 @@ final class SnapshotTests: XCTestCase {
 
     func testRendersTree() throws {
         let model = DocumentModel(text: sample)
-        model.expandAll()
-        model.selection = [4, 1, 2]
+        model.tree?.expandAll()
+        model.tree?.selection = [4, 1, 2]
         let view = try render(ContentView(model: model), name: "tree")
         let table = try XCTUnwrap(descendant(NSTableView.self, of: view))
-        XCTAssertEqual(table.numberOfRows, model.outline?.rows.count)
+        XCTAssertEqual(table.numberOfRows, model.tree?.outline.rows.count)
     }
 
     func testRendersFormattedText() async throws {
@@ -79,6 +79,19 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(try color(at: "\"checkout\"", in: textView), SyntaxPalette.stringColor)
         XCTAssertEqual(try color(at: "12.5", in: textView), SyntaxPalette.numberColor)
         XCTAssertEqual(try color(at: "true", in: textView), SyntaxPalette.literalColor)
+    }
+
+    func testRendersLog() throws {
+        let model = DocumentModel(text: """
+        {"time":"2026-12-24T20:00:01Z","level":"info","msg":"서버 시작"}
+        {"time":"2026-12-24T20:00:02Z","level":"warn","msg":"slow query","ms":812}
+        {"time":"2026-12-24T20:00:03Z","level":"error","msg":"payment timeout","status":504}
+        ERROR plain text line
+        """)
+        model.log?.selection = 3
+        let view = try render(ContentView(model: model), name: "log")
+        let table = try XCTUnwrap(descendant(NSTableView.self, of: view))
+        XCTAssertEqual(table.numberOfRows, 4)
     }
 
     func testRendersRawText() throws {

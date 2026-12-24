@@ -16,34 +16,33 @@ struct ParsedContent: Sendable {
     let document: ViewerDocument?
     let error: JSONParseError?
     let outline: TreeOutline?
+    let entries: [LogEntry]?
 
     init(text: String) {
         guard text.contains(where: { !$0.isWhitespace }) else {
             document = nil
             error = nil
             outline = nil
+            entries = nil
             return
         }
         do {
             let parsed = try ViewerDocument(data: Data(text.utf8))
             document = parsed
             error = nil
-            outline = TreeOutline(root: parsed.treeRoot)
+            switch parsed {
+            case .json(let value):
+                outline = TreeOutline(root: value)
+                entries = nil
+            case .lines(let records):
+                outline = nil
+                entries = records.map(LogEntry.init(record:))
+            }
         } catch {
             document = nil
             self.error = error as? JSONParseError
             outline = nil
-        }
-    }
-}
-
-extension ViewerDocument {
-    var treeRoot: JSONValue {
-        switch self {
-        case .json(let value):
-            return value
-        case .lines(let records):
-            return .array(records.map { $0.value ?? .string($0.rawText) })
+            entries = nil
         }
     }
 }
@@ -70,10 +69,10 @@ public final class DocumentModel {
         }
     }
 
-    public var selection: TreePath?
     public private(set) var document: ViewerDocument?
     public private(set) var error: JSONParseError?
-    public private(set) var outline: TreeOutline?
+    public private(set) var tree: TreeModel?
+    public private(set) var log: LogModel?
     public private(set) var formattedText = ""
 
     @ObservationIgnored private var isFormattedTextStale = true
@@ -85,25 +84,8 @@ public final class DocumentModel {
         apply(ParsedContent(text: text))
     }
 
-    public var selectedLocation: JSONLocation? {
-        selection.flatMap { outline?.location(of: $0) }
-    }
-
-    public func toggle(_ path: TreePath) {
-        outline?.toggle(path)
-    }
-
-    public func setSelectionExpanded(_ expanded: Bool) {
-        guard let selection else { return }
-        outline?.setExpanded(expanded, at: selection)
-    }
-
-    public func expandAll() {
-        outline?.expandAll()
-    }
-
-    public func collapseAll() {
-        outline?.collapseAll()
+    public var activeTree: TreeModel? {
+        log?.tree ?? tree
     }
 
     public func waitForParse() async {
@@ -142,8 +124,8 @@ public final class DocumentModel {
     private func apply(_ content: ParsedContent) {
         document = content.document
         error = content.error
-        outline = content.outline
-        selection = nil
+        tree = content.outline.map(TreeModel.init(outline:))
+        log = content.entries.map(LogModel.init(entries:))
         isFormattedTextStale = true
         refreshFormattedText()
     }

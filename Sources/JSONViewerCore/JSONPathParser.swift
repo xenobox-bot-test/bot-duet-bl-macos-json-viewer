@@ -21,6 +21,12 @@ struct JSONPathParser {
         return segments
     }
 
+    mutating func parsePredicate() throws -> FilterExpression {
+        let expression = try parseAlternatives()
+        guard peek() == nil else { throw failure("Unexpected '\(characters[position])'") }
+        return expression
+    }
+
     private mutating func parseSegments() throws -> [PathSegment] {
         var segments: [PathSegment] = []
         while let character = peek() {

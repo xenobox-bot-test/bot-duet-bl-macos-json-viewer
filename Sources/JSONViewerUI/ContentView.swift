@@ -38,10 +38,10 @@ public struct ContentView: View {
     @ViewBuilder private var modeControls: some View {
         switch model.mode {
         case .tree:
-            Button("Expand All", systemImage: "arrow.up.left.and.arrow.down.right", action: model.expandAll)
-                .disabled(model.outline == nil)
-            Button("Collapse All", systemImage: "arrow.down.right.and.arrow.up.left", action: model.collapseAll)
-                .disabled(model.outline == nil)
+            Button("Expand All", systemImage: "arrow.up.left.and.arrow.down.right", action: { model.activeTree?.expandAll() })
+                .disabled(model.activeTree == nil)
+            Button("Collapse All", systemImage: "arrow.down.right.and.arrow.up.left", action: { model.activeTree?.collapseAll() })
+                .disabled(model.activeTree == nil)
         case .formatted:
             Toggle("Sort Keys", isOn: $model.formatter.sortsKeys)
             Picker("Layout", selection: $model.formatter.style) {
@@ -59,12 +59,12 @@ public struct ContentView: View {
     @ViewBuilder private var content: some View {
         if model.mode == .raw {
             CodeTextView(text: $model.text, isEditable: true)
-        } else if let outline = model.outline {
-            if model.mode == .tree {
-                TreeView(model: model, outline: outline)
-            } else {
-                CodeTextView(text: .constant(model.formattedText), isEditable: false)
-            }
+        } else if model.document != nil, model.mode == .formatted {
+            CodeTextView(text: .constant(model.formattedText), isEditable: false)
+        } else if let log = model.log {
+            LogBrowserView(log: log)
+        } else if let tree = model.tree {
+            TreeView(model: tree)
         } else if let error = model.error {
             ContentUnavailableView(
                 "Cannot read this JSON",
@@ -88,7 +88,7 @@ struct StatusBar: View {
         HStack {
             summary
             Spacer()
-            if let location = model.selectedLocation {
+            if let location = model.activeTree?.selectedLocation {
                 Text(location.description)
                     .font(.system(.callout, design: .monospaced))
                     .foregroundStyle(.secondary)
@@ -111,7 +111,10 @@ struct StatusBar: View {
             case .json(let value)?:
                 Label("Valid JSON, \(value.childCount) top-level items", systemImage: "checkmark.circle")
             case .lines(let records)?:
-                Label("\(records.count) records", systemImage: "list.bullet")
+                Label(
+                    "\(model.log?.visibleEntries.count ?? records.count) of \(records.count) lines",
+                    systemImage: "list.bullet"
+                )
             case nil:
                 Text("Empty")
                     .foregroundStyle(.secondary)
