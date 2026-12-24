@@ -110,4 +110,33 @@ final class DocumentModelTests: XCTestCase {
         valid.revealError()
         XCTAssertEqual(valid.mode, .tree)
     }
+
+    func testComparesWithSecondFile() async throws {
+        let model = DocumentModel(text: #"{"a":1,"b":2}"#)
+        model.mode = .diff
+        await model.openDropped(try temporaryFile("other.json", Data(#"{"a":1,"b":3}"#.utf8)))
+        XCTAssertEqual(model.comparison?.title, "other.json")
+        XCTAssertEqual(model.comparison?.diff.changes.map(\.location.description), ["$.b"])
+        XCTAssertNil(model.fileURL)
+        model.text = #"{"a":1,"b":3}"#
+        await model.waitForParse()
+        XCTAssertEqual(model.comparison?.diff.changes.count, 0)
+    }
+
+    func testReportsUnreadableComparison() async throws {
+        let model = DocumentModel(text: "[1]")
+        await model.compare(with: try temporaryFile("broken.json", Data("[1,".utf8)))
+        XCTAssertNil(model.comparison)
+        XCTAssertEqual(model.mode, .tree)
+        XCTAssertEqual(model.fileError, "broken.json: 1:4 Unexpected end of input")
+        await model.compare(with: try temporaryFile("empty.json", Data()))
+        XCTAssertEqual(model.fileError, "empty.json: The file is empty")
+    }
+
+    func testDroppedFileReplacesDocumentOutsideDiff() async throws {
+        let model = DocumentModel(text: "[1]")
+        await model.openDropped(try temporaryFile("next.json", Data("[1,2]".utf8)))
+        XCTAssertEqual(model.title, "next.json")
+        XCTAssertNil(model.comparison)
+    }
 }

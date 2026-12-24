@@ -6,6 +6,7 @@ public enum ViewMode: String, CaseIterable, Identifiable, Sendable {
     case tree = "Tree"
     case formatted = "Formatted"
     case raw = "Raw"
+    case diff = "Diff"
 
     public var id: String {
         rawValue
@@ -94,10 +95,12 @@ public final class DocumentModel {
     public private(set) var tree: TreeModel?
     public private(set) var log: LogModel?
     public private(set) var formattedText = ""
+    private(set) var comparison: Comparison?
 
     @ObservationIgnored private var isLoadingFile = false
     @ObservationIgnored private var format = ViewerDocument.Format.automatic
     @ObservationIgnored private var isFormattedTextStale = true
+    @ObservationIgnored private var comparisonTask: Task<Void, Never>?
     @ObservationIgnored private var formatTask: Task<Void, Never>?
     @ObservationIgnored private var parseTask: Task<Void, Never>?
 
@@ -130,6 +133,36 @@ public final class DocumentModel {
         }
     }
 
+    public func openDropped(_ url: URL) async {
+        if mode == .diff, document != nil {
+            await compare(with: url)
+        } else {
+            await open(url)
+        }
+    }
+
+    public func compare(with url: URL) async {
+        guard let root = document?.rootValue else { return }
+        do {
+            let comparison = try await Task.detached {
+                let content = try LoadedFile(url: url).content
+                guard let other = content.document?.rootValue else {
+                    throw ComparisonError.unreadable(content.error)
+                }
+                return Comparison(
+                    title: url.lastPathComponent,
+                    other: other,
+                    diff: JSONDiff(left: root, right: other)
+                )
+            }.value
+            self.comparison = comparison
+            mode = .diff
+            fileError = nil
+        } catch {
+            fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
     public func dismissFileError() {
         fileError = nil
     }
@@ -143,6 +176,17 @@ public final class DocumentModel {
     public func waitForParse() async {
         await parseTask?.value
         await formatTask?.value
+        await comparisonTask?.value
+    }
+
+    private func refreshComparison() {
+        comparisonTask?.cancel()
+        guard let comparison, let root = document?.rootValue else { return }
+        comparisonTask = Task { [weak self] in
+            let diff = await Task.detached { JSONDiff(left: root, right: comparison.other) }.value
+            guard !Task.isCancelled else { return }
+            self?.comparison = Comparison(title: comparison.title, other: comparison.other, diff: diff)
+        }
     }
 
     private func refreshFormattedText() {
@@ -181,5 +225,6 @@ public final class DocumentModel {
         log = content.entries.map(LogModel.init(entries:))
         isFormattedTextStale = true
         refreshFormattedText()
+        refreshComparison()
     }
 }

@@ -207,6 +207,34 @@ extension JSONValue {
         }
     }
 
+    public var previewText: String {
+        guard isContainer else { return rowText }
+        let limit = 20
+        let isTruncated = childCount > limit
+        let preview: JSONValue
+        switch self {
+        case .array(let elements):
+            preview = .array(elements.prefix(limit).map(\.shallowPreview))
+        case .object(let members):
+            preview = .object(members.prefix(limit).map { JSONMember(key: $0.key, value: $0.value.shallowPreview) })
+        case .null, .bool, .number, .string:
+            preview = self
+        }
+        let text = JSONFormatter(style: .compact).string(from: preview)
+        return isTruncated ? text + " …" : text
+    }
+
+    private var shallowPreview: JSONValue {
+        switch self {
+        case .array, .object:
+            return .string(rowText)
+        case .string(let text):
+            return .string(String(text.prefix(JSONValue.previewLength)))
+        case .null, .bool, .number:
+            return self
+        }
+    }
+
     var rowText: String {
         switch self {
         case .null:

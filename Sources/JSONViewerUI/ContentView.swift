@@ -7,6 +7,7 @@ public struct ContentView: View {
 
     @Bindable private var model: DocumentModel
     @State private var isChoosingFile = false
+    @State private var isChoosingComparison = false
     @State private var isDropTarget = false
 
     public init(model: DocumentModel) {
@@ -33,7 +34,7 @@ public struct ContentView: View {
         .navigationTitle(model.title)
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: \.isFileURL) else { return false }
-            open(url)
+            Task { await model.openDropped(url) }
             return true
         } isTargeted: { isDropTarget = $0 }
         .onOpenURL(perform: open)
@@ -95,6 +96,16 @@ public struct ContentView: View {
                 .disabled(model.formattedText.isEmpty)
         case .raw:
             EmptyView()
+        case .diff:
+            Button("Compare With…", systemImage: "arrow.left.arrow.right") { isChoosingComparison = true }
+                .disabled(model.document == nil)
+                .fileImporter(
+                    isPresented: $isChoosingComparison,
+                    allowedContentTypes: Self.readableTypes
+                ) { result in
+                    guard case .success(let url) = result else { return }
+                    Task { await model.compare(with: url) }
+                }
         }
     }
 
@@ -108,6 +119,16 @@ public struct ContentView: View {
             )
         } else if model.document != nil, model.mode == .formatted {
             CodeTextView(text: .constant(model.formattedText), isEditable: false)
+        } else if model.document != nil, model.mode == .diff {
+            if let comparison = model.comparison {
+                DiffView(comparison: comparison)
+            } else {
+                ContentUnavailableView(
+                    "Nothing to compare yet",
+                    systemImage: "arrow.left.arrow.right",
+                    description: Text("Drop a second file here or choose Compare With…")
+                )
+            }
         } else if let log = model.log {
             LogBrowserView(log: log)
         } else if let tree = model.tree {
