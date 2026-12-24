@@ -48,6 +48,17 @@ final class FileDroppingTextView: NSTextView {
     }
 }
 
+private struct DetachedText: @unchecked Sendable {
+    let storage: NSTextStorage
+
+    func releaseInBackground() {
+        Task.detached(priority: .utility) {
+            try? await Task.sleep(for: .seconds(1))
+            withExtendedLifetime(self) {}
+        }
+    }
+}
+
 struct CodeTextView: NSViewRepresentable {
     let buffer: TextBuffer
     let revision: Int
@@ -76,7 +87,6 @@ struct CodeTextView: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.onEdit = onEdit
         guard let textView = scrollView.documentView as? FileDroppingTextView else { return }
-        textView.isEditable = onEdit != nil
         textView.onFileDrop = onFileDrop
         textView.onFileDropTargeted = onFileDropTargeted
         context.coordinator.display(buffer)
@@ -118,11 +128,15 @@ struct CodeTextView: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate {
         static let maximumLineExpansion = 100_000
         static let endTolerance: CGFloat = 40
+        static let chunkLength = 262_144
 
         var onEdit: ((String) -> Void)?
         private weak var buffer: TextBuffer?
         private var displayedRevision = -1
         private var displayedContentID = -1
+        private var shownLength: Int?
+        private var originToRestore: NSPoint?
+        private var requestedMark: (range: NSRange?, focusRequest: Int) = (nil, 0)
         private var hasMark = false
         private weak var textView: NSTextView?
         private var isHighlightScheduled = false
@@ -131,12 +145,15 @@ struct CodeTextView: NSViewRepresentable {
         func attach(to scrollView: NSScrollView, textView: NSTextView) {
             self.textView = textView
             scrollView.contentView.postsBoundsChangedNotifications = true
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(visibleBoundsDidChange),
-                name: NSView.boundsDidChangeNotification,
-                object: scrollView.contentView
-            )
+            scrollView.contentView.postsFrameChangedNotifications = true
+            for name in [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification] {
+                NotificationCenter.default.addObserver(
+                    self,
+                    selector: #selector(visibleAreaDidChange),
+                    name: name,
+                    object: scrollView.contentView
+                )
+            }
         }
 
         func textDidChange(_ notification: Notification) {
@@ -150,22 +167,81 @@ struct CodeTextView: NSViewRepresentable {
         }
 
         func display(_ buffer: TextBuffer) {
+            defer { updateEditability() }
             guard let textView, buffer !== self.buffer || buffer.revision != displayedRevision else { return }
-            if buffer === self.buffer, buffer.revision == displayedRevision + 1, let edit = buffer.lastEdit {
-                replaceTail(of: textView, with: edit)
+            if buffer === self.buffer, buffer.revision == displayedRevision + 1, let edit = buffer.lastEdit,
+               shownLength.map({ $0 <= edit.keptLength }) ?? true {
+                if shownLength == nil { replaceTail(of: textView, with: edit) }
             } else {
                 let isSameContent = buffer === self.buffer && buffer.contentID == displayedContentID
-                let origin = textView.visibleRect.origin
-                textView.string = buffer.text
-                if isSameContent {
-                    textView.scroll(origin)
-                } else {
-                    textView.scrollToBeginningOfDocument(nil)
-                }
+                originToRestore = isSameContent ? originToRestore ?? textView.visibleRect.origin : nil
+                showBeginning(of: buffer.text, in: textView)
             }
             self.buffer = buffer
             displayedRevision = buffer.revision
             displayedContentID = buffer.contentID
+        }
+
+        private func showBeginning(of text: String, in textView: NSTextView) {
+            let wasLoading = shownLength != nil
+            let beginning = chunk(of: text, from: 0)
+            detachLongText(from: textView)
+            textView.string = beginning
+            let isComplete = beginning.utf8.count == text.utf8.count
+            shownLength = isComplete ? nil : beginning.utf8.count
+            if originToRestore == nil { textView.scroll(.zero) }
+            if isComplete {
+                restoreOrigin(in: textView)
+            } else if !wasLoading {
+                scheduleNextChunk()
+            }
+        }
+
+        private func detachLongText(from textView: NSTextView) {
+            guard let layoutManager = textView.layoutManager, let storage = layoutManager.textStorage,
+                  storage.length > Self.chunkLength else { return }
+            layoutManager.replaceTextStorage(NSTextStorage())
+            DetachedText(storage: storage).releaseInBackground()
+        }
+
+        private func scheduleNextChunk() {
+            RunLoop.main.perform(inModes: [.common]) { [weak self] in
+                MainActor.assumeIsolated { self?.showNextChunk() }
+            }
+        }
+
+        private func showNextChunk() {
+            guard let shownLength, let text = buffer?.text, let textView, let storage = textView.textStorage else {
+                return
+            }
+            let next = chunk(of: text, from: shownLength)
+            storage.append(NSAttributedString(string: next, attributes: textView.typingAttributes))
+            guard shownLength + next.utf8.count >= text.utf8.count else {
+                self.shownLength = shownLength + next.utf8.count
+                scheduleNextChunk()
+                return
+            }
+            self.shownLength = nil
+            restoreOrigin(in: textView)
+            updateEditability()
+            mark(requestedMark.range, focusRequest: requestedMark.focusRequest)
+            scheduleHighlight()
+        }
+
+        private func chunk(of text: String, from offset: Int) -> String {
+            let start = text.utf8.index(text.startIndex, offsetBy: offset)
+            let end = text.utf8.index(start, offsetBy: Self.chunkLength, limitedBy: text.endIndex) ?? text.endIndex
+            return String(text[start..<end])
+        }
+
+        private func restoreOrigin(in textView: NSTextView) {
+            guard let originToRestore else { return }
+            textView.scroll(originToRestore)
+            self.originToRestore = nil
+        }
+
+        private func updateEditability() {
+            textView?.isEditable = onEdit != nil && shownLength == nil
         }
 
         private func replaceTail(of textView: NSTextView, with edit: TextBuffer.TailEdit) {
@@ -180,7 +256,8 @@ struct CodeTextView: NSViewRepresentable {
         }
 
         func mark(_ range: NSRange?, focusRequest: Int) {
-            guard let textView, let layoutManager = textView.layoutManager else { return }
+            requestedMark = (range, focusRequest)
+            guard shownLength == nil, let textView, let layoutManager = textView.layoutManager else { return }
             guard range != nil || hasMark else { return }
             let length = textView.textStorage?.length ?? 0
             layoutManager.removeTemporaryAttribute(
@@ -207,7 +284,7 @@ struct CodeTextView: NSViewRepresentable {
             }
         }
 
-        @objc private func visibleBoundsDidChange() {
+        @objc private func visibleAreaDidChange() {
             scheduleHighlight()
         }
 

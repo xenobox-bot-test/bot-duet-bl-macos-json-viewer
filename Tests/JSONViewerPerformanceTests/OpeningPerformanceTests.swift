@@ -46,6 +46,11 @@ final class OpeningPerformanceTests: XCTestCase {
         return window
     }
 
+    private func textView(in view: NSView?) -> NSTextView? {
+        if let textView = view as? NSTextView { return textView }
+        return view?.subviews.lazy.compactMap { self.textView(in: $0) }.first
+    }
+
     private func wait(for seconds: Double, until isDone: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(seconds))
         while !isDone(), ContinuousClock.now < deadline {
@@ -54,9 +59,10 @@ final class OpeningPerformanceTests: XCTestCase {
         XCTAssertTrue(isDone())
     }
 
-    private func measureOpening(_ url: URL) async throws {
+    private func measureOpening(_ url: URL, mode: ViewMode) async throws {
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         let model = DocumentModel()
+        model.mode = mode
         let window = showWindow(model)
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(500))
@@ -66,6 +72,13 @@ final class OpeningPerformanceTests: XCTestCase {
         let opened = start.duration(to: .now)
         let openingStall = monitor.longest
         await model.waitForParse()
+        if mode == .raw || mode == .formatted {
+            try await wait(for: 5) { self.textView(in: window.contentView) != nil }
+            let textView = try XCTUnwrap(textView(in: window.contentView))
+            let text = mode == .raw ? model.text : model.formattedText
+            let length = await Task.detached { text.utf16.count }.value
+            try await wait(for: 40) { textView.textStorage?.length == length }
+        }
         let shown = start.duration(to: .now)
         try await Task.sleep(for: .milliseconds(300))
         let firstStall = await monitor.stop()
@@ -74,7 +87,7 @@ final class OpeningPerformanceTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(1_500))
         let secondStall = await replacing.stop()
         Measurement.report(
-            "open \(Int(Measurement.megabytes(size))) MB in a window",
+            "open \(Int(Measurement.megabytes(size))) MB as \(mode.rawValue)",
             "read \(opened), shown \(shown), stall while reading \(openingStall), longest stall \(firstStall), when replacing \(secondStall)"
         )
         XCTAssertTrue(model.hasDocument)
@@ -84,7 +97,51 @@ final class OpeningPerformanceTests: XCTestCase {
 
     func testOpensHugeLog() async throws {
         let lines = Array(repeating: LargeInput.lines, count: Self.copies)
-        try await measureOpening(try file("huge.log", lines))
+        try await measureOpening(try file("huge.log", lines), mode: .tree)
+    }
+
+    func testOpensHugeDocumentAsRaw() async throws {
+        try await measureOpening(try documentFile(), mode: .raw)
+    }
+
+    func testMeasuresPartsOfReplacingHugeText() async throws {
+        for usesNewLayoutManager in [false, true] {
+            let model = DocumentModel()
+            model.mode = .raw
+            let window = showWindow(model)
+            defer { window.close() }
+            await model.open(try documentFile())
+            let text = model.text
+            let length = await Task.detached { text.utf16.count }.value
+            let textView = try XCTUnwrap(textView(in: window.contentView))
+            try await wait(for: 30) { textView.textStorage?.length == length }
+            try await Task.sleep(for: .seconds(1))
+            let layoutManager = try XCTUnwrap(textView.layoutManager)
+            let container = try XCTUnwrap(textView.textContainer)
+            let name = usesNewLayoutManager ? "new layout manager" : "same layout manager"
+            Measurement.report("laid out characters", "\(layoutManager.firstUnlaidCharacterIndex()) of \(length)")
+            if usesNewLayoutManager {
+                Measurement.seconds("\(name): replace layout manager") {
+                    let fresh = NSLayoutManager()
+                    fresh.allowsNonContiguousLayout = true
+                    container.replaceLayoutManager(fresh)
+                }
+            }
+            let storage = try XCTUnwrap(textView.textStorage)
+            Measurement.seconds("\(name): replace storage") {
+                textView.layoutManager?.replaceTextStorage(NSTextStorage())
+            }
+            Measurement.seconds("\(name): set short text") { textView.string = "[1]" }
+            let released = withExtendedLifetime(layoutManager) { storage.length }
+            XCTAssertEqual(released, length)
+            var copy: String? = String(decoding: Array(text.utf8), as: UTF8.self)
+            Measurement.seconds("release string") { copy = nil }
+            XCTAssertNil(copy)
+        }
+    }
+
+    func testOpensLargeDocumentAsFormatted() async throws {
+        try await measureOpening(try file("large.json", [LargeInput.document]), mode: .formatted)
     }
 
     func testCancelStopsQuickly() async throws {

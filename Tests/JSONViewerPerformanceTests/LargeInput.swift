@@ -58,6 +58,7 @@ enum Measurement {
         return Int(statistics.size_in_use)
     }
 
+    @discardableResult
     static func seconds<Result>(_ name: String, _ work: () throws -> Result) rethrows -> (Result, Double) {
         let start = ContinuousClock.now
         let result = try work()
