@@ -121,6 +121,30 @@ final class FileLoadingTests: XCTestCase {
         XCTAssertEqual(textView.visibleRect.origin.y, 0)
     }
 
+    func testColorsTextThatBecomesVisibleWhenTheViewGrows() throws {
+        _ = NSApplication.shared
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 40))
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 40))
+        let layoutManager = try XCTUnwrap(textView.layoutManager)
+        scrollView.documentView = textView
+        let coordinator = CodeTextView.Coordinator()
+        coordinator.attach(to: scrollView, textView: textView)
+        coordinator.display(TextBuffer(numbers(20)))
+        coordinator.scheduleHighlight()
+        func isColored(_ text: String) -> Bool {
+            let location = (textView.string as NSString).range(of: text).location
+            return layoutManager.temporaryAttribute(
+                .foregroundColor, atCharacterIndex: location, effectiveRange: nil
+            ) != nil
+        }
+        EventPump.run(for: 5) { isColored("값 0") }
+        XCTAssertTrue(isColored("값 0"))
+        XCTAssertFalse(isColored("값 18"))
+        scrollView.setFrameSize(NSSize(width: 300, height: 600))
+        EventPump.run(for: 5) { isColored("값 18") }
+        XCTAssertTrue(isColored("값 18"))
+    }
+
     func testTailChangesWhileLongTextIsAppearing() {
         _ = NSApplication.shared
         let textView = NSTextView()

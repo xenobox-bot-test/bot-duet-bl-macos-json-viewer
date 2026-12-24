@@ -134,12 +134,15 @@ struct CodeTextView: NSViewRepresentable {
         func attach(to scrollView: NSScrollView, textView: NSTextView) {
             self.textView = textView
             scrollView.contentView.postsBoundsChangedNotifications = true
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(visibleBoundsDidChange),
-                name: NSView.boundsDidChangeNotification,
-                object: scrollView.contentView
-            )
+            scrollView.contentView.postsFrameChangedNotifications = true
+            for name in [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification] {
+                NotificationCenter.default.addObserver(
+                    self,
+                    selector: #selector(visibleAreaDidChange),
+                    name: name,
+                    object: scrollView.contentView
+                )
+            }
         }
 
         func textDidChange(_ notification: Notification) {
@@ -262,7 +265,7 @@ struct CodeTextView: NSViewRepresentable {
             }
         }
 
-        @objc private func visibleBoundsDidChange() {
+        @objc private func visibleAreaDidChange() {
             scheduleHighlight()
         }
 
