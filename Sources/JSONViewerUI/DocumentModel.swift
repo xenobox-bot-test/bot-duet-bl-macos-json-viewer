@@ -177,7 +177,7 @@ public final class DocumentModel {
         followTask = nil
     }
 
-    private func show(_ update: LogUpdate) {
+    func show(_ update: LogUpdate) {
         guard let log else { return }
         isLoadingFile = true
         let utf8 = text.utf8

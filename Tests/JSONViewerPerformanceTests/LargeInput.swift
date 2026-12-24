@@ -5,14 +5,11 @@ import XCTest
 enum LargeInput {
     static let recordCount = 80_000
 
-    static let lines: Data = {
-        var data = Data()
-        for index in 0..<recordCount {
-            data.append(contentsOf: record(index).utf8)
-            data.append(0x0A)
-        }
-        return data
-    }()
+    static let lines = makeLines(0..<recordCount)
+
+    static func makeLines(_ range: Range<Int>) -> Data {
+        Data(range.map { record($0) + "\n" }.joined().utf8)
+    }
 
     static let document: Data = {
         var data = Data("[\n".utf8)
