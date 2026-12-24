@@ -6,6 +6,7 @@ import Observation
 public final class LogModel {
     public private(set) var entries: [LogEntry] = []
     public private(set) var levelCounts: [LogLevel: Int] = [:]
+    public private(set) var listRevision = 0
     private var filteredEntries: [LogEntry]?
     public private(set) var conditionError: JSONPathError?
     public private(set) var tree: TreeModel?
@@ -31,6 +32,7 @@ public final class LogModel {
 
     @ObservationIgnored private var filterTask: Task<Void, Never>?
     @ObservationIgnored private var changedLineDuringFilter: Int?
+    @ObservationIgnored private(set) var changedRow: Int?
     @ObservationIgnored private var appliedFilter = LogFilter()
 
     public var visibleEntries: [LogEntry] {
@@ -48,21 +50,39 @@ public final class LogModel {
         }
         entries.removeSubrange(kept...)
         entries += newEntries
-        if let keptVisible = filteredEntries.map({ LogModel.count(of: $0, before: firstLine) }) {
+        let keptVisible = filteredEntries.map { LogModel.count(of: $0, before: firstLine) }
+        if let keptVisible {
             filteredEntries?.removeSubrange(keptVisible...)
             filteredEntries?.append(contentsOf: appliedFilter.apply(to: newEntries))
         }
         changedLineDuringFilter = min(changedLineDuringFilter ?? firstLine, firstLine)
+        changedRow = keptVisible ?? kept
+        listRevision += 1
         for level in newEntries.compactMap(\.level) {
             levelCounts[level, default: 0] += 1
         }
         if let selection, selection >= firstLine {
-            if visibleEntries.contains(where: { $0.id == selection }) {
+            if visibleRow(of: selection) != nil {
                 showSelection()
             } else {
                 self.selection = nil
             }
         }
+    }
+
+    func visibleRow(of id: LogEntry.ID) -> Int? {
+        let entries = visibleEntries
+        var lower = 0
+        var upper = entries.count
+        while lower < upper {
+            let middle = (lower + upper) / 2
+            if entries[middle].id < id {
+                lower = middle + 1
+            } else {
+                upper = middle
+            }
+        }
+        return lower < entries.count && entries[lower].id == id ? lower : nil
     }
 
     private static func count(of entries: [LogEntry], before line: Int) -> Int {
@@ -71,13 +91,6 @@ public final class LogModel {
 
     public func toggle(_ level: LogLevel) {
         levels.formSymmetricDifference([level])
-    }
-
-    public func rawText(for ids: Set<LogEntry.ID>) -> String {
-        visibleEntries
-            .filter { ids.contains($0.id) }
-            .map(\.record.rawText)
-            .joined(separator: "\n")
     }
 
     public func waitForFilter() async {
@@ -115,13 +128,15 @@ public final class LogModel {
         } else {
             filteredEntries = matching
         }
-        if let selection, !visibleEntries.contains(where: { $0.id == selection }) {
+        changedRow = nil
+        listRevision += 1
+        if let selection, visibleRow(of: selection) == nil {
             self.selection = nil
         }
     }
 
     private func showSelection() {
-        let entry = selection.flatMap { id in visibleEntries.first { $0.id == id } }
+        let entry = selection.flatMap(visibleRow(of:)).map { visibleEntries[$0] }
         tree = entry.map { entry in
             TreeModel(outline: TreeOutline(root: entry.record.value ?? .string(entry.record.rawText), expandedDepth: 2))
         }

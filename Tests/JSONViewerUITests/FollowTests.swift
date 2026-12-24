@@ -156,6 +156,45 @@ final class FollowTests: XCTestCase {
         XCTAssertEqual(textView.visibleRect.maxY, textView.bounds.maxY, accuracy: 60)
     }
 
+    func testTableShowsNewRowsAndKeepsSelection() async throws {
+        let url = try logFile((0..<200).map { "INFO line \($0)\n" }.joined() + "WARN unfinished")
+        let model = DocumentModel()
+        await model.open(url)
+        let log = try XCTUnwrap(model.log)
+        var follower = LogFollower(url: url)
+        _ = try follower.readChanges()
+        let window = showWindow(model)
+        defer { window.close() }
+        let table = try XCTUnwrap(tableView(in: window.contentView))
+        XCTAssertEqual(table.numberOfRows, 201)
+        table.selectRowIndexes(IndexSet(integer: 5), byExtendingSelection: false)
+        XCTAssertEqual(log.selection, 6)
+        table.scrollRowToVisible(200)
+        settle(window)
+        XCTAssertEqual(message(in: table, row: 200), "WARN unfinished")
+        model.show(try update(url, &follower, adding: " no more\nERROR last\n"))
+        settle(window)
+        XCTAssertEqual(table.numberOfRows, 202)
+        XCTAssertEqual(message(in: table, row: 200), "WARN unfinished no more")
+        XCTAssertEqual(message(in: table, row: 201), "ERROR last")
+        XCTAssertEqual(table.selectedRow, 5)
+        log.toggle(.error)
+        await log.waitForFilter()
+        settle(window)
+        XCTAssertEqual(table.numberOfRows, 1)
+        XCTAssertEqual(table.selectedRow, -1)
+        XCTAssertNil(log.selection)
+    }
+
+    private func message(in table: NSTableView, row: Int) -> String? {
+        (table.view(atColumn: 3, row: row, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue
+    }
+
+    private func tableView(in view: NSView?) -> NSTableView? {
+        if let tableView = view as? NSTableView { return tableView }
+        return view?.subviews.lazy.compactMap { self.tableView(in: $0) }.first
+    }
+
     private func textView(in view: NSView?) -> NSTextView? {
         if let textView = view as? NSTextView { return textView }
         return view?.subviews.lazy.compactMap { self.textView(in: $0) }.first

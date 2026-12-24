@@ -1,3 +1,4 @@
+import AppKit
 import JSONViewerCore
 import SwiftUI
 
@@ -10,48 +11,17 @@ struct LogBrowserView: View {
             LogFilterBar(log: log)
             Divider()
             VSplitView {
-                ScrollViewReader { proxy in
-                    table
-                        .onChange(of: log.visibleEntries.last?.id) { scrollToEnd(proxy) }
-                        .onChange(of: isFollowing) { scrollToEnd(proxy) }
-                }
+                LogTableView(
+                    log: log,
+                    revision: log.listRevision,
+                    selection: log.selection,
+                    keyword: log.keyword,
+                    isFollowing: isFollowing
+                )
                 .frame(minHeight: 140)
                 detail
                     .frame(maxWidth: .infinity, minHeight: 90, idealHeight: 160)
             }
-        }
-    }
-
-    private func scrollToEnd(_ proxy: ScrollViewProxy) {
-        guard isFollowing, log.selection == nil, let last = log.visibleEntries.last else { return }
-        proxy.scrollTo(last.id, anchor: .bottom)
-    }
-
-    private var table: some View {
-        Table(log.visibleEntries, selection: $log.selection) {
-            TableColumn("Line") { entry in
-                Text("\(entry.id)")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            .width(min: 40, ideal: 50, max: 80)
-            TableColumn("Level") { entry in
-                LevelBadge(level: entry.level)
-            }
-            .width(min: 60, ideal: 70, max: 90)
-            TableColumn("Time") { entry in
-                Text(entry.timestamp ?? "")
-                    .foregroundStyle(.secondary)
-            }
-            .width(min: 60, ideal: 160)
-            TableColumn("Message") { entry in
-                HighlightedText(text: String(entry.message.prefix(500)), query: log.keyword)
-                    .font(.system(size: 12, design: .monospaced))
-                    .lineLimit(1)
-            }
-        }
-        .contextMenu(forSelectionType: LogEntry.ID.self) { ids in
-            Button("Copy Line") { Clipboard.copy(log.rawText(for: ids)) }
         }
     }
 
@@ -101,31 +71,23 @@ struct LogFilterBar: View {
     }
 }
 
-struct LevelBadge: View {
-    let level: LogLevel?
-
-    var body: some View {
-        if let level {
-            Text(level.rawValue.uppercased())
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(level.color)
-        }
-    }
-}
-
 extension LogLevel {
     var color: Color {
+        Color(nsColor: nsColor)
+    }
+
+    var nsColor: NSColor {
         switch self {
         case .trace, .debug:
-            return .gray
+            return .systemGray
         case .info:
-            return .blue
+            return .systemBlue
         case .warning:
-            return .orange
+            return .systemOrange
         case .error:
-            return .red
+            return .systemRed
         case .fatal:
-            return .purple
+            return .systemPurple
         }
     }
 }

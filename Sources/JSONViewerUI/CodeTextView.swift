@@ -228,7 +228,7 @@ struct CodeTextView: NSViewRepresentable {
                   let container = textView.textContainer else { return }
             let glyphs = layoutManager.glyphRange(forBoundingRect: textView.visibleRect, in: container)
             let visible = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-            let content = textView.string as NSString
+            guard let content = textView.textStorage?.mutableString else { return }
             let lines = content.lineRange(for: visible)
             let range = lines.length <= visible.length + Self.maximumLineExpansion ? lines : visible
             layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)

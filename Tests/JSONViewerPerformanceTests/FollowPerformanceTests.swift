@@ -122,7 +122,7 @@ final class FollowPerformanceTests: XCTestCase {
     }
 
     func testWindowKeepsUpWithGrowingLog() async throws {
-        for mode in [ViewMode.tree, .raw] {
+        for mode in [ViewMode.tree, .formatted, .raw] {
             let (model, url) = try await openLog(lines: 80_000, mode: mode)
             _ = NSApplication.shared
             let size = NSSize(width: 900, height: 600)
@@ -142,7 +142,7 @@ final class FollowPerformanceTests: XCTestCase {
             }
             window.close()
             session.report("follow 80000 lines in a window as \(mode.rawValue)")
-            XCTAssertLessThan(session.averageShow, 0.1)
+            XCTAssertLessThan(session.averageShow, 0.05)
         }
     }
 
