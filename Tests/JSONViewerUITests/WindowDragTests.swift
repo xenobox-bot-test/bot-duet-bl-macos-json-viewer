@@ -30,26 +30,8 @@ final class WindowDragTests: XCTestCase {
         window.isReleasedWhenClosed = false
         window.contentView = hosting
         window.orderFrontRegardless()
-        pump(for: 0.4)
+        EventPump.run(for: 0.4)
         return window
-    }
-
-    private func pump(for seconds: TimeInterval, until isDone: () -> Bool = { false }) {
-        let deadline = Date().addingTimeInterval(seconds)
-        while Date() < deadline, !isDone() {
-            let event = NSApp.nextEvent(
-                matching: .any,
-                until: Date().addingTimeInterval(0.02),
-                inMode: .default,
-                dequeue: true
-            )
-            if let event { NSApp.sendEvent(event) }
-        }
-    }
-
-    private func screenPoint(_ point: NSPoint) throws -> CGPoint {
-        let screen = try XCTUnwrap(NSScreen.screens.first)
-        return CGPoint(x: point.x, y: screen.frame.height - point.y)
     }
 
     private func drag(_ url: URL, onto window: NSWindow, until isDone: () -> Bool) throws {
@@ -65,10 +47,10 @@ final class WindowDragTests: XCTestCase {
         sourceWindow.orderFrontRegardless()
         defer { sourceWindow.close() }
         NSApp.activate(ignoringOtherApps: true)
-        pump(for: 0.3)
+        EventPump.run(for: 0.3)
         let target = NSPoint(x: window.frame.midX, y: window.frame.midY)
-        MouseDrag(from: try screenPoint(NSPoint(x: 140, y: 280)), to: try screenPoint(target)).start()
-        pump(for: 8, until: isDone)
+        MouseDrag(from: try EventPump.screenPoint(NSPoint(x: 140, y: 280)), to: try EventPump.screenPoint(target)).start()
+        EventPump.run(for: 8, until: isDone)
         XCTAssertTrue(source.didStartDrag)
     }
 
@@ -155,37 +137,5 @@ private final class DragSourceView: NSView, NSDraggingSource {
         sourceOperationMaskFor context: NSDraggingContext
     ) -> NSDragOperation {
         .copy
-    }
-}
-
-private struct MouseDrag: Sendable {
-    let from: CGPoint
-    let to: CGPoint
-
-    func start() {
-        Thread.detachNewThread { run() }
-    }
-
-    private func run() {
-        post(.mouseMoved, at: from)
-        Thread.sleep(forTimeInterval: 0.1)
-        post(.leftMouseDown, at: from)
-        Thread.sleep(forTimeInterval: 0.1)
-        let steps = 25
-        for step in 1...steps {
-            let progress = CGFloat(step) / CGFloat(steps)
-            post(.leftMouseDragged, at: CGPoint(
-                x: from.x + (to.x - from.x) * progress,
-                y: from.y + (to.y - from.y) * progress
-            ))
-            Thread.sleep(forTimeInterval: 0.02)
-        }
-        Thread.sleep(forTimeInterval: 0.3)
-        post(.leftMouseUp, at: to)
-    }
-
-    private func post(_ type: CGEventType, at point: CGPoint) {
-        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
-            .post(tap: .cghidEventTap)
     }
 }
