@@ -40,6 +40,8 @@ jobs:
         env:
           SNAPSHOT_DIR: ${{ github.workspace }}/dist/snapshots
         run: swift test
+      - name: Run performance tests
+        run: swift test -c release -Xswiftc -enable-testing --scratch-path .build/performance --filter JSONViewerPerformanceTests
       - name: Upload snapshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,0 +1,105 @@
+import XCTest
+import JSONViewerCore
+
+final class EnginePerformanceTests: XCTestCase {
+    override func setUpWithError() throws {
+        try Measurement.requireOptimizedBuild()
+        XCTAssertGreaterThan(LargeInput.document.count, 10 * 1_048_576)
+        XCTAssertGreaterThan(LargeInput.lines.count, 10 * 1_048_576)
+    }
+
+    func testParsesLargeDocument() throws {
+        let size = Measurement.megabytes(LargeInput.document.count)
+        let (value, seconds) = try Measurement.seconds("parse document of \(Int(size)) MB") {
+            try JSONParser().parse(LargeInput.document)
+        }
+        XCTAssertEqual(value.childCount, LargeInput.recordCount)
+        XCTAssertLessThan(seconds, 2)
+    }
+
+    func testFormatsLargeDocument() throws {
+        let value = try JSONParser().parse(LargeInput.document)
+        let (text, seconds) = Measurement.seconds("format document") {
+            JSONFormatter(sortsKeys: true).string(from: value)
+        }
+        XCTAssertGreaterThan(text.utf8.count, LargeInput.document.count)
+        XCTAssertLessThan(seconds, 2)
+    }
+
+    func testReadsAndFiltersLargeLog() throws {
+        let (entries, readSeconds) = Measurement.seconds("read log of \(LargeInput.recordCount) lines") {
+            NDJSONParser().parse(LargeInput.lines).map(LogEntry.init(record:))
+        }
+        XCTAssertEqual(entries.count, LargeInput.recordCount)
+        XCTAssertLessThan(readSeconds, 3)
+        let filter = LogFilter(
+            levels: [.error, .warning],
+            keyword: "ITEMS/7",
+            condition: try LogFilter.Condition("@.http.status >= 500")
+        )
+        let (matching, filterSeconds) = Measurement.seconds("filter log") { filter.apply(to: entries) }
+        XCTAssertFalse(matching.isEmpty)
+        XCTAssertLessThan(filterSeconds, 1)
+        let keyword = LogFilter(keyword: "no such text")
+        let (none, keywordSeconds) = Measurement.seconds("filter log by keyword") { keyword.apply(to: entries) }
+        XCTAssertTrue(none.isEmpty)
+        XCTAssertLessThan(keywordSeconds, 1.5)
+    }
+
+    func testBrowsesLargeTree() throws {
+        let value = try JSONParser().parse(LargeInput.document)
+        var (outline, openSeconds) = Measurement.seconds("open tree") { TreeOutline(root: value) }
+        XCTAssertEqual(outline.rows.count, LargeInput.recordCount + 1)
+        XCTAssertLessThan(openSeconds, 1)
+        let (_, toggleSeconds) = Measurement.seconds("toggle last row") {
+            outline.toggle([LargeInput.recordCount - 1])
+        }
+        XCTAssertLessThan(toggleSeconds, 0.1)
+        let (_, expandSeconds) = Measurement.seconds("expand all") { outline.expandAll() }
+        XCTAssertLessThanOrEqual(outline.rows.count, TreeOutline.defaultRowLimit)
+        XCTAssertLessThan(expandSeconds, 2)
+        let (paths, searchSeconds) = Measurement.seconds("search tree") {
+            TreeSearch(query: "items/79999").paths(in: value)
+        }
+        XCTAssertEqual(paths.count, 1)
+        XCTAssertLessThan(searchSeconds, 2)
+    }
+
+    func testComparesLargeDocuments() throws {
+        let left = try JSONParser().parse(LargeInput.document)
+        guard case .array(var elements) = left else { return XCTFail("expected an array") }
+        elements.remove(at: 40_000)
+        elements[60_000] = .null
+        let right = JSONValue.array(elements)
+        let (diff, seconds) = Measurement.seconds("diff documents") { JSONDiff(left: left, right: right) }
+        XCTAssertEqual(diff.changes.map(\.kind), [.removed, .changed])
+        XCTAssertLessThan(seconds, 5)
+    }
+
+    func testKeepsMemoryStable() throws {
+        func cycle() throws {
+            try autoreleasepool {
+                let value = try JSONParser().parse(LargeInput.document)
+                XCTAssertEqual(TreeOutline(root: value).rows.count, LargeInput.recordCount + 1)
+                XCTAssertEqual(NDJSONParser().parse(LargeInput.lines).count, LargeInput.recordCount)
+            }
+        }
+        for _ in 0..<3 { try cycle() }
+        let baseline = Measurement.footprint()
+        for _ in 0..<12 { try cycle() }
+        let growth = Measurement.megabytes(Measurement.footprint() - baseline)
+        Measurement.report("memory growth after 12 more cycles", String(format: "%.1f MB", growth))
+        XCTAssertGreaterThan(baseline, 0)
+        XCTAssertLessThan(growth, 32)
+    }
+
+    func testHoldsLargeDocumentWithinMemoryBudget() throws {
+        let input = LargeInput.document
+        let before = Measurement.footprint()
+        let value = try JSONParser().parse(input)
+        let used = Measurement.megabytes(Measurement.footprint() - before)
+        Measurement.report("memory held by document", String(format: "%.1f MB", used))
+        XCTAssertEqual(value.childCount, LargeInput.recordCount)
+        XCTAssertLessThan(used, Measurement.megabytes(input.count) * 12)
+    }
+}
