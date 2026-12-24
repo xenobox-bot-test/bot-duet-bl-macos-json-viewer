@@ -1,0 +1,93 @@
+import Foundation
+
+public struct LogRecord: Hashable, Sendable {
+    public enum Content: Hashable, Sendable {
+        case json(JSONValue)
+        case invalid(JSONParseError)
+    }
+
+    public let lineNumber: Int
+    public let rawText: String
+    public let content: Content
+
+    public init(lineNumber: Int, rawText: String, content: Content) {
+        self.lineNumber = lineNumber
+        self.rawText = rawText
+        self.content = content
+    }
+
+    public var value: JSONValue? {
+        guard case .json(let value) = content else { return nil }
+        return value
+    }
+
+    public var error: JSONParseError? {
+        guard case .invalid(let error) = content else { return nil }
+        return error
+    }
+}
+
+public struct NDJSONParser: Sendable {
+    private let parser: JSONParser
+
+    public init(parser: JSONParser = JSONParser()) {
+        self.parser = parser
+    }
+
+    public func parse(_ text: String) -> [LogRecord] {
+        var text = text
+        return text.withUTF8 { parse(bytes: $0) }
+    }
+
+    public func parse(_ data: Data) -> [LogRecord] {
+        data.withUnsafeBytes { parse(bytes: $0.bindMemory(to: UInt8.self)) }
+    }
+
+    public func parse(bytes: UnsafeBufferPointer<UInt8>) -> [LogRecord] {
+        var records: [LogRecord] = []
+        var lineNumber = 1
+        var start = 0
+        while start < bytes.count {
+            let end = bytes[start...].firstIndex(of: Byte.lineFeed) ?? bytes.count
+            if let record = makeRecord(in: bytes, from: start, to: end, lineNumber: lineNumber) {
+                records.append(record)
+            }
+            start = end + 1
+            lineNumber += 1
+        }
+        return records
+    }
+
+    private func makeRecord(
+        in bytes: UnsafeBufferPointer<UInt8>,
+        from start: Int,
+        to lineEnd: Int,
+        lineNumber: Int
+    ) -> LogRecord? {
+        var end = lineEnd
+        while end > start, isBlank(bytes[end - 1]) {
+            end -= 1
+        }
+        guard end > start else { return nil }
+        let line = UnsafeBufferPointer(rebasing: bytes[start..<end])
+        let rawText = String(decoding: line, as: UTF8.self)
+        do {
+            let value = try parser.parse(bytes: line)
+            return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .json(value))
+        } catch let error as JSONParseError {
+            let shifted = JSONParseError(
+                reason: error.reason,
+                offset: error.offset + start,
+                line: lineNumber,
+                column: error.column
+            )
+            return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .invalid(shifted))
+        } catch {
+            return nil
+        }
+    }
+
+    private func isBlank(_ byte: UInt8) -> Bool {
+        byte == Byte.space || byte == Byte.tab || byte == Byte.carriageReturn
+    }
+}
