@@ -1,3 +1,4 @@
+import JSONViewerCore
 import XCTest
 @testable import JSONViewerUI
 
@@ -37,6 +38,44 @@ final class LogModelTests: XCTestCase {
         await log.waitForFilter()
         XCTAssertNil(log.conditionError)
         XCTAssertEqual(log.visibleEntries.map(\.id), [2, 3])
+    }
+
+    func testLimitsTimeAndKeepsResultsWhileTheTimeIsInvalid() async throws {
+        let log = try XCTUnwrap(DocumentModel(text: """
+        10:04:59 INFO early
+        10:05:00 INFO first
+        10:10:59 ERROR last
+        10:11:00 INFO late
+        """).log)
+        log.startTime = "10:05"
+        log.endTime = "10:10"
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [2, 3])
+        log.endTime = "10:1"
+        await log.waitForFilter()
+        XCTAssertEqual(log.timeError?.side, .end)
+        XCTAssertEqual(log.visibleEntries.map(\.id), [2, 3])
+        log.endTime = ""
+        log.toggle(.error)
+        await log.waitForFilter()
+        XCTAssertNil(log.timeError)
+        XCTAssertEqual(log.visibleEntries.map(\.id), [3])
+        log.toggle(.error)
+        log.startTime = ""
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.count, 4)
+    }
+
+    func testAppliesTheTimeRangeToNewLines() async throws {
+        let log = try XCTUnwrap(DocumentModel(text: "10:05:00 INFO first\n10:05:01 INFO second\n").log)
+        log.startTime = "10:05"
+        log.endTime = "10:05"
+        await log.waitForFilter()
+        log.replaceRecords(from: 3, with: NDJSONParser().parse(
+            Data("    at Api.run\n10:06:00 INFO late\n".utf8),
+            firstLine: 3
+        ))
+        XCTAssertEqual(log.visibleEntries.map(\.id), [1, 2, 3])
     }
 
     func testClearsSelectionWhenFilteredOut() async throws {

@@ -66,7 +66,7 @@ final class EnginePerformanceTests: XCTestCase {
         XCTAssertLessThan(keywordSeconds, 0.6)
     }
 
-    func testReadsLargePlainTextLog() {
+    func testReadsLargePlainTextLog() throws {
         let (entries, seconds) = Measurement.seconds("read plain text log of \(LargeInput.recordCount) lines") {
             LogEntry.entries(from: NDJSONParser().parse(LargeInput.plainLines))
         }
@@ -80,6 +80,14 @@ final class EnginePerformanceTests: XCTestCase {
         XCTAssertFalse(matching.isEmpty)
         XCTAssertTrue(matching.allSatisfy(\.isContinuation))
         XCTAssertLessThan(filterSeconds, 0.3)
+        for (from, to) in [("20:00:00.1", "20:00:00.1"), ("2026-12-24 20:00:00.1", "20:00:00.1")] {
+            let range = try LogTimeRange(from: from, to: to)
+            let (inRange, rangeSeconds) = Measurement.seconds("filter plain text log by time") {
+                LogFilter(timeRange: range).apply(to: entries)
+            }
+            XCTAssertEqual(inRange.count, LargeInput.recordCount / 10)
+            XCTAssertLessThan(rangeSeconds, 0.1)
+        }
     }
 
     func testBrowsesLargeTree() throws {

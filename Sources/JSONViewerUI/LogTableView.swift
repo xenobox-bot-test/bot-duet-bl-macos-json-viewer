@@ -27,8 +27,7 @@ struct LogTableView: NSViewRepresentable {
             tableView.addTableColumn(tableColumn)
         }
         let menu = NSMenu()
-        menu.addItem(withTitle: "Copy Line", action: #selector(Coordinator.copyClickedLine), keyEquivalent: "")
-            .target = context.coordinator
+        menu.delegate = context.coordinator
         tableView.menu = menu
         tableView.onCopy = { [weak coordinator = context.coordinator] in coordinator?.copySelectedLine() }
         tableView.dataSource = context.coordinator
@@ -79,7 +78,7 @@ struct LogTableView: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
         static let maximumMessageLength = 500
 
         weak var tableView: NSTableView?
@@ -144,18 +143,42 @@ struct LogTableView: NSViewRepresentable {
         }
 
         func copySelectedLine() {
-            guard let tableView else { return }
-            copyLine(at: tableView.selectedRow)
-        }
-
-        @objc func copyClickedLine() {
-            guard let tableView else { return }
-            copyLine(at: tableView.clickedRow)
-        }
-
-        private func copyLine(at row: Int) {
-            guard let entry = entry(at: row) else { return }
+            guard let tableView, let entry = entry(at: tableView.selectedRow) else { return }
             Clipboard.copy(entry.record.rawText)
+        }
+
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            menu.removeAllItems()
+            guard let tableView, let entry = entry(at: tableView.clickedRow) else { return }
+            addItem("Copy Line", #selector(copyLine), entry.record.rawText, to: menu)
+            guard entry.time != nil else { return }
+            menu.addItem(.separator())
+            addItem("Show From This Time", #selector(startTimeRange), entry.id, to: menu)
+            addItem("Show Until This Time", #selector(endTimeRange), entry.id, to: menu)
+        }
+
+        private func addItem(_ title: String, _ action: Selector, _ content: Any, to menu: NSMenu) {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.representedObject = content
+        }
+
+        @objc private func copyLine(_ item: NSMenuItem) {
+            guard let text = item.representedObject as? String else { return }
+            Clipboard.copy(text)
+        }
+
+        @objc private func startTimeRange(_ item: NSMenuItem) {
+            limitTime(.start, item)
+        }
+
+        @objc private func endTimeRange(_ item: NSMenuItem) {
+            limitTime(.end, item)
+        }
+
+        private func limitTime(_ side: LogTimeRange.Side, _ item: NSMenuItem) {
+            guard let id = item.representedObject as? LogEntry.ID else { return }
+            log.limitTime(side, to: id)
         }
 
         private func entry(at row: Int) -> LogEntry? {

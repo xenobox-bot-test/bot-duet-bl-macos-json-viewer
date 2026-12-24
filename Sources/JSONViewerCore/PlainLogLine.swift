@@ -1,5 +1,6 @@
 struct PlainLogLine {
     let timestamp: String?
+    let time: LogTime?
     let level: LogLevel?
     let message: String
     let isIndented: Bool
@@ -18,6 +19,7 @@ struct PlainLogLine {
         isIndented = start > 0
         let time = scanner.timestamp(at: start) ?? (start == 0 ? scanner.laterTimestamp() : nil)
         timestamp = time.map { String(decoding: UnsafeBufferPointer(rebasing: bytes[$0]), as: UTF8.self) }
+        self.time = time.flatMap { LogTimeParser(bytes: UnsafeBufferPointer(rebasing: bytes[$0])).read()?.time }
         let startsWithTime = time.map { $0.lowerBound <= start + 1 } ?? false
         let contentStart = startsWithTime ? scanner.skipClosing(from: time?.upperBound ?? start) : start
         level = scanner.level(

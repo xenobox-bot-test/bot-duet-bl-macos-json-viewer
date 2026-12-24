@@ -71,6 +71,7 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
     public let record: LogRecord
     public let level: LogLevel?
     public let timestamp: String?
+    public let time: LogTime?
     public let message: String
     public let isContinuation: Bool
     private let isInTimestampedText: Bool
@@ -88,6 +89,7 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
         guard let value = record.value, case .object = value else {
             let line = PlainLogLine(record.rawText)
             timestamp = line.timestamp
+            time = line.timestamp == nil ? previous?.time : line.time
             message = line.message
             if let previous, line.timestamp == nil, line.level == nil,
                line.isIndented || previous.isInTimestampedText {
@@ -107,7 +109,9 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
             .compactMap { value[$0] }
             .compactMap(LogLevel.init(value:))
             .first
-        timestamp = LogEntry.firstText(for: LogEntry.timestampKeys, in: value)
+        let timestamp = LogEntry.firstText(for: LogEntry.timestampKeys, in: value)
+        self.timestamp = timestamp
+        time = timestamp.flatMap { LogTime($0) } ?? previous?.time
         message = LogEntry.firstText(for: LogEntry.messageKeys, in: value) ?? record.rawText
     }
 
