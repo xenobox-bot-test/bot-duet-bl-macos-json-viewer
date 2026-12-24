@@ -89,6 +89,17 @@ final class SnapshotTests: XCTestCase {
         try render(ContentView(model: model), name: "search")
     }
 
+    func testRendersRecentFiles() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let recentFiles = RecentFiles(defaults: defaults)
+        for path in ["/logs/staging/server.log", "/logs/production/server.log", "/data/orders.json"] {
+            recentFiles.add(URL(fileURLWithPath: path))
+        }
+        try render(ContentView(model: DocumentModel(recentFiles: recentFiles)), name: "recent-files")
+    }
+
     func testRendersLog() throws {
         let model = DocumentModel(text: """
         {"time":"2026-12-24T20:00:01Z","level":"info","msg":"서버 시작"}

@@ -74,6 +74,7 @@ struct ParsedContent: Sendable {
 public final class DocumentModel {
     public let rawText: TextBuffer
     public let formattedOutput = TextBuffer()
+    public let recentFiles: RecentFiles?
 
     public var text: String {
         get { rawText.text }
@@ -128,7 +129,8 @@ public final class DocumentModel {
     @ObservationIgnored private var formatTask: Task<Void, Never>?
     @ObservationIgnored private var parseTask: Task<Void, Never>?
 
-    public init(text: String = "") {
+    public init(text: String = "", recentFiles: RecentFiles? = nil) {
+        self.recentFiles = recentFiles
         rawText = TextBuffer(text)
         apply(ParsedContent(text: text))
     }
@@ -165,7 +167,9 @@ public final class DocumentModel {
             fileURL = url
             fileError = nil
             apply(file.content)
+            recentFiles?.add(url)
         } catch {
+            if !FileManager.default.fileExists(atPath: url.path) { recentFiles?.remove(url) }
             fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
         }
     }
