@@ -124,10 +124,8 @@ struct PathEvaluator {
     }
 
     private func isEqual(_ left: JSONValue?, _ right: JSONValue?) -> Bool {
-        if case .number(let first)? = left, case .number(let second)? = right {
-            return first == second || first.doubleValue == second.doubleValue
-        }
-        return left == right
+        guard let left, let right else { return left == nil && right == nil }
+        return left.isEquivalent(to: right)
     }
 
     private func isLess(_ left: JSONValue?, _ right: JSONValue?) -> Bool {
