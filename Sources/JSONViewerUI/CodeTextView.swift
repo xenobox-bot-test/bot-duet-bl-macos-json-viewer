@@ -2,11 +2,49 @@ import AppKit
 import JSONViewerCore
 import SwiftUI
 
-final class DropTransparentTextView: NSTextView {
+final class FileDroppingTextView: NSTextView {
+    var onFileDrop: (URL) -> Void = { _ in }
+    var onFileDropTargeted: (Bool) -> Void = { _ in }
+
     override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
-        super.acceptableDragTypes.filter { type in
-            type != .fileURL && type.rawValue != "NSFilenamesPboardType"
-        }
+        super.acceptableDragTypes + [.fileURL]
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard droppedFile(in: sender) != nil else { return super.draggingEntered(sender) }
+        onFileDropTargeted(true)
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        droppedFile(in: sender) == nil ? super.draggingUpdated(sender) : .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        onFileDropTargeted(false)
+        super.draggingExited(sender)
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        droppedFile(in: sender) != nil || super.prepareForDragOperation(sender)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let file = droppedFile(in: sender) else { return super.performDragOperation(sender) }
+        onFileDropTargeted(false)
+        onFileDrop(file)
+        return true
+    }
+
+    override func concludeDragOperation(_ sender: NSDraggingInfo?) {
+        if let sender, droppedFile(in: sender) != nil { return }
+        super.concludeDragOperation(sender)
+    }
+
+    private func droppedFile(in sender: NSDraggingInfo) -> URL? {
+        sender.draggingPasteboard
+            .readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])?
+            .first as? URL
     }
 }
 
@@ -15,6 +53,8 @@ struct CodeTextView: NSViewRepresentable {
     let isEditable: Bool
     var errorRange: Range<Int>?
     var errorFocusRequest = 0
+    var onFileDrop: (URL) -> Void = { _ in }
+    var onFileDropTargeted: (Bool) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text)
@@ -34,8 +74,10 @@ struct CodeTextView: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.text = $text
-        guard let textView = scrollView.documentView as? NSTextView else { return }
+        guard let textView = scrollView.documentView as? FileDroppingTextView else { return }
         textView.isEditable = isEditable
+        textView.onFileDrop = onFileDrop
+        textView.onFileDropTargeted = onFileDropTargeted
         if textView.string != text {
             textView.string = text
             textView.scrollToBeginningOfDocument(nil)
@@ -53,7 +95,7 @@ struct CodeTextView: NSViewRepresentable {
         let container = NSTextContainer(size: NSSize(width: unbounded, height: unbounded))
         container.widthTracksTextView = false
         layoutManager.addTextContainer(container)
-        let textView = DropTransparentTextView(frame: .zero, textContainer: container)
+        let textView = FileDroppingTextView(frame: .zero, textContainer: container)
         textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         textView.textColor = .textColor
         textView.backgroundColor = .textBackgroundColor
