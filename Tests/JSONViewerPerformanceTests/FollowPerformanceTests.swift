@@ -43,16 +43,13 @@ final class FollowPerformanceTests: XCTestCase {
 
     private func follow(
         _ model: DocumentModel,
-        _ url: URL,
+        _ follower: inout LogFollower,
         startingAt firstLine: Int,
         batches: Int,
         linesPerBatch: Int,
         afterUpdate: () -> Void = {}
     ) async throws -> Session {
-        var follower = LogFollower(url: url)
-        model.show(try XCTUnwrap(follower.readChanges()))
-        await model.waitForParse()
-        let handle = try FileHandle(forWritingTo: url)
+        let handle = try FileHandle(forWritingTo: follower.url)
         defer { try? handle.close() }
         try handle.seekToEnd()
         var session = Session()
@@ -77,19 +74,22 @@ final class FollowPerformanceTests: XCTestCase {
         return session
     }
 
-    private func openLog(lines: Int, mode: ViewMode) async throws -> (DocumentModel, URL) {
-        let url = try logFile(lines: lines)
+    private func openLog(_ url: URL, mode: ViewMode) async throws -> (DocumentModel, LogFollower) {
         let model = DocumentModel()
         await model.open(url)
         model.mode = mode
         await model.waitForParse()
-        return (model, url)
+        var follower = LogFollower(url: url)
+        model.show(try XCTUnwrap(follower.readChanges()))
+        await model.waitForParse()
+        return (model, follower)
     }
 
     func testUpdateCostDoesNotDependOnLogSize() async throws {
         for mode in [ViewMode.tree, .formatted] {
-            let (model, url) = try await openLog(lines: 80_000, mode: mode)
-            let session = try await follow(model, url, startingAt: 80_000, batches: 60, linesPerBatch: 50)
+            let (model, initial) = try await openLog(try logFile(lines: 80_000), mode: mode)
+            var follower = initial
+            let session = try await follow(model, &follower, startingAt: 80_000, batches: 60, linesPerBatch: 50)
             session.report("follow 80000 lines as \(mode.rawValue)")
             XCTAssertEqual(model.log?.entries.count, 83_000)
             XCTAssertLessThan(session.averageRead, 0.002)
@@ -99,31 +99,47 @@ final class FollowPerformanceTests: XCTestCase {
     }
 
     func testLongSessionHoldsNoMoreMemoryThanOpeningTheFile() async throws {
+        let linesPerBatch = 100
+        let url = try logFile(lines: 20_000)
         let base = Measurement.allocatedBytes()
-        var followed: DocumentModel?
-        let (model, url) = try await openLog(lines: 20_000, mode: .tree)
-        followed = model
-        let session = try await follow(model, url, startingAt: 20_000, batches: 600, linesPerBatch: 100)
-        session.report("follow for 600 updates")
-        XCTAssertEqual(followed?.log?.entries.count, 80_000)
-        let afterFollowing = Measurement.allocatedBytes() - base
-        let beforeOpening = Measurement.allocatedBytes()
+        let (model, initial) = try await openLog(url, mode: .tree)
+        var follower = initial
+        var lines = 20_000
+        for batches in [600, 600, 1_200] {
+            let session = try await follow(
+                model,
+                &follower,
+                startingAt: lines,
+                batches: batches,
+                linesPerBatch: linesPerBatch
+            )
+            lines += batches * linesPerBatch
+            session.report("follow up to \(lines) lines")
+            let followed = Measurement.allocatedBytes() - base
+            let opened = try await memoryAfterOpening(url, comparedWith: model)
+            Measurement.report("memory at \(lines) lines", String(
+                format: "%.1f MB, opening the same file %.1f MB, ratio %.2f",
+                Measurement.megabytes(followed), Measurement.megabytes(opened), Double(followed) / Double(opened)
+            ))
+            XCTAssertEqual(model.log?.entries.count, lines)
+            XCTAssertLessThan(Double(followed), Double(opened) * 1.6)
+        }
+    }
+
+    private func memoryAfterOpening(_ url: URL, comparedWith followed: DocumentModel) async throws -> Int {
+        let base = Measurement.allocatedBytes()
         let opened = DocumentModel()
         await opened.open(url)
-        let afterOpening = Measurement.allocatedBytes() - beforeOpening
-        XCTAssertEqual(opened.text, followed?.text)
-        XCTAssertEqual(opened.log?.entries, followed?.log?.entries)
-        Measurement.report("memory after following", String(
-            format: "%.1f MB, opening the same file %.1f MB",
-            Measurement.megabytes(afterFollowing), Measurement.megabytes(afterOpening)
-        ))
-        XCTAssertLessThan(Double(afterFollowing), Double(afterOpening) * 1.6)
-        followed = nil
+        let used = Measurement.allocatedBytes() - base
+        XCTAssertEqual(opened.text, followed.text)
+        XCTAssertEqual(opened.log?.entries, followed.log?.entries)
+        return used
     }
 
     func testWindowKeepsUpWithGrowingLog() async throws {
         for mode in [ViewMode.tree, .formatted, .raw] {
-            let (model, url) = try await openLog(lines: 80_000, mode: mode)
+            let (model, initial) = try await openLog(try logFile(lines: 80_000), mode: mode)
+            var follower = initial
             _ = NSApplication.shared
             let size = NSSize(width: 900, height: 600)
             let hosting = NSHostingView(rootView: ContentView(model: model).frame(width: size.width, height: size.height))
@@ -137,7 +153,7 @@ final class FollowPerformanceTests: XCTestCase {
             window.contentView = hosting
             window.orderFrontRegardless()
             draw(window)
-            let session = try await follow(model, url, startingAt: 80_000, batches: 30, linesPerBatch: 50) {
+            let session = try await follow(model, &follower, startingAt: 80_000, batches: 30, linesPerBatch: 50) {
                 self.draw(window)
             }
             window.close()
