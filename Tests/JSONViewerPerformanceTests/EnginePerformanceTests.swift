@@ -39,11 +39,11 @@ final class EnginePerformanceTests: XCTestCase {
         )
         let (matching, filterSeconds) = Measurement.seconds("filter log") { filter.apply(to: entries) }
         XCTAssertFalse(matching.isEmpty)
-        XCTAssertLessThan(filterSeconds, 1)
+        XCTAssertLessThan(filterSeconds, 0.6)
         let keyword = LogFilter(keyword: "no such text")
         let (none, keywordSeconds) = Measurement.seconds("filter log by keyword") { keyword.apply(to: entries) }
         XCTAssertTrue(none.isEmpty)
-        XCTAssertLessThan(keywordSeconds, 1.5)
+        XCTAssertLessThan(keywordSeconds, 0.6)
     }
 
     func testBrowsesLargeTree() throws {
@@ -85,21 +85,22 @@ final class EnginePerformanceTests: XCTestCase {
             }
         }
         for _ in 0..<3 { try cycle() }
-        let baseline = Measurement.footprint()
+        let baseline = Measurement.allocatedBytes()
         for _ in 0..<12 { try cycle() }
-        let growth = Measurement.megabytes(Measurement.footprint() - baseline)
+        let growth = Measurement.megabytes(Measurement.allocatedBytes() - baseline)
         Measurement.report("memory growth after 12 more cycles", String(format: "%.1f MB", growth))
-        XCTAssertGreaterThan(baseline, 0)
-        XCTAssertLessThan(growth, 32)
+        XCTAssertGreaterThan(baseline, LargeInput.document.count)
+        XCTAssertLessThan(growth, 8)
     }
 
     func testHoldsLargeDocumentWithinMemoryBudget() throws {
         let input = LargeInput.document
-        let before = Measurement.footprint()
+        let before = Measurement.allocatedBytes()
         let value = try JSONParser().parse(input)
-        let used = Measurement.megabytes(Measurement.footprint() - before)
+        let used = Measurement.megabytes(Measurement.allocatedBytes() - before)
         Measurement.report("memory held by document", String(format: "%.1f MB", used))
         XCTAssertEqual(value.childCount, LargeInput.recordCount)
+        XCTAssertGreaterThan(used, Measurement.megabytes(input.count))
         XCTAssertLessThan(used, Measurement.megabytes(input.count) * 12)
     }
 }
