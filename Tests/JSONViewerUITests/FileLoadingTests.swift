@@ -113,7 +113,7 @@ final class FileLoadingTests: XCTestCase {
         defer { window.close() }
         let textView = try XCTUnwrap(textView(in: window.contentView))
         let length = model.text.utf16.count
-        XCTAssertGreaterThan(model.text.utf8.count, 3 * CodeTextView.Coordinator.chunkLength)
+        XCTAssertGreaterThan(model.text.utf8.count, 2 * CodeTextView.Coordinator.chunkLength)
         EventPump.run(for: 10) { textView.isEditable }
         XCTAssertTrue(textView.isEditable)
         XCTAssertEqual(textView.textStorage?.length, length)

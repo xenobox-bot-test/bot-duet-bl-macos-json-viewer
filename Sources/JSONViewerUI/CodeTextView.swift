@@ -174,7 +174,7 @@ struct CodeTextView: NSViewRepresentable {
             textView.string = beginning
             let isComplete = beginning.utf8.count == text.utf8.count
             shownLength = isComplete ? nil : beginning.utf8.count
-            if originToRestore == nil { textView.scrollToBeginningOfDocument(nil) }
+            if originToRestore == nil { textView.scroll(.zero) }
             if isComplete {
                 restoreOrigin(in: textView)
             } else if !wasLoading {
