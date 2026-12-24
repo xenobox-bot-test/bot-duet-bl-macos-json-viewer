@@ -35,10 +35,13 @@ struct LogBrowserView: View {
             }
             .width(min: 60, ideal: 160)
             TableColumn("Message") { entry in
-                Text(entry.message)
+                HighlightedText(text: String(entry.message.prefix(500)), query: log.keyword)
                     .font(.system(size: 12, design: .monospaced))
                     .lineLimit(1)
             }
+        }
+        .contextMenu(forSelectionType: LogEntry.ID.self) { ids in
+            Button("Copy Line") { Clipboard.copy(log.rawText(for: ids)) }
         }
     }
 

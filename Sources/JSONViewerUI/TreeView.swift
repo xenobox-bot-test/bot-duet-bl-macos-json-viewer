@@ -5,27 +5,55 @@ struct TreeView: View {
     @Bindable var model: TreeModel
 
     var body: some View {
-        List(selection: $model.selection) {
-            ForEach(model.outline.rows) { row in
-                TreeRowView(row: row) { model.toggle(row.id) }
-                    .listRowSeparator(.hidden)
+        ScrollViewReader { proxy in
+            List(selection: $model.selection) {
+                ForEach(model.outline.rows) { row in
+                    TreeRowView(row: row, query: model.searchText) { model.toggle(row.id) }
+                        .listRowSeparator(.hidden)
+                        .contextMenu { copyMenu(for: row) }
+                }
+            }
+            .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 20)
+            .onChange(of: model.currentMatch) { scrollToSelection(proxy) }
+            .onChange(of: model.matches) { scrollToSelection(proxy) }
+            .onKeyPress(.rightArrow) {
+                model.setSelectionExpanded(true)
+                return .handled
+            }
+            .onKeyPress(.leftArrow) {
+                model.setSelectionExpanded(false)
+                return .handled
+            }
+            .onCopyCommand {
+                guard let selection = model.selection, let text = model.valueText(at: selection) else { return [] }
+                return [NSItemProvider(object: text as NSString)]
             }
         }
-        .listStyle(.plain)
-        .environment(\.defaultMinListRowHeight, 20)
-        .onKeyPress(.rightArrow) {
-            model.setSelectionExpanded(true)
-            return .handled
+    }
+
+    @ViewBuilder private func copyMenu(for row: TreeRow) -> some View {
+        Button("Copy Value") { copy(model.valueText(at: row.id)) }
+        if case .key = row.label {
+            Button("Copy Key") { copy(model.keyText(at: row.id)) }
         }
-        .onKeyPress(.leftArrow) {
-            model.setSelectionExpanded(false)
-            return .handled
-        }
+        Button("Copy Path") { copy(model.pathText(at: row.id)) }
+    }
+
+    private func copy(_ text: String?) {
+        guard let text else { return }
+        Clipboard.copy(text)
+    }
+
+    private func scrollToSelection(_ proxy: ScrollViewProxy) {
+        guard model.currentMatch != nil, let selection = model.selection else { return }
+        proxy.scrollTo(selection, anchor: .center)
     }
 }
 
 struct TreeRowView: View {
     let row: TreeRow
+    let query: String
     let onToggle: () -> Void
 
     var body: some View {
@@ -43,7 +71,7 @@ struct TreeRowView: View {
             .disabled(!row.isExpandable)
             .accessibilityLabel(row.isExpanded ? "Collapse" : "Expand")
             label
-            Text(row.text)
+            HighlightedText(text: row.text, query: query)
                 .foregroundStyle(SyntaxPalette.color(for: row.kind))
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -61,7 +89,7 @@ struct TreeRowView: View {
         case .index(let index):
             Text("\(index):").foregroundStyle(.secondary)
         case .key(let key):
-            Text("\(key):").foregroundStyle(SyntaxPalette.key).lineLimit(1)
+            HighlightedText(text: "\(key):", query: query).foregroundStyle(SyntaxPalette.key).lineLimit(1)
         }
     }
 }

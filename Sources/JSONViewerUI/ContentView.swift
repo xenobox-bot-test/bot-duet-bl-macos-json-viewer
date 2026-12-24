@@ -38,6 +38,9 @@ public struct ContentView: View {
     @ViewBuilder private var modeControls: some View {
         switch model.mode {
         case .tree:
+            if let tree = model.tree {
+                TreeSearchBar(tree: tree)
+            }
             Button("Expand All", systemImage: "arrow.up.left.and.arrow.down.right", action: { model.activeTree?.expandAll() })
                 .disabled(model.activeTree == nil)
             Button("Collapse All", systemImage: "arrow.down.right.and.arrow.up.left", action: { model.activeTree?.collapseAll() })
@@ -51,6 +54,8 @@ public struct ContentView: View {
                 Text("Compact").tag(JSONFormatter.Style.compact)
             }
             .fixedSize()
+            Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(model.formattedText) }
+                .disabled(model.formattedText.isEmpty)
         case .raw:
             EmptyView()
         }

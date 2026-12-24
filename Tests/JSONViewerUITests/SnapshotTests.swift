@@ -81,6 +81,14 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(try color(at: "true", in: textView), SyntaxPalette.literalColor)
     }
 
+    func testRendersSearchResults() async throws {
+        let model = DocumentModel(text: sample)
+        let tree = try XCTUnwrap(model.tree)
+        tree.searchText = "TIMEOUT"
+        await tree.waitForSearch()
+        try render(ContentView(model: model), name: "search")
+    }
+
     func testRendersLog() throws {
         let model = DocumentModel(text: """
         {"time":"2026-12-24T20:00:01Z","level":"info","msg":"서버 시작"}
