@@ -115,7 +115,9 @@ public struct ContentView: View {
                 text: $model.text,
                 isEditable: true,
                 errorRange: model.error?.utf16Range(in: model.text),
-                errorFocusRequest: model.errorFocusRequest
+                errorFocusRequest: model.errorFocusRequest,
+                onFileDrop: { url in Task { await model.openDropped(url) } },
+                onFileDropTargeted: { isDropTarget = $0 }
             )
         } else if model.document != nil, model.mode == .formatted {
             CodeTextView(text: .constant(model.formattedText), isEditable: false)
