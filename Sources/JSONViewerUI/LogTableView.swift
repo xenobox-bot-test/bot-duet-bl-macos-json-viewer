@@ -133,7 +133,7 @@ struct LogTableView: NSViewRepresentable {
                   let column = Column(rawValue: tableColumn.identifier.rawValue),
                   let entry = entry(at: row) else { return nil }
             let cell = tableView.makeView(withIdentifier: column.identifier, owner: self) as? NSTableCellView
-                ?? makeCell(for: column)
+                ?? NSTableCellView.label(identifier: column.identifier)
             cell.textField?.attributedStringValue = text(for: column, of: entry)
             return cell
         }
@@ -170,23 +170,6 @@ struct LogTableView: NSViewRepresentable {
             } else {
                 tableView.deselectAll(nil)
             }
-        }
-
-        private func makeCell(for column: Column) -> NSTableCellView {
-            let cell = NSTableCellView()
-            cell.identifier = column.identifier
-            let field = NSTextField(labelWithString: "")
-            field.lineBreakMode = .byTruncatingTail
-            field.maximumNumberOfLines = 1
-            field.translatesAutoresizingMaskIntoConstraints = false
-            cell.addSubview(field)
-            cell.textField = field
-            NSLayoutConstraint.activate([
-                field.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
-                field.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -2),
-                field.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
-            ])
-            return cell
         }
 
         private func text(for column: Column, of entry: LogEntry) -> NSAttributedString {

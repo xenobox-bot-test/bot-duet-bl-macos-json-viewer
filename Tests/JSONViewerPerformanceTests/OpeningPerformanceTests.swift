@@ -160,13 +160,21 @@ final class OpeningPerformanceTests: XCTestCase {
         await model.compare(with: other)
         try await Task.sleep(for: .milliseconds(1_000))
         let secondStall = await replacing.stop()
+        let filtering = StallMonitor()
+        for isHidden in [true, false] {
+            model.comparison?.setHidden(isHidden, .changed)
+            await model.comparison?.waitForFilter()
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let filterStall = await filtering.stop()
         Measurement.report(
             "compare \(name) with \(model.comparison?.diff.changes.count ?? 0) changes",
-            "ready \(compared), longest stall \(firstStall), when replacing \(secondStall), \(monitor.stalls), \(replacing.stalls)"
+            "ready \(compared), longest stall \(firstStall), when replacing \(secondStall), when filtering \(filterStall), \(monitor.stalls), \(replacing.stalls)"
         )
         XCTAssertEqual(model.comparison?.diff.changes.count, LargeInput.recordCount * Self.copies)
         XCTAssertLessThan(firstStall, .seconds(Self.longestStall))
         XCTAssertLessThan(secondStall, .seconds(Self.longestStall))
+        XCTAssertLessThan(filterStall, .seconds(Self.longestStall))
     }
 
     func testComparesHugeDocumentsWithoutStalling() async throws {

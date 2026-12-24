@@ -1,0 +1,122 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import JSONViewerCore
+@testable import JSONViewerUI
+
+@MainActor
+final class DiffTableTests: XCTestCase {
+    private var window: NSWindow?
+
+    override func tearDown() async throws {
+        window?.close()
+    }
+
+    private func temporaryFile(_ name: String, _ text: String) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent(name)
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+
+    private func descendant<T: NSView>(_ type: T.Type, of view: NSView?) -> T? {
+        if let match = view as? T { return match }
+        return view?.subviews.lazy.compactMap { self.descendant(type, of: $0) }.first
+    }
+
+    private func showTable(_ model: DocumentModel) throws -> NSTableView {
+        NSApplication.shared.setActivationPolicy(.regular)
+        let size = NSSize(width: 760, height: 360)
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: 300, y: 200), size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(
+            rootView: ContentView(model: model).frame(width: size.width, height: size.height)
+        )
+        window.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
+        self.window = window
+        EventPump.run(for: 0.4)
+        return try XCTUnwrap(descendant(NSTableView.self, of: window.contentView))
+    }
+
+    private func rows(_ table: NSTableView) -> [[String]] {
+        (0..<table.numberOfRows).map { row in
+            (0..<table.numberOfColumns).map { column in
+                let cell = table.view(atColumn: column, row: row, makeIfNecessary: true) as? NSTableCellView
+                return cell?.textField?.stringValue ?? ""
+            }
+        }
+    }
+
+    private func comparedModel() async throws -> DocumentModel {
+        let model = DocumentModel(text: #"{"name":"old","port":80,"gone":[1]}"#)
+        await model.compare(with: try temporaryFile("new.json", #"{"name":"new","port":80,"added":true}"#))
+        return model
+    }
+
+    func testListsAndFiltersChanges() async throws {
+        let model = try await comparedModel()
+        let table = try showTable(model)
+        XCTAssertEqual(rows(table), [
+            ["± Changed", "$.name", "\"old\"", "\"new\""],
+            ["− Removed", "$.gone", "[1]", ""],
+            ["+ Added", "$.added", "", "true"]
+        ])
+        table.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)
+        let comparison = try XCTUnwrap(model.comparison)
+        comparison.setHidden(true, .removed)
+        await comparison.waitForFilter()
+        EventPump.run(for: 0.2)
+        XCTAssertEqual(rows(table).map { $0[1] }, ["$.name", "$.added"])
+        XCTAssertEqual(table.selectedRow, 1)
+        XCTAssertEqual(comparison.diff.count(of: .removed), 1)
+        comparison.setHidden(false, .removed)
+        await comparison.waitForFilter()
+        EventPump.run(for: 0.2)
+        XCTAssertEqual(table.numberOfRows, 3)
+    }
+
+    func testKeepsFilterWhenTheDocumentIsEdited() async throws {
+        let model = try await comparedModel()
+        let comparison = try XCTUnwrap(model.comparison)
+        comparison.setHidden(true, .changed)
+        model.text = #"{"name":"other","port":81}"#
+        await model.waitForParse()
+        await comparison.waitForFilter()
+        XCTAssertTrue(model.comparison === comparison)
+        XCTAssertEqual(comparison.visibleChanges.map(\.location.description), ["$.added"])
+        XCTAssertEqual(comparison.diff.count(of: .changed), 2)
+    }
+
+    func testRightClickCopiesFromChange() async throws {
+        try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post mouse events")
+        let model = try await comparedModel()
+        let table = try showTable(model)
+        let menu = try XCTUnwrap(table.menu)
+        let area = table.rect(ofRow: 1)
+        let place = table.convert(NSPoint(x: area.minX + 200, y: area.midY), to: nil)
+        let screenPlace = try XCTUnwrap(window).convertPoint(toScreen: place)
+        RightClick(at: try EventPump.screenPoint(screenPlace)).start()
+        EventPump.run(for: 4) { !menu.items.isEmpty }
+        EventPump.run(for: 1)
+        XCTAssertEqual(menu.items.map(\.title), ["Copy Path", "Copy Before"])
+        guard menu.items.count == 2 else { return }
+        menu.performActionForItem(at: 0)
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), "$.gone")
+        menu.performActionForItem(at: 1)
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), "[\n  1\n]")
+    }
+
+    func testOpensAnEmptyListForEqualDocuments() async throws {
+        let model = DocumentModel(text: "[1]")
+        await model.compare(with: try temporaryFile("same.json", "[ 1.0 ]"))
+        XCTAssertEqual(model.comparison?.diff.changes.isEmpty, true)
+    }
+}
