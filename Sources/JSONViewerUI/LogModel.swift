@@ -43,6 +43,13 @@ public final class LogModel {
         levels.formSymmetricDifference([level])
     }
 
+    public func rawText(for ids: Set<LogEntry.ID>) -> String {
+        visibleEntries
+            .filter { ids.contains($0.id) }
+            .map(\.record.rawText)
+            .joined(separator: "\n")
+    }
+
     public func waitForFilter() async {
         await filterTask?.value
     }

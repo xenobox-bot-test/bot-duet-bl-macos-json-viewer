@@ -72,7 +72,6 @@ public struct LogFilter: Hashable, Sendable {
     }
 
     private func contains(_ keyword: String, in entry: LogEntry) -> Bool {
-        entry.record.rawText.range(of: keyword, options: .caseInsensitive) != nil
-            || entry.message.range(of: keyword, options: .caseInsensitive) != nil
+        TextSearch.contains(keyword, in: entry.record.rawText) || TextSearch.contains(keyword, in: entry.message)
     }
 }
