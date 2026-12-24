@@ -140,6 +140,44 @@ final class OpeningPerformanceTests: XCTestCase {
         try await measureOpening(try file("large.json", [LargeInput.document]), mode: .formatted)
     }
 
+    private func edited(_ data: Data) -> Data {
+        Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"tags\":[\"api\"", with: "\"tags\":[\"app\"").utf8)
+    }
+
+    private func measureComparing(_ name: String, _ data: Data) async throws {
+        let model = DocumentModel()
+        await model.open(try file(name, [data]))
+        let other = try file("other-\(name)", [edited(data)])
+        let window = showWindow(model)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(500))
+        let monitor = StallMonitor()
+        let start = ContinuousClock.now
+        await model.compare(with: other)
+        let compared = start.duration(to: .now)
+        try await Task.sleep(for: .milliseconds(1_000))
+        let firstStall = await monitor.stop()
+        let replacing = StallMonitor()
+        await model.compare(with: other)
+        try await Task.sleep(for: .milliseconds(1_000))
+        let secondStall = await replacing.stop()
+        Measurement.report(
+            "compare \(name) with \(model.comparison?.diff.changes.count ?? 0) changes",
+            "ready \(compared), longest stall \(firstStall), when replacing \(secondStall), \(monitor.stalls), \(replacing.stalls)"
+        )
+        XCTAssertEqual(model.comparison?.diff.changes.count, LargeInput.recordCount)
+        XCTAssertLessThan(firstStall, .seconds(Self.longestStall))
+        XCTAssertLessThan(secondStall, .seconds(Self.longestStall))
+    }
+
+    func testComparesLargeDocumentsWithoutStalling() async throws {
+        try await measureComparing("large.json", LargeInput.document)
+    }
+
+    func testComparesLargeLogsWithoutStalling() async throws {
+        try await measureComparing("large.log", LargeInput.lines)
+    }
+
     func testCancelStopsQuickly() async throws {
         let model = DocumentModel(text: "[1]")
         let url = try documentFile()
