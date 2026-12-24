@@ -22,11 +22,14 @@ struct JSONViewerApp: App {
             DocumentWindow()
                 .frame(minWidth: 640, minHeight: 420)
         }
+        .commands {
+            RecentFileCommands(recentFiles: .shared)
+        }
     }
 }
 
 struct DocumentWindow: View {
-    @State private var model = DocumentModel()
+    @State private var model = DocumentModel(recentFiles: .shared)
 
     var body: some View {
         ContentView(model: model)

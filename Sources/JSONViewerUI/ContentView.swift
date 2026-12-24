@@ -38,6 +38,7 @@ public struct ContentView: View {
             }
         }
         .navigationTitle(model.title)
+        .focusedSceneValue(model)
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: \.isFileURL) else { return false }
             Task { await model.openDropped(url) }
@@ -65,6 +66,14 @@ public struct ContentView: View {
         HStack {
             Button("Open", systemImage: "folder") { isChoosingFile = true }
                 .keyboardShortcut("o", modifiers: .command)
+            if let recentFiles = model.recentFiles, !recentFiles.urls.isEmpty {
+                Menu("Open Recent", systemImage: "clock") {
+                    RecentFileItems(recentFiles: recentFiles, onOpen: open)
+                }
+                .labelStyle(.iconOnly)
+                .fixedSize()
+                .help("Open Recent")
+            }
             Picker("View", selection: $model.mode) {
                 ForEach(ViewMode.allCases) { mode in
                     Text(mode.rawValue).tag(mode)
@@ -154,11 +163,15 @@ public struct ContentView: View {
         } else if let error = model.error {
             ParseErrorView(error: error, text: model.text, onReveal: model.revealError)
         } else {
-            ContentUnavailableView(
-                "No document",
-                systemImage: "curlybraces",
-                description: Text("Drop a JSON or log file here, or switch to Raw and paste text")
-            )
+            ContentUnavailableView {
+                Label("No document", systemImage: "curlybraces")
+            } description: {
+                Text("Drop a JSON or log file here, or switch to Raw and paste text")
+            } actions: {
+                if let recentFiles = model.recentFiles, !recentFiles.urls.isEmpty {
+                    RecentFileList(recentFiles: recentFiles, onOpen: open)
+                }
+            }
         }
     }
 }
