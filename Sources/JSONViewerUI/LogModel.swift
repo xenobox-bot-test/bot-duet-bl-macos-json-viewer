@@ -43,9 +43,15 @@ public final class LogModel {
         replaceEntries(from: 1, with: entries)
     }
 
+    func replaceRecords(from firstLine: Int, with records: [LogRecord]) {
+        let kept = LogModel.count(of: entries, before: firstLine)
+        let previous = kept > 0 ? entries[kept - 1] : nil
+        replaceEntries(from: firstLine, with: LogEntry.entries(from: records, after: previous))
+    }
+
     public func replaceEntries(from firstLine: Int, with newEntries: [LogEntry]) {
         let kept = LogModel.count(of: entries, before: firstLine)
-        for level in entries[kept...].compactMap(\.level) {
+        for level in LogModel.ownLevels(of: entries[kept...]) {
             levelCounts[level] = levelCounts[level].flatMap { $0 > 1 ? $0 - 1 : nil }
         }
         entries.removeSubrange(kept...)
@@ -58,7 +64,7 @@ public final class LogModel {
         changedLineDuringFilter = min(changedLineDuringFilter ?? firstLine, firstLine)
         changedRow = keptVisible ?? kept
         listRevision += 1
-        for level in newEntries.compactMap(\.level) {
+        for level in LogModel.ownLevels(of: newEntries[...]) {
             levelCounts[level, default: 0] += 1
         }
         if let selection, selection >= firstLine {
@@ -83,6 +89,10 @@ public final class LogModel {
             }
         }
         return lower < entries.count && entries[lower].id == id ? lower : nil
+    }
+
+    private static func ownLevels(of entries: ArraySlice<LogEntry>) -> [LogLevel] {
+        entries.compactMap { $0.isContinuation ? nil : $0.level }
     }
 
     private static func count(of entries: [LogEntry], before line: Int) -> Int {

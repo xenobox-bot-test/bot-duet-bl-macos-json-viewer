@@ -20,7 +20,7 @@ struct LoadedFile: Sendable {
     init(url: URL) throws {
         let data = try Data(contentsOf: url)
         text = String(decoding: data, as: UTF8.self)
-        content = ParsedContent(data: data, format: ViewerDocument.Format(fileExtension: url.pathExtension))
+        content = ParsedContent(data: data, format: ViewerDocument.Format(fileName: url.lastPathComponent))
     }
 }
 
@@ -37,7 +37,7 @@ struct ParsedContent: Sendable {
     }
 
     init(data: Data, format: ViewerDocument.Format) {
-        guard data.contains(where: { !ParsedContent.whitespace.contains($0) }) else {
+        guard format == .lines || data.contains(where: { !ParsedContent.whitespace.contains($0) }) else {
             document = nil
             error = nil
             outline = nil
@@ -54,7 +54,7 @@ struct ParsedContent: Sendable {
                 entries = nil
             case .lines(let records):
                 outline = nil
-                entries = records.map(LogEntry.init(record:))
+                entries = LogEntry.entries(from: records)
             }
         } catch {
             document = nil
@@ -152,7 +152,7 @@ public final class DocumentModel {
             let file = try await Task.detached { try LoadedFile(url: url) }.value
             rawText.replace(with: file.text)
             isEdited = false
-            format = ViewerDocument.Format(fileExtension: url.pathExtension)
+            format = ViewerDocument.Format(fileName: url.lastPathComponent)
             fileURL = url
             fileError = nil
             apply(file.content)
@@ -200,7 +200,7 @@ public final class DocumentModel {
     func show(_ update: LogUpdate) {
         guard let log else { return }
         rawText.replaceTail(after: update.keptTextLength, with: update.text)
-        log.replaceEntries(from: update.firstLine, with: update.records.map(LogEntry.init(record:)))
+        log.replaceRecords(from: update.firstLine, with: update.records)
         if mode != .formatted || isFormattedTextStale {
             isFormattedTextStale = true
         } else if formattedLog == nil {

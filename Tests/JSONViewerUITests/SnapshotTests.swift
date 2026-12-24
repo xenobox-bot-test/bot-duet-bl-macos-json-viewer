@@ -102,6 +102,20 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 4)
     }
 
+    func testRendersPlainTextLog() throws {
+        let model = DocumentModel(text: """
+        2026-12-24 20:00:01,120 INFO  [main] 서버 시작
+        2026-12-24 20:00:02,004 ERROR [worker-1] payment failed
+        java.lang.IllegalStateException: timeout
+        \tat com.example.Api.run(Api.java:41)
+        2026-12-24 20:00:03,310 WARN  [worker-2] slow query
+        """)
+        let view = try render(ContentView(model: model), name: "log-text")
+        let table = try XCTUnwrap(descendant(NSTableView.self, of: view))
+        XCTAssertEqual(table.numberOfRows, 5)
+        XCTAssertEqual(model.log?.levelCounts, [.info: 1, .error: 1, .warning: 1])
+    }
+
     func testRendersRawText() throws {
         let model = DocumentModel(text: sample)
         model.mode = .raw
