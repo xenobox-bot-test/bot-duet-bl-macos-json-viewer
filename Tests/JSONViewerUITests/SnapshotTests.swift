@@ -113,6 +113,18 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 4)
     }
 
+    func testRendersLogColumns() throws {
+        let model = DocumentModel(text: """
+        {"time":"2026-12-24T20:00:01Z","level":"info","msg":"서버 시작","http":{"status":200},"tags":["api","seoul"]}
+        {"time":"2026-12-24T20:00:03Z","level":"error","msg":"payment timeout","http":{"status":504}}
+        """)
+        let log = try XCTUnwrap(model.log)
+        for field in log.fields { log.setColumn(field, isShown: true) }
+        let view = try render(ContentView(model: model), name: "log-columns")
+        let table = try XCTUnwrap(descendant(NSTableView.self, of: view))
+        XCTAssertEqual(table.numberOfColumns, 6)
+    }
+
     func testRendersPlainTextLog() throws {
         let model = DocumentModel(text: """
         2026-12-24 20:00:01,120 INFO  [main] 서버 시작

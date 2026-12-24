@@ -17,6 +17,7 @@ struct LogBrowserView: View {
                     revision: log.listRevision,
                     selection: log.selection,
                     keyword: log.keyword,
+                    columns: log.columns,
                     isFollowing: isFollowing
                 )
                 .frame(minHeight: 140)
@@ -74,6 +75,7 @@ struct LogFilterBar: View {
                 if let error = log.conditionError {
                     FilterErrorIcon(message: error.message, help: "\(error.message) at character \(error.position + 1)")
                 }
+                columnMenu
                 Button("Export…", systemImage: "square.and.arrow.up", action: onExport)
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                     .disabled(log.visibleEntries.isEmpty)
@@ -82,6 +84,25 @@ struct LogFilterBar: View {
         }
         .controlSize(.small)
         .padding(8)
+    }
+
+    @ViewBuilder private var columnMenu: some View {
+        let choices = log.columnChoices
+        if !choices.isEmpty {
+            Menu("Columns", systemImage: "tablecells") {
+                ForEach(choices) { field in
+                    Toggle(field.name, isOn: Binding(
+                        get: { log.columns.contains(field) },
+                        set: { log.setColumn(field, isShown: $0) }
+                    ))
+                }
+                Divider()
+                Button("Hide All", action: log.hideAllColumns)
+                    .disabled(log.columns.isEmpty)
+            }
+            .fixedSize()
+            .help("Show fields as columns")
+        }
     }
 
     private func timeField(_ prompt: String, text: Binding<String>, label: String) -> some View {

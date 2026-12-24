@@ -7,6 +7,8 @@ public final class LogModel {
     public private(set) var entries: [LogEntry] = []
     public private(set) var levelCounts: [LogLevel: Int] = [:]
     public private(set) var listRevision = 0
+    public private(set) var fields: [LogField] = []
+    public private(set) var columns: [LogField] = []
     private var filteredEntries: [LogEntry]?
     public private(set) var conditionError: JSONPathError?
     public private(set) var timeError: LogTimeRange.Failure?
@@ -51,11 +53,13 @@ public final class LogModel {
     public init(entries: [LogEntry]) {
         self.entries = entries
         levelCounts = LogModel.levelCounts(of: entries)
+        fields = LogField.fields(in: entries)
     }
 
     init(entries: [LogEntry], levelCounts: [LogLevel: Int]) {
         self.entries = entries
         self.levelCounts = levelCounts
+        fields = LogField.fields(in: entries)
     }
 
     nonisolated static func levelCounts(of entries: [LogEntry]) -> [LogLevel: Int] {
@@ -77,6 +81,7 @@ public final class LogModel {
         }
         entries.removeSubrange(kept...)
         entries += newEntries
+        if kept < LogField.sampleSize { fields = LogField.fields(in: entries) }
         let keptVisible = filteredEntries.map { LogModel.count(of: $0, before: firstLine) }
         if let keptVisible {
             filteredEntries?.removeSubrange(keptVisible...)
@@ -118,6 +123,22 @@ public final class LogModel {
 
     private static func count(of entries: [LogEntry], before line: Int) -> Int {
         entries.lastIndex { $0.id < line }.map { $0 + 1 } ?? 0
+    }
+
+    public var columnChoices: [LogField] {
+        let selected = selection.flatMap(visibleRow(of:)).map { LogField.fields(of: visibleEntries[$0]) } ?? []
+        return (columns + selected).reduce(into: fields) { choices, field in
+            if !choices.contains(field) { choices.append(field) }
+        }
+    }
+
+    public func setColumn(_ field: LogField, isShown: Bool) {
+        columns.removeAll { $0 == field }
+        if isShown { columns.append(field) }
+    }
+
+    public func hideAllColumns() {
+        columns = []
     }
 
     public func toggle(_ level: LogLevel) {

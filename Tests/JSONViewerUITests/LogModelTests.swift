@@ -78,6 +78,21 @@ final class LogModelTests: XCTestCase {
         XCTAssertEqual(log.visibleEntries.map(\.id), [1, 2, 3])
     }
 
+    func testOffersFieldsOfTheSelectedAndNewLines() throws {
+        let common = (0..<1_201).map { #"{"msg":"\#($0)","id":\#($0)}"# }
+        let lines = common + [#"{"msg":"last","rare":true}"#]
+        let log = try XCTUnwrap(DocumentModel(text: lines.joined(separator: "\n")).log)
+        XCTAssertEqual(log.columnChoices.map(\.name), ["id"])
+        log.selection = 1_202
+        XCTAssertEqual(log.columnChoices.map(\.name), ["id", "rare"])
+        log.setColumn(LogField(path: ["rare"]), isShown: true)
+        log.selection = nil
+        XCTAssertEqual(log.columnChoices.map(\.name), ["id", "rare"])
+        let short = try XCTUnwrap(DocumentModel(text: "{\"a\":1}\n{\"a\":2}").log)
+        short.replaceRecords(from: 3, with: NDJSONParser().parse(Data("{\"b\":1}".utf8), firstLine: 3))
+        XCTAssertEqual(short.fields.map(\.name), ["a", "b"])
+    }
+
     func testClearsSelectionWhenFilteredOut() async throws {
         let log = try makeLog()
         log.selection = 1

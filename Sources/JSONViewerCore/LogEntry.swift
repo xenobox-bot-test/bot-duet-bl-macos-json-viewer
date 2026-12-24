@@ -124,6 +124,16 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
         return entries
     }
 
+    static func shownKeys(in value: JSONValue) -> Set<String> {
+        let level = levelKeys.first { value[$0].flatMap(LogLevel.init(value:)) != nil }
+        let texts = [timestampKeys, messageKeys].map { keys in
+            keys.first { firstText(for: [$0], in: value) != nil }
+        }
+        return Set([level] + texts).reduce(into: []) { keys, key in
+            if let key { keys.insert(key) }
+        }
+    }
+
     private static func firstText(for keys: [String], in value: JSONValue) -> String? {
         for key in keys {
             switch value[key] {

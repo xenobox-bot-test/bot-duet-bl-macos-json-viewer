@@ -7,6 +7,7 @@ struct LogTableView: NSViewRepresentable {
     let revision: Int
     let selection: LogEntry.ID?
     let keyword: String
+    let columns: [LogField]
     let isFollowing: Bool
 
     func makeCoordinator() -> Coordinator {
@@ -42,7 +43,7 @@ struct LogTableView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.display(log, keyword: keyword, isFollowing: isFollowing)
+        context.coordinator.display(log, keyword: keyword, columns: columns, isFollowing: isFollowing)
     }
 
     enum Column: String, CaseIterable {
@@ -81,10 +82,12 @@ struct LogTableView: NSViewRepresentable {
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
         static let maximumMessageLength = 500
         static let immediateCopyLimit = 10_000
+        static let fieldWidth: CGFloat = 120
 
         weak var tableView: NSTableView?
         private var log: LogModel
         private var keyword = ""
+        private var fields: [NSUserInterfaceItemIdentifier: LogField] = [:]
         private var isFollowing = false
         private var displayedRevision = -1
         private var displayedRows = 0
@@ -95,7 +98,7 @@ struct LogTableView: NSViewRepresentable {
             self.log = log
         }
 
-        func display(_ log: LogModel, keyword: String, isFollowing: Bool) {
+        func display(_ log: LogModel, keyword: String, columns: [LogField], isFollowing: Bool) {
             guard let tableView else { return }
             let startsFollowing = isFollowing && !self.isFollowing
             let isNextRevision = log === self.log && log.listRevision == displayedRevision + 1
@@ -107,7 +110,8 @@ struct LogTableView: NSViewRepresentable {
             isUpdating = true
             defer { isUpdating = false }
             let rows = log.visibleEntries.count
-            if needsReload {
+            let changedColumns = showColumns(columns, in: tableView)
+            if needsReload || changedColumns {
                 tableView.reloadData()
             } else if !isCurrent, let changedRow = log.changedRow {
                 let replaced = changedRow..<max(changedRow, min(displayedRows, rows))
@@ -126,17 +130,42 @@ struct LogTableView: NSViewRepresentable {
             }
         }
 
+        private func showColumns(_ columns: [LogField], in tableView: NSTableView) -> Bool {
+            let identified = columns.map { field in
+                (NSUserInterfaceItemIdentifier("field:" + field.path.joined(separator: "\u{1F}")), field)
+            }
+            let wanted = Dictionary(identified) { first, _ in first }
+            guard wanted != fields else { return false }
+            for identifier in fields.keys where wanted[identifier] == nil {
+                guard let tableColumn = tableView.tableColumn(withIdentifier: identifier) else { continue }
+                tableView.removeTableColumn(tableColumn)
+            }
+            for (identifier, field) in identified where fields[identifier] == nil {
+                let tableColumn = NSTableColumn(identifier: identifier)
+                tableColumn.title = field.name
+                tableColumn.width = Self.fieldWidth
+                tableColumn.minWidth = 40
+                tableView.addTableColumn(tableColumn)
+                let message = tableView.column(withIdentifier: Column.message.identifier)
+                tableView.moveColumn(tableView.numberOfColumns - 1, toColumn: message)
+            }
+            fields = wanted
+            return true
+        }
+
         func numberOfRows(in tableView: NSTableView) -> Int {
             log.visibleEntries.count
         }
 
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-            guard let tableColumn,
-                  let column = Column(rawValue: tableColumn.identifier.rawValue),
-                  let entry = entry(at: row) else { return nil }
-            let cell = tableView.makeView(withIdentifier: column.identifier, owner: self) as? NSTableCellView
-                ?? NSTableCellView.label(identifier: column.identifier)
-            cell.textField?.attributedStringValue = text(for: column, of: entry)
+            guard let identifier = tableColumn?.identifier, let entry = entry(at: row) else { return nil }
+            let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView
+                ?? NSTableCellView.label(identifier: identifier)
+            if let column = Column(rawValue: identifier.rawValue) {
+                cell.textField?.attributedStringValue = text(for: column, of: entry)
+            } else {
+                cell.textField?.attributedStringValue = highlighted(fields[identifier]?.text(in: entry) ?? "")
+            }
             return cell
         }
 
@@ -232,13 +261,13 @@ struct LogTableView: NSViewRepresentable {
             case .time:
                 return styled(entry.timestamp ?? "", .systemFont(ofSize: 12), .secondaryLabelColor)
             case .message:
-                return message(of: entry)
+                return highlighted(entry.message)
             }
         }
 
-        private func message(of entry: LogEntry) -> NSAttributedString {
+        private func highlighted(_ text: String) -> NSAttributedString {
             let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
-            let shown = String(entry.message.prefix(Self.maximumMessageLength))
+            let shown = String(text.prefix(Self.maximumMessageLength))
             return HighlightedText.attributed(shown, matching: keyword, font: font, color: .labelColor)
         }
 

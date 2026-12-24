@@ -69,6 +69,37 @@ final class LogTableTests: XCTestCase {
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), lines.joined(separator: "\n"))
     }
 
+    private func cells(_ table: NSTableView) -> [[String]] {
+        (0..<table.numberOfRows).map { row in
+            (0..<table.numberOfColumns).map { column in
+                let cell = table.view(atColumn: column, row: row, makeIfNecessary: true) as? NSTableCellView
+                return cell?.textField?.stringValue ?? ""
+            }
+        }
+    }
+
+    func testShowsFieldsAsColumns() async throws {
+        let model = DocumentModel(text: """
+        {"level":"info","msg":"one","http":{"status":200,"path":"/a"}}
+        {"level":"error","msg":"two","http":{"status":504}}
+        """)
+        let log = try XCTUnwrap(model.log)
+        let table = try showTable(model)
+        XCTAssertEqual(log.columnChoices.map(\.name), ["http.status", "http.path"])
+        for field in log.fields.reversed() { log.setColumn(field, isShown: true) }
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(table.tableColumns.map(\.title), ["Line", "Level", "Time", "http.path", "http.status", "Message"])
+        XCTAssertEqual(cells(table), [["1", "INFO", "", "/a", "200", "one"], ["2", "ERROR", "", "", "504", "two"]])
+        log.setColumn(log.fields[1], isShown: false)
+        log.toggle(.error)
+        await log.waitForFilter()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(cells(table), [["2", "ERROR", "", "504", "two"]])
+        log.hideAllColumns()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(table.numberOfColumns, 4)
+    }
+
     func testRightClickLimitsTheTimeRange() async throws {
         try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post mouse events")
         let model = DocumentModel(text: """
