@@ -122,7 +122,7 @@ final class JSONParserTests: XCTestCase {
         let text = String(repeating: "[", count: depth) + String(repeating: "]", count: depth)
         let finished = expectation(description: "parsed")
         let thread = Thread {
-            XCTAssertNoThrow(try JSONParser().parse(text))
+            XCTAssertNotNil(try? JSONParser().parse(text))
             finished.fulfill()
         }
         thread.stackSize = 512 * 1024
