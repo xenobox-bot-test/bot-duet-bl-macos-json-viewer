@@ -21,7 +21,7 @@ final class TreeTableTests: XCTestCase {
         _ = NSApplication.shared
         let size = NSSize(width: 600, height: 300)
         let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: size),
+            contentRect: NSRect(origin: NSPoint(x: 300, y: 200), size: size),
             styleMask: [.titled],
             backing: .buffered,
             defer: false
@@ -73,22 +73,31 @@ final class TreeTableTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 4)
     }
 
-    func testCopiesSelectionAndOffersMenu() throws {
-        let model = DocumentModel(text: sample)
-        let table = try showTable(model)
+    func testCopiesSelection() throws {
+        let table = try showTable(DocumentModel(text: sample))
         table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
         XCTAssertTrue(NSApp.sendAction(#selector(NSText.copy(_:)), to: table, from: nil))
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), "{\n  \"id\": \"one\"\n}")
+    }
+
+    func testRightClickOffersCopyMenu() throws {
+        try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post mouse events")
+        let table = try showTable(DocumentModel(text: sample))
+        NSApplication.shared.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        EventPump.run(for: 0.3)
+        let menu = try XCTUnwrap(table.menu)
         for (row, titles) in [(0, ["Copy Value", "Copy Path"]), (2, ["Copy Value", "Copy Key", "Copy Path"])] {
+            let opened = expectation(forNotification: NSMenu.didBeginTrackingNotification, object: menu)
+            let closed = expectation(forNotification: NSMenu.didEndTrackingNotification, object: menu)
             let area = table.rect(ofRow: row)
-            let event = try XCTUnwrap(NSEvent.mouseEvent(
-                with: .rightMouseDown, location: table.convert(NSPoint(x: area.midX, y: area.midY), to: nil),
-                modifierFlags: [], timestamp: 0, windowNumber: table.window?.windowNumber ?? 0,
-                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
-            ))
-            let menu = try XCTUnwrap(table.menu(for: event))
-            menu.update()
+            let place = table.convert(NSPoint(x: area.midX, y: area.midY), to: nil)
+            let window = try XCTUnwrap(table.window)
+            RightClick(at: try EventPump.screenPoint(window.convertPoint(toScreen: place))).start()
+            EventPump.run(for: 4) { menu.items.map(\.title) == titles }
+            wait(for: [opened, closed], timeout: 4)
             XCTAssertEqual(menu.items.map(\.title), titles)
+            guard menu.items.count == titles.count else { return }
             menu.performActionForItem(at: titles.count - 1)
             XCTAssertEqual(NSPasteboard.general.string(forType: .string), row == 0 ? "$" : "$.b")
         }

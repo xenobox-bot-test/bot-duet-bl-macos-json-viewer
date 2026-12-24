@@ -132,11 +132,17 @@ struct TreeTableView: NSViewRepresentable {
         func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
             guard let tableView, let row = treeRow(at: tableView.clickedRow) else { return }
-            menu.addItem(withTitle: "Copy Value", action: #selector(copyValue), keyEquivalent: "").target = self
+            addCopyItem("Copy Value", #selector(copyValue), for: row, to: menu)
             if case .key = row.label {
-                menu.addItem(withTitle: "Copy Key", action: #selector(copyKey), keyEquivalent: "").target = self
+                addCopyItem("Copy Key", #selector(copyKey), for: row, to: menu)
             }
-            menu.addItem(withTitle: "Copy Path", action: #selector(copyPath), keyEquivalent: "").target = self
+            addCopyItem("Copy Path", #selector(copyPath), for: row, to: menu)
+        }
+
+        private func addCopyItem(_ title: String, _ action: Selector, for row: TreeRow, to menu: NSMenu) {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.representedObject = row.id
         }
 
         func copySelectedValue() {
@@ -152,20 +158,20 @@ struct TreeTableView: NSViewRepresentable {
             model.toggle(row.id)
         }
 
-        @objc private func copyValue() {
-            copy(clickedPath.flatMap(model.valueText(at:)))
+        @objc private func copyValue(_ item: NSMenuItem) {
+            copy(path(of: item).flatMap(model.valueText(at:)))
         }
 
-        @objc private func copyKey() {
-            copy(clickedPath.flatMap(model.keyText(at:)))
+        @objc private func copyKey(_ item: NSMenuItem) {
+            copy(path(of: item).flatMap(model.keyText(at:)))
         }
 
-        @objc private func copyPath() {
-            copy(clickedPath.flatMap(model.pathText(at:)))
+        @objc private func copyPath(_ item: NSMenuItem) {
+            copy(path(of: item).flatMap(model.pathText(at:)))
         }
 
-        private var clickedPath: TreePath? {
-            tableView.flatMap { treeRow(at: $0.clickedRow)?.id }
+        private func path(of item: NSMenuItem) -> TreePath? {
+            item.representedObject as? TreePath
         }
 
         private func copy(_ text: String?) {
