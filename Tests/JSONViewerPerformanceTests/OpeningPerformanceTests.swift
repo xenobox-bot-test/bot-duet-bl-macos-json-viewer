@@ -82,6 +82,7 @@ final class OpeningPerformanceTests: XCTestCase {
         let shown = start.duration(to: .now)
         try await Task.sleep(for: .milliseconds(300))
         let firstStall = await monitor.stop()
+        let firstValue = model.jsonValue
         let replacing = StallMonitor()
         let replacingStart = ContinuousClock.now
         await model.open(url)
@@ -92,6 +93,8 @@ final class OpeningPerformanceTests: XCTestCase {
             "open \(Int(Measurement.megabytes(size))) MB as \(mode.rawValue)",
             "read \(opened), shown \(shown), stall while reading \(openingStall), longest stall \(firstStall), when replacing \(secondStall)"
         )
+        let (isSame, _) = Measurement.seconds("compare equal documents") { firstValue == model.jsonValue }
+        XCTAssertTrue(isSame)
         Measurement.report("stalls when opening", "\(monitor.stalls), read at \(opened)")
         Measurement.report("stalls when replacing", "\(replacing.stalls), read at \(replaced)")
         XCTAssertTrue(model.hasDocument)

@@ -125,7 +125,7 @@ public final class DocumentModel {
     public private(set) var fileURL: URL?
     public private(set) var fileError: String?
     public private(set) var errorFocusRequest = 0
-    public private(set) var jsonValue: JSONValue?
+    private var parsedValue = Uncompared<JSONValue?>(value: nil)
     public private(set) var error: JSONParseError?
     public private(set) var tree: TreeModel?
     public private(set) var log: LogModel?
@@ -147,6 +147,10 @@ public final class DocumentModel {
     public init(text: String = "") {
         rawText = TextBuffer(text)
         apply(ParsedContent(text: text))
+    }
+
+    public var jsonValue: JSONValue? {
+        parsedValue.value
     }
 
     public var hasDocument: Bool {
@@ -371,7 +375,7 @@ public final class DocumentModel {
 
     private func apply(_ content: ParsedContent) {
         ReplacedContent(value: jsonValue, outline: tree?.outline, entries: log?.entries).releaseInBackground()
-        jsonValue = content.value
+        parsedValue = Uncompared(value: content.value)
         error = content.error
         tree = content.outline.map(TreeModel.init(outline:))
         log = content.entries.map { LogModel(entries: $0, levelCounts: content.levelCounts) }
