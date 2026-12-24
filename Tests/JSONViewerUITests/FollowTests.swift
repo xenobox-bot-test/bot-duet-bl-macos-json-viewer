@@ -1,3 +1,6 @@
+import AppKit
+import JSONViewerCore
+import SwiftUI
 import XCTest
 @testable import JSONViewerUI
 
@@ -99,5 +102,86 @@ final class FollowTests: XCTestCase {
             XCTAssertTrue(model.isFollowing)
         }
         try await wait { released == nil }
+    }
+
+    private func update(_ url: URL, _ follower: inout LogFollower, adding text: String) throws -> LogUpdate {
+        try append(text, to: url)
+        return try XCTUnwrap(follower.readChanges())
+    }
+
+    func testAppendsToFormattedTextWhileItIsBeingPrepared() async throws {
+        let url = try logFile("{\"a\":1}\n{\"b\":")
+        let model = DocumentModel()
+        await model.open(url)
+        var follower = LogFollower(url: url)
+        _ = try follower.readChanges()
+        model.mode = .formatted
+        model.show(try update(url, &follower, adding: "2}\n{\"c\":3}\n"))
+        await model.waitForParse()
+        let expected = "{\n  \"a\": 1\n}\n{\n  \"b\": 2\n}\n{\n  \"c\": 3\n}"
+        XCTAssertEqual(model.formattedText, expected)
+        model.show(try update(url, &follower, adding: "plain\n"))
+        XCTAssertEqual(model.formattedText, expected + "\nplain")
+        model.mode = .tree
+        model.show(try update(url, &follower, adding: "more\n"))
+        XCTAssertEqual(model.formattedText, expected + "\nplain")
+        model.mode = .formatted
+        await model.waitForParse()
+        XCTAssertEqual(model.formattedText, expected + "\nplain\nmore")
+    }
+
+    func testRawViewKeepsItsPlaceWhileLinesArrive() async throws {
+        let url = try logFile((0..<400).map { "INFO line \($0)\n" }.joined())
+        let model = DocumentModel()
+        await model.open(url)
+        model.mode = .raw
+        var follower = LogFollower(url: url)
+        _ = try follower.readChanges()
+        let window = showWindow(model)
+        defer { window.close() }
+        let textView = try XCTUnwrap(textView(in: window.contentView))
+        textView.scroll(NSPoint(x: 0, y: 1_500))
+        settle(window)
+        let place = textView.visibleRect.origin.y
+        XCTAssertGreaterThan(place, 1_000)
+        model.show(try update(url, &follower, adding: "INFO 새 줄\n"))
+        settle(window)
+        XCTAssertEqual(textView.string, model.text)
+        XCTAssertEqual(textView.visibleRect.origin.y, place, accuracy: 1)
+        textView.scrollToEndOfDocument(nil)
+        settle(window)
+        model.show(try update(url, &follower, adding: (0..<50).map { "WARN \($0)\n" }.joined()))
+        settle(window)
+        XCTAssertEqual(textView.string, model.text)
+        XCTAssertEqual(textView.visibleRect.maxY, textView.bounds.maxY, accuracy: 60)
+    }
+
+    private func textView(in view: NSView?) -> NSTextView? {
+        if let textView = view as? NSTextView { return textView }
+        return view?.subviews.lazy.compactMap { self.textView(in: $0) }.first
+    }
+
+    private func showWindow(_ model: DocumentModel) -> NSWindow {
+        _ = NSApplication.shared
+        let size = NSSize(width: 700, height: 400)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(
+            rootView: ContentView(model: model).frame(width: size.width, height: size.height)
+        )
+        window.orderFrontRegardless()
+        settle(window)
+        return window
+    }
+
+    private func settle(_ window: NSWindow) {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        window.layoutIfNeeded()
+        window.displayIfNeeded()
     }
 }

@@ -6,7 +6,7 @@ import Observation
 public final class LogModel {
     public private(set) var entries: [LogEntry] = []
     public private(set) var levelCounts: [LogLevel: Int] = [:]
-    public private(set) var visibleEntries: [LogEntry] = []
+    private var filteredEntries: [LogEntry]?
     public private(set) var conditionError: JSONPathError?
     public private(set) var tree: TreeModel?
 
@@ -30,8 +30,12 @@ public final class LogModel {
     }
 
     @ObservationIgnored private var filterTask: Task<Void, Never>?
-    @ObservationIgnored private var isFiltering = false
+    @ObservationIgnored private var changedLineDuringFilter: Int?
     @ObservationIgnored private var appliedFilter = LogFilter()
+
+    public var visibleEntries: [LogEntry] {
+        filteredEntries ?? entries
+    }
 
     public init(entries: [LogEntry]) {
         replaceEntries(from: 1, with: entries)
@@ -43,9 +47,12 @@ public final class LogModel {
             levelCounts[level] = levelCounts[level].flatMap { $0 > 1 ? $0 - 1 : nil }
         }
         entries.removeSubrange(kept...)
-        visibleEntries.removeSubrange(LogModel.count(of: visibleEntries, before: firstLine)...)
         entries += newEntries
-        visibleEntries += appliedFilter.apply(to: newEntries)
+        if let keptVisible = filteredEntries.map({ LogModel.count(of: $0, before: firstLine) }) {
+            filteredEntries?.removeSubrange(keptVisible...)
+            filteredEntries?.append(contentsOf: appliedFilter.apply(to: newEntries))
+        }
+        changedLineDuringFilter = min(changedLineDuringFilter ?? firstLine, firstLine)
         for level in newEntries.compactMap(\.level) {
             levelCounts[level, default: 0] += 1
         }
@@ -56,7 +63,6 @@ public final class LogModel {
                 self.selection = nil
             }
         }
-        if isFiltering { scheduleFilter() }
     }
 
     private static func count(of entries: [LogEntry], before line: Int) -> Int {
@@ -86,14 +92,12 @@ public final class LogModel {
             conditionError = nil
         } catch {
             conditionError = error as? JSONPathError
-            isFiltering = false
             return
         }
-        isFiltering = true
-        let entries = entries
         filterTask = Task { [weak self, filter] in
             try? await Task.sleep(for: .milliseconds(80))
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, let entries = self?.entries else { return }
+            self?.changedLineDuringFilter = nil
             let matching = await Task.detached { filter.apply(to: entries) }.value
             guard !Task.isCancelled else { return }
             self?.show(matching, using: filter)
@@ -101,10 +105,17 @@ public final class LogModel {
     }
 
     private func show(_ matching: [LogEntry], using filter: LogFilter) {
-        isFiltering = false
         appliedFilter = filter
-        visibleEntries = matching
-        if let selection, !matching.contains(where: { $0.id == selection }) {
+        if filter.isEmpty {
+            filteredEntries = nil
+        } else if let line = changedLineDuringFilter {
+            let unchanged = Array(matching.prefix(LogModel.count(of: matching, before: line)))
+            let changed = Array(entries[LogModel.count(of: entries, before: line)...])
+            filteredEntries = unchanged + filter.apply(to: changed)
+        } else {
+            filteredEntries = matching
+        }
+        if let selection, !visibleEntries.contains(where: { $0.id == selection }) {
             self.selection = nil
         }
     }

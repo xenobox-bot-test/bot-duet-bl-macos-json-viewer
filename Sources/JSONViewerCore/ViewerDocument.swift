@@ -48,9 +48,8 @@ extension ViewerDocument {
         case .json(let value):
             return formatter.string(from: value)
         case .lines(let records):
-            return records
-                .map { record in record.value.map(formatter.string(from:)) ?? record.rawText }
-                .joined(separator: "\n")
+            var log = FormattedLog(formatter: formatter)
+            return log.replaceRecords(from: 1, with: records).text
         }
     }
 }

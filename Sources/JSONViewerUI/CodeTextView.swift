@@ -49,15 +49,16 @@ final class FileDroppingTextView: NSTextView {
 }
 
 struct CodeTextView: NSViewRepresentable {
-    @Binding var text: String
-    let isEditable: Bool
+    let buffer: TextBuffer
+    let revision: Int
+    var onEdit: ((String) -> Void)?
     var errorRange: Range<Int>?
     var errorFocusRequest = 0
     var onFileDrop: (URL) -> Void = { _ in }
     var onFileDropTargeted: (Bool) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text)
+        Coordinator()
     }
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -73,15 +74,12 @@ struct CodeTextView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.text = $text
+        context.coordinator.onEdit = onEdit
         guard let textView = scrollView.documentView as? FileDroppingTextView else { return }
-        textView.isEditable = isEditable
+        textView.isEditable = onEdit != nil
         textView.onFileDrop = onFileDrop
         textView.onFileDropTargeted = onFileDropTargeted
-        if textView.string != text {
-            textView.string = text
-            textView.scrollToBeginningOfDocument(nil)
-        }
+        context.coordinator.display(buffer)
         context.coordinator.mark(errorRange.map { NSRange($0) }, focusRequest: errorFocusRequest)
         context.coordinator.scheduleHighlight()
     }
@@ -119,15 +117,16 @@ struct CodeTextView: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         static let maximumLineExpansion = 100_000
+        static let endTolerance: CGFloat = 40
 
-        var text: Binding<String>
+        var onEdit: ((String) -> Void)?
+        private weak var buffer: TextBuffer?
+        private var displayedRevision = -1
+        private var displayedContentID = -1
+        private var hasMark = false
         private weak var textView: NSTextView?
         private var isHighlightScheduled = false
         private var handledFocusRequest = 0
-
-        init(text: Binding<String>) {
-            self.text = text
-        }
 
         func attach(to scrollView: NSScrollView, textView: NSTextView) {
             self.textView = textView
@@ -142,18 +141,55 @@ struct CodeTextView: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let textView else { return }
-            text.wrappedValue = textView.string
+            onEdit?(textView.string)
+            if let buffer {
+                displayedRevision = buffer.revision
+                displayedContentID = buffer.contentID
+            }
             scheduleHighlight()
+        }
+
+        func display(_ buffer: TextBuffer) {
+            guard let textView, buffer !== self.buffer || buffer.revision != displayedRevision else { return }
+            if buffer === self.buffer, buffer.revision == displayedRevision + 1, let edit = buffer.lastEdit {
+                replaceTail(of: textView, with: edit)
+            } else {
+                let isSameContent = buffer === self.buffer && buffer.contentID == displayedContentID
+                let origin = textView.visibleRect.origin
+                textView.string = buffer.text
+                if isSameContent {
+                    textView.scroll(origin)
+                } else {
+                    textView.scrollToBeginningOfDocument(nil)
+                }
+            }
+            self.buffer = buffer
+            displayedRevision = buffer.revision
+            displayedContentID = buffer.contentID
+        }
+
+        private func replaceTail(of textView: NSTextView, with edit: TextBuffer.TailEdit) {
+            guard let storage = textView.textStorage else { return }
+            let isAtEnd = textView.visibleRect.maxY >= textView.bounds.maxY - Self.endTolerance
+            let tail = NSRange(location: storage.length - edit.removedLength, length: edit.removedLength)
+            storage.replaceCharacters(in: tail, with: NSAttributedString(
+                string: edit.text,
+                attributes: textView.typingAttributes
+            ))
+            if isAtEnd { textView.scrollToEndOfDocument(nil) }
         }
 
         func mark(_ range: NSRange?, focusRequest: Int) {
             guard let textView, let layoutManager = textView.layoutManager else { return }
-            let length = (textView.string as NSString).length
+            guard range != nil || hasMark else { return }
+            let length = textView.textStorage?.length ?? 0
             layoutManager.removeTemporaryAttribute(
                 .backgroundColor,
                 forCharacterRange: NSRange(location: 0, length: length)
             )
+            hasMark = false
             guard let range, NSMaxRange(range) <= length else { return }
+            hasMark = true
             layoutManager.addTemporaryAttribute(
                 .backgroundColor,
                 value: NSColor.systemRed.withAlphaComponent(0.35),
