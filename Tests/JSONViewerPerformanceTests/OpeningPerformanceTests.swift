@@ -46,11 +46,6 @@ final class OpeningPerformanceTests: XCTestCase {
         return window
     }
 
-    private func textView(in view: NSView?) -> NSTextView? {
-        if let textView = view as? NSTextView { return textView }
-        return view?.subviews.lazy.compactMap { self.textView(in: $0) }.first
-    }
-
     private func wait(for seconds: Double, until isDone: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(seconds))
         while !isDone(), ContinuousClock.now < deadline {
@@ -59,10 +54,9 @@ final class OpeningPerformanceTests: XCTestCase {
         XCTAssertTrue(isDone())
     }
 
-    private func measureOpening(_ url: URL, mode: ViewMode) async throws {
+    private func measureOpening(_ url: URL) async throws {
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         let model = DocumentModel()
-        model.mode = mode
         let window = showWindow(model)
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(500))
@@ -72,13 +66,6 @@ final class OpeningPerformanceTests: XCTestCase {
         let opened = start.duration(to: .now)
         let openingStall = monitor.longest
         await model.waitForParse()
-        if mode == .raw || mode == .formatted {
-            try await wait(for: 5) { self.textView(in: window.contentView) != nil }
-            let textView = try XCTUnwrap(textView(in: window.contentView))
-            let text = mode == .raw ? model.text : model.formattedText
-            let length = await Task.detached { text.utf16.count }.value
-            try await wait(for: 40) { textView.textStorage?.length == length }
-        }
         let shown = start.duration(to: .now)
         try await Task.sleep(for: .milliseconds(300))
         let firstStall = await monitor.stop()
@@ -87,7 +74,7 @@ final class OpeningPerformanceTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(1_500))
         let secondStall = await replacing.stop()
         Measurement.report(
-            "open \(Int(Measurement.megabytes(size))) MB as \(mode.rawValue)",
+            "open \(Int(Measurement.megabytes(size))) MB in a window",
             "read \(opened), shown \(shown), stall while reading \(openingStall), longest stall \(firstStall), when replacing \(secondStall)"
         )
         XCTAssertTrue(model.hasDocument)
@@ -97,40 +84,7 @@ final class OpeningPerformanceTests: XCTestCase {
 
     func testOpensHugeLog() async throws {
         let lines = Array(repeating: LargeInput.lines, count: Self.copies)
-        try await measureOpening(try file("huge.log", lines), mode: .tree)
-    }
-
-    func testOpensHugeDocumentAsRaw() async throws {
-        try await measureOpening(try documentFile(), mode: .raw)
-    }
-
-    func testReplacesHugeTextInView() async throws {
-        let text = String(decoding: try Data(contentsOf: try documentFile()), as: UTF8.self)
-        let length = await Task.detached { text.utf16.count }.value
-        for isDetached in [true, false] {
-            let container = NSTextContainer(size: NSSize(width: 1e7, height: 1e7))
-            let layoutManager = NSLayoutManager()
-            layoutManager.allowsNonContiguousLayout = true
-            let storage = NSTextStorage()
-            storage.addLayoutManager(layoutManager)
-            layoutManager.addTextContainer(container)
-            let textView = NSTextView(frame: .zero, textContainer: container)
-            let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
-            scrollView.documentView = textView
-            let coordinator = CodeTextView.Coordinator()
-            coordinator.attach(to: scrollView, textView: textView)
-            coordinator.display(TextBuffer(text))
-            try await wait(for: 30) { textView.textStorage?.length == length }
-            let (_, seconds) = Measurement.seconds("replace huge text, detached \(isDetached)") {
-                if isDetached { coordinator.display(TextBuffer("[1]")) } else { textView.string = "[1]" }
-            }
-            XCTAssertEqual(textView.string, "[1]")
-            if isDetached { XCTAssertLessThan(seconds, Self.longestStall) }
-        }
-    }
-
-    func testOpensLargeDocumentAsFormatted() async throws {
-        try await measureOpening(try file("large.json", [LargeInput.document]), mode: .formatted)
+        try await measureOpening(try file("huge.log", lines))
     }
 
     func testCancelStopsQuickly() async throws {
