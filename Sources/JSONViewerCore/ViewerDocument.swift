@@ -5,14 +5,25 @@ public enum ViewerDocument: Hashable, Sendable {
         case automatic
         case json
         case lines
+        case text
 
         public init(fileExtension: String) {
             switch fileExtension.lowercased() {
-            case "ndjson", "jsonl", "log":
+            case "ndjson", "jsonl", "log", "out", "err":
                 self = .lines
+            case "", "txt", "text":
+                self = .text
             default:
                 self = .automatic
             }
+        }
+
+        public init(fileName: String) {
+            let parts = fileName.lowercased().split(separator: ".", omittingEmptySubsequences: false)
+            let fileExtension = parts.count > 1 ? String(parts[parts.count - 1]) : ""
+            let isRotatedLog = parts.dropFirst().dropLast().contains("log")
+            let isCompressed = ["gz", "bz2", "xz", "zst", "zip"].contains(fileExtension)
+            self = isRotatedLog && !isCompressed ? .lines : Format(fileExtension: fileExtension)
         }
     }
 
@@ -25,12 +36,14 @@ public enum ViewerDocument: Hashable, Sendable {
             self = .json(try parser.parse(data))
         case .lines:
             self = .lines(NDJSONParser(parser: parser).parse(data))
-        case .automatic:
+        case .automatic, .text:
             do {
                 self = .json(try parser.parse(data))
             } catch {
                 let records = NDJSONParser(parser: parser).parse(data)
-                guard ViewerDocument.looksLikeLines(records) else { throw error }
+                guard ViewerDocument.looksLikeLines(records)
+                    || ViewerDocument.looksLikeLog(records)
+                    || (format == .text && ViewerDocument.isProse(data)) else { throw error }
                 self = .lines(records)
             }
         }
@@ -39,6 +52,25 @@ public enum ViewerDocument: Hashable, Sendable {
     private static func looksLikeLines(_ records: [LogRecord]) -> Bool {
         let containers = records.filter { $0.value?.isContainer == true }.count
         return containers >= 2 && containers * 2 > records.count
+    }
+
+    private static func looksLikeLog(_ records: [LogRecord]) -> Bool {
+        let sample = records.prefix(50)
+        let marked = sample.filter { record in
+            guard let first = record.rawText.first(where: { !$0.isWhitespace }), !"{}]\"".contains(first) else {
+                return false
+            }
+            let line = PlainLogLine(record.rawText)
+            return line.timestamp != nil || line.level != nil
+        }
+        return !marked.isEmpty && marked.count * 2 >= sample.count
+    }
+
+    private static func isProse(_ data: Data) -> Bool {
+        let start = data.prefix(8_192)
+        let first = start.first { ![Byte.space, Byte.tab, Byte.lineFeed, Byte.carriageReturn].contains($0) }
+        guard let first, !start.contains(0) else { return false }
+        return ![Byte.leftBrace, Byte.leftBracket, Byte.quote].contains(first)
     }
 }
 

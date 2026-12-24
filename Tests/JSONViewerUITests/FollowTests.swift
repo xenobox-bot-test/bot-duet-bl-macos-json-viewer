@@ -6,8 +6,8 @@ import XCTest
 
 @MainActor
 final class FollowTests: XCTestCase {
-    private func logFile(_ text: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).log")
+    private func logFile(_ text: String, suffix: String = ".log") throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)\(suffix)")
         try Data(text.utf8).write(to: url)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
         return url
@@ -47,6 +47,38 @@ final class FollowTests: XCTestCase {
         XCTAssertTrue(model.log === log)
         model.stopFollowing()
         XCTAssertFalse(model.isFollowing)
+    }
+
+    func testFollowsPlainTextWithStackTraces() async throws {
+        for suffix in [".txt", ".log.1", ""] {
+            let url = try logFile("20:00:01 INFO ready\n20:00:02 ERROR failed\n", suffix: suffix)
+            let model = DocumentModel()
+            await model.open(url)
+            let log = try XCTUnwrap(model.log, suffix)
+            log.toggle(.error)
+            await log.waitForFilter()
+            model.startFollowing(interval: .milliseconds(20))
+            try append("Traceback:\n", to: url)
+            try await wait { log.entries.count == 3 }
+            try append("  File app.py\n20:00:03 INFO again\n", to: url)
+            try await wait { log.entries.count == 5 }
+            XCTAssertEqual(log.visibleEntries.map(\.id), [2, 3, 4])
+            XCTAssertEqual(log.levelCounts, [.error: 1, .info: 2])
+            XCTAssertEqual(log.entries.last?.timestamp, "20:00:03")
+            model.stopFollowing()
+        }
+    }
+
+    func testFollowsLogThatStartsEmpty() async throws {
+        let url = try logFile("")
+        let model = DocumentModel()
+        await model.open(url)
+        XCTAssertTrue(model.canFollow)
+        model.startFollowing(interval: .milliseconds(20))
+        try append("20:00:01 WARN first\n", to: url)
+        try await wait { model.log?.entries.count == 1 }
+        XCTAssertEqual(model.log?.levelCounts, [.warning: 1])
+        model.stopFollowing()
     }
 
     func testStartsOverWhenFileIsCleared() async throws {

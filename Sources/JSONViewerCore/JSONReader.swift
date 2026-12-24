@@ -2,6 +2,7 @@ enum Byte {
     static let tab: UInt8 = 0x09
     static let lineFeed: UInt8 = 0x0A
     static let carriageReturn: UInt8 = 0x0D
+    static let escape: UInt8 = 0x1B
     static let space: UInt8 = 0x20
     static let quote: UInt8 = 0x22
     static let plus: UInt8 = 0x2B
@@ -12,9 +13,15 @@ enum Byte {
     static let zero: UInt8 = 0x30
     static let nine: UInt8 = 0x39
     static let colon: UInt8 = 0x3A
+    static let less: UInt8 = 0x3C
+    static let equals: UInt8 = 0x3D
+    static let greater: UInt8 = 0x3E
+    static let upperT: UInt8 = 0x54
+    static let upperZ: UInt8 = 0x5A
     static let leftBracket: UInt8 = 0x5B
     static let backslash: UInt8 = 0x5C
     static let rightBracket: UInt8 = 0x5D
+    static let underscore: UInt8 = 0x5F
     static let leftBrace: UInt8 = 0x7B
     static let rightBrace: UInt8 = 0x7D
 }

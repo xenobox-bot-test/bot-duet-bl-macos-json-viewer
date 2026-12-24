@@ -11,6 +11,16 @@ enum LargeInput {
         Data(range.map { record($0) + "\n" }.joined().utf8)
     }
 
+    static let plainLines: Data = {
+        let levels = ["INFO ", "DEBUG", "WARN ", "ERROR"]
+        let lines = (0..<recordCount).map { index in
+            index % 10 == 7
+                ? "\tat com.example.api.Handler.run(Handler.java:\(index))\n"
+                : "2026-12-24 20:00:00,\(index % 1_000) \(levels[index % 4]) [worker-\(index % 8)] c.e.Api - 요청 \(index) done\n"
+        }
+        return Data(lines.joined().utf8)
+    }()
+
     static let document: Data = {
         var data = Data("[\n".utf8)
         for index in 0..<recordCount {

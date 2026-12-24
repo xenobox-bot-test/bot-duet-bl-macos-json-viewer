@@ -67,31 +67,57 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
     private static let levelKeys = ["level", "severity", "lvl", "loglevel", "levelname", "log.level"]
     private static let messageKeys = ["message", "msg", "text", "event"]
     private static let timestampKeys = ["timestamp", "time", "ts", "@timestamp", "date"]
-    private static let plainTextScanLength = 80
 
     public let record: LogRecord
     public let level: LogLevel?
     public let timestamp: String?
     public let message: String
+    public let isContinuation: Bool
+    private let isInTimestampedText: Bool
 
     public var id: Int {
         record.lineNumber
     }
 
     public init(record: LogRecord) {
+        self.init(record: record, after: nil)
+    }
+
+    public init(record: LogRecord, after previous: LogEntry?) {
         self.record = record
         guard let value = record.value, case .object = value else {
-            level = LogEntry.level(inPlainText: record.rawText)
-            timestamp = nil
-            message = record.rawText
+            let line = PlainLogLine(record.rawText)
+            timestamp = line.timestamp
+            message = line.message
+            if let previous, line.timestamp == nil, line.level == nil,
+               line.isIndented || previous.isInTimestampedText {
+                level = previous.level
+                isContinuation = true
+                isInTimestampedText = previous.isInTimestampedText
+            } else {
+                level = line.level
+                isContinuation = false
+                isInTimestampedText = line.timestamp != nil
+            }
             return
         }
+        isContinuation = false
+        isInTimestampedText = false
         level = LogEntry.levelKeys.lazy
             .compactMap { value[$0] }
             .compactMap(LogLevel.init(value:))
             .first
         timestamp = LogEntry.firstText(for: LogEntry.timestampKeys, in: value)
         message = LogEntry.firstText(for: LogEntry.messageKeys, in: value) ?? record.rawText
+    }
+
+    public static func entries(from records: [LogRecord], after previous: LogEntry? = nil) -> [LogEntry] {
+        var entries: [LogEntry] = []
+        entries.reserveCapacity(records.count)
+        for record in records {
+            entries.append(LogEntry(record: record, after: entries.last ?? previous))
+        }
+        return entries
     }
 
     private static func firstText(for keys: [String], in value: JSONValue) -> String? {
@@ -106,14 +132,5 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
             }
         }
         return nil
-    }
-
-    private static func level(inPlainText text: String) -> LogLevel? {
-        text.prefix(plainTextScanLength)
-            .split { !$0.isLetter }
-            .lazy
-            .filter { $0.count >= 3 && $0.allSatisfy(\.isUppercase) }
-            .compactMap { LogLevel(name: String($0)) }
-            .first
     }
 }

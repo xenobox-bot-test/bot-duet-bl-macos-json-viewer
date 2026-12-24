@@ -66,6 +66,22 @@ final class EnginePerformanceTests: XCTestCase {
         XCTAssertLessThan(keywordSeconds, 0.6)
     }
 
+    func testReadsLargePlainTextLog() {
+        let (entries, seconds) = Measurement.seconds("read plain text log of \(LargeInput.recordCount) lines") {
+            LogEntry.entries(from: NDJSONParser().parse(LargeInput.plainLines))
+        }
+        XCTAssertEqual(entries.count, LargeInput.recordCount)
+        XCTAssertEqual(entries.filter(\.isContinuation).count, LargeInput.recordCount / 10)
+        XCTAssertTrue(entries.allSatisfy { $0.level != nil && ($0.isContinuation || $0.timestamp != nil) })
+        XCTAssertLessThan(seconds, 0.6)
+        let (matching, filterSeconds) = Measurement.seconds("filter plain text log") {
+            LogFilter(levels: [.warning], keyword: "HANDLER").apply(to: entries)
+        }
+        XCTAssertFalse(matching.isEmpty)
+        XCTAssertTrue(matching.allSatisfy(\.isContinuation))
+        XCTAssertLessThan(filterSeconds, 0.3)
+    }
+
     func testBrowsesLargeTree() throws {
         let value = try JSONParser().parse(LargeInput.document)
         var (outline, openSeconds) = Measurement.seconds("open tree") { TreeOutline(root: value) }

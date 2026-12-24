@@ -195,7 +195,7 @@ struct LogTableView: NSViewRepresentable {
                 return styled("\(entry.id)", .monospacedDigitSystemFont(ofSize: 12, weight: .regular), .secondaryLabelColor)
             case .level:
                 return styled(
-                    entry.level?.rawValue.uppercased() ?? "",
+                    entry.isContinuation ? "" : entry.level?.rawValue.uppercased() ?? "",
                     .systemFont(ofSize: 10, weight: .semibold),
                     entry.level?.nsColor ?? .secondaryLabelColor
                 )
