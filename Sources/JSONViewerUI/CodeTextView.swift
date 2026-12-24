@@ -48,6 +48,17 @@ final class FileDroppingTextView: NSTextView {
     }
 }
 
+private struct DetachedText: @unchecked Sendable {
+    let storage: NSTextStorage
+
+    func releaseInBackground() {
+        Task.detached(priority: .utility) {
+            try? await Task.sleep(for: .seconds(1))
+            withExtendedLifetime(self) {}
+        }
+    }
+}
+
 struct CodeTextView: NSViewRepresentable {
     let buffer: TextBuffer
     let revision: Int
@@ -174,6 +185,7 @@ struct CodeTextView: NSViewRepresentable {
         private func showBeginning(of text: String, in textView: NSTextView) {
             let wasLoading = shownLength != nil
             let beginning = chunk(of: text, from: 0)
+            detachLongText(from: textView)
             textView.string = beginning
             let isComplete = beginning.utf8.count == text.utf8.count
             shownLength = isComplete ? nil : beginning.utf8.count
@@ -183,6 +195,13 @@ struct CodeTextView: NSViewRepresentable {
             } else if !wasLoading {
                 scheduleNextChunk()
             }
+        }
+
+        private func detachLongText(from textView: NSTextView) {
+            guard let layoutManager = textView.layoutManager, let storage = layoutManager.textStorage,
+                  storage.length > Self.chunkLength else { return }
+            layoutManager.replaceTextStorage(NSTextStorage())
+            DetachedText(storage: storage).releaseInBackground()
         }
 
         private func scheduleNextChunk() {
