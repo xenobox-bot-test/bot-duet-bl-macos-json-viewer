@@ -16,12 +16,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct JSONViewerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var model = DocumentModel(text: "{\n  \"level\": \"info\",\n  \"message\": \"ready\"\n}")
 
     var body: some Scene {
         WindowGroup("JSON Viewer") {
-            ContentView(model: model)
+            DocumentWindow()
                 .frame(minWidth: 640, minHeight: 420)
         }
+    }
+}
+
+struct DocumentWindow: View {
+    @State private var model = DocumentModel()
+
+    var body: some View {
+        ContentView(model: model)
     }
 }

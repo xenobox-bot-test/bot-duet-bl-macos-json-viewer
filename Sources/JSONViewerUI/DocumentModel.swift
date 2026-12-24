@@ -12,14 +12,31 @@ public enum ViewMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+struct LoadedFile: Sendable {
+    let text: String
+    let content: ParsedContent
+
+    init(url: URL) throws {
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        text = String(decoding: data, as: UTF8.self)
+        content = ParsedContent(data: data, format: ViewerDocument.Format(fileExtension: url.pathExtension))
+    }
+}
+
 struct ParsedContent: Sendable {
     let document: ViewerDocument?
     let error: JSONParseError?
     let outline: TreeOutline?
     let entries: [LogEntry]?
 
-    init(text: String) {
-        guard text.contains(where: { !$0.isWhitespace }) else {
+    private static let whitespace: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
+
+    init(text: String, format: ViewerDocument.Format = .automatic) {
+        self.init(data: Data(text.utf8), format: format)
+    }
+
+    init(data: Data, format: ViewerDocument.Format) {
+        guard data.contains(where: { !ParsedContent.whitespace.contains($0) }) else {
             document = nil
             error = nil
             outline = nil
@@ -27,7 +44,7 @@ struct ParsedContent: Sendable {
             return
         }
         do {
-            let parsed = try ViewerDocument(data: Data(text.utf8))
+            let parsed = try ViewerDocument(data: data, format: format)
             document = parsed
             error = nil
             switch parsed {
@@ -52,7 +69,7 @@ struct ParsedContent: Sendable {
 public final class DocumentModel {
     public var text: String {
         didSet {
-            guard text != oldValue else { return }
+            guard !isLoadingFile, text != oldValue else { return }
             scheduleParse()
         }
     }
@@ -69,12 +86,17 @@ public final class DocumentModel {
         }
     }
 
+    public private(set) var fileURL: URL?
+    public private(set) var fileError: String?
+    public private(set) var errorFocusRequest = 0
     public private(set) var document: ViewerDocument?
     public private(set) var error: JSONParseError?
     public private(set) var tree: TreeModel?
     public private(set) var log: LogModel?
     public private(set) var formattedText = ""
 
+    @ObservationIgnored private var isLoadingFile = false
+    @ObservationIgnored private var format = ViewerDocument.Format.automatic
     @ObservationIgnored private var isFormattedTextStale = true
     @ObservationIgnored private var formatTask: Task<Void, Never>?
     @ObservationIgnored private var parseTask: Task<Void, Never>?
@@ -86,6 +108,36 @@ public final class DocumentModel {
 
     public var activeTree: TreeModel? {
         log?.tree ?? tree
+    }
+
+    public var title: String {
+        fileURL?.lastPathComponent ?? "JSON Viewer"
+    }
+
+    public func open(_ url: URL) async {
+        parseTask?.cancel()
+        do {
+            let file = try await Task.detached { try LoadedFile(url: url) }.value
+            isLoadingFile = true
+            text = file.text
+            isLoadingFile = false
+            format = ViewerDocument.Format(fileExtension: url.pathExtension)
+            fileURL = url
+            fileError = nil
+            apply(file.content)
+        } catch {
+            fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
+    public func dismissFileError() {
+        fileError = nil
+    }
+
+    public func revealError() {
+        guard error != nil else { return }
+        mode = .raw
+        errorFocusRequest += 1
     }
 
     public func waitForParse() async {
@@ -112,10 +164,11 @@ public final class DocumentModel {
     private func scheduleParse() {
         parseTask?.cancel()
         let text = text
+        let format = format
         parseTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
-            let content = await Task.detached { ParsedContent(text: text) }.value
+            let content = await Task.detached { ParsedContent(text: text, format: format) }.value
             guard !Task.isCancelled else { return }
             self?.apply(content)
         }

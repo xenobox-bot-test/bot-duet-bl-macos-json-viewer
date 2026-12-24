@@ -114,4 +114,14 @@ final class SnapshotTests: XCTestCase {
     func testRendersError() throws {
         try render(ContentView(model: DocumentModel(text: "{\n  \"a\": [1, 2\n}")), name: "error")
     }
+
+    func testMarksErrorInRawText() throws {
+        let model = DocumentModel(text: "{\n  \"a\": [1, 2\n}")
+        model.revealError()
+        let view = try render(ContentView(model: model), name: "raw-error")
+        let textView = try XCTUnwrap(descendant(NSTextView.self, of: view))
+        XCTAssertEqual(textView.selectedRange().location, 15)
+        let marked = textView.layoutManager?.temporaryAttribute(.backgroundColor, atCharacterIndex: 15, effectiveRange: nil)
+        XCTAssertNotNil(marked)
+    }
 }

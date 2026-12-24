@@ -59,4 +59,55 @@ final class DocumentModelTests: XCTestCase {
         await model.waitForParse()
         XCTAssertEqual(model.formattedText, "[3]")
     }
+
+    private func temporaryFile(_ name: String, _ data: Data) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent(name)
+        try data.write(to: url)
+        return url
+    }
+
+    func testOpensFilesByExtension() async throws {
+        let model = DocumentModel()
+        XCTAssertEqual(model.title, "JSON Viewer")
+        await model.open(try temporaryFile("data.json", Data(#"{"a":1}"#.utf8)))
+        XCTAssertEqual(model.title, "data.json")
+        XCTAssertEqual(model.text, #"{"a":1}"#)
+        XCTAssertNotNil(model.tree)
+        await model.open(try temporaryFile("server.log", Data("INFO started\n".utf8)))
+        XCTAssertNil(model.tree)
+        XCTAssertEqual(model.log?.entries.first?.level?.rawValue, "info")
+        model.text = "INFO started\nERROR failed\n"
+        await model.waitForParse()
+        XCTAssertEqual(model.log?.entries.count, 2)
+    }
+
+    func testKeepsDocumentWhenFileIsMissing() async {
+        let model = DocumentModel(text: "[1]")
+        await model.open(URL(fileURLWithPath: "/missing/nothing.json"))
+        XCTAssertEqual(model.fileError?.hasPrefix("nothing.json"), true)
+        XCTAssertNotNil(model.tree)
+        model.dismissFileError()
+        XCTAssertNil(model.fileError)
+    }
+
+    func testReportsInvalidEncodingWithLocation() async throws {
+        let model = DocumentModel()
+        await model.open(try temporaryFile("bad.json", Data([0x5B, 0x0A, 0x22, 0xFF, 0x22, 0x5D])))
+        XCTAssertEqual(model.error?.reason, .invalidUTF8)
+        XCTAssertEqual(model.error?.line, 2)
+        XCTAssertEqual(model.error?.column, 2)
+    }
+
+    func testRevealsErrorInRawView() {
+        let model = DocumentModel(text: "[1,]")
+        model.revealError()
+        XCTAssertEqual(model.mode, .raw)
+        XCTAssertEqual(model.errorFocusRequest, 1)
+        let valid = DocumentModel(text: "[1]")
+        valid.revealError()
+        XCTAssertEqual(valid.mode, .tree)
+    }
 }

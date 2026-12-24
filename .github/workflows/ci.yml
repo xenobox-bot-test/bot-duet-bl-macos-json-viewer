@@ -48,3 +48,14 @@ jobs:
           path: dist/snapshots
           if-no-files-found: warn
           retention-days: 7
+      - name: Package app
+        run: ./Scripts/package.sh
+      - name: Launch packaged app
+        run: ./Scripts/smoke-test.sh
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: JSONViewer
+          path: dist/JSONViewer.zip
+          if-no-files-found: error
+          retention-days: 7

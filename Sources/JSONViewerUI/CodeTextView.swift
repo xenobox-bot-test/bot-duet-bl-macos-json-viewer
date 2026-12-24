@@ -2,9 +2,19 @@ import AppKit
 import JSONViewerCore
 import SwiftUI
 
+final class DropTransparentTextView: NSTextView {
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
+        super.acceptableDragTypes.filter { type in
+            type != .fileURL && type.rawValue != "NSFilenamesPboardType"
+        }
+    }
+}
+
 struct CodeTextView: NSViewRepresentable {
     @Binding var text: String
     let isEditable: Bool
+    var errorRange: Range<Int>?
+    var errorFocusRequest = 0
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text)
@@ -30,6 +40,7 @@ struct CodeTextView: NSViewRepresentable {
             textView.string = text
             textView.scrollToBeginningOfDocument(nil)
         }
+        context.coordinator.mark(errorRange.map { NSRange($0) }, focusRequest: errorFocusRequest)
         context.coordinator.scheduleHighlight()
     }
 
@@ -42,7 +53,7 @@ struct CodeTextView: NSViewRepresentable {
         let container = NSTextContainer(size: NSSize(width: unbounded, height: unbounded))
         container.widthTracksTextView = false
         layoutManager.addTextContainer(container)
-        let textView = NSTextView(frame: .zero, textContainer: container)
+        let textView = DropTransparentTextView(frame: .zero, textContainer: container)
         textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         textView.textColor = .textColor
         textView.backgroundColor = .textBackgroundColor
@@ -70,6 +81,7 @@ struct CodeTextView: NSViewRepresentable {
         var text: Binding<String>
         private weak var textView: NSTextView?
         private var isHighlightScheduled = false
+        private var handledFocusRequest = 0
 
         init(text: Binding<String>) {
             self.text = text
@@ -90,6 +102,31 @@ struct CodeTextView: NSViewRepresentable {
             guard let textView else { return }
             text.wrappedValue = textView.string
             scheduleHighlight()
+        }
+
+        func mark(_ range: NSRange?, focusRequest: Int) {
+            guard let textView, let layoutManager = textView.layoutManager else { return }
+            let length = (textView.string as NSString).length
+            layoutManager.removeTemporaryAttribute(
+                .backgroundColor,
+                forCharacterRange: NSRange(location: 0, length: length)
+            )
+            guard let range, NSMaxRange(range) <= length else { return }
+            layoutManager.addTemporaryAttribute(
+                .backgroundColor,
+                value: NSColor.systemRed.withAlphaComponent(0.35),
+                forCharacterRange: range
+            )
+            guard focusRequest > handledFocusRequest else { return }
+            handledFocusRequest = focusRequest
+            textView.setSelectedRange(NSRange(location: range.location, length: 0))
+            textView.scrollRangeToVisible(range)
+            RunLoop.main.perform(inModes: [.common]) { [weak textView] in
+                MainActor.assumeIsolated {
+                    guard let textView else { return }
+                    textView.window?.makeFirstResponder(textView)
+                }
+            }
         }
 
         @objc private func visibleBoundsDidChange() {
