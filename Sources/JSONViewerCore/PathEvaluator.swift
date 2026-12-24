@@ -79,7 +79,7 @@ struct PathEvaluator {
         return stride(from: upper, to: lower, by: step)
     }
 
-    private func evaluate(_ expression: FilterExpression, at current: JSONValue) -> Bool {
+    func evaluate(_ expression: FilterExpression, at current: JSONValue) -> Bool {
         switch expression {
         case .exists(let operand):
             return !values(of: operand, at: current).isEmpty

@@ -2,12 +2,11 @@ import JSONViewerCore
 import SwiftUI
 
 struct TreeView: View {
-    @Bindable var model: DocumentModel
-    let outline: TreeOutline
+    @Bindable var model: TreeModel
 
     var body: some View {
         List(selection: $model.selection) {
-            ForEach(outline.rows) { row in
+            ForEach(model.outline.rows) { row in
                 TreeRowView(row: row) { model.toggle(row.id) }
                     .listRowSeparator(.hidden)
             }

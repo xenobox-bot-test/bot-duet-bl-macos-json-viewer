@@ -5,40 +5,45 @@ import XCTest
 final class DocumentModelTests: XCTestCase {
     func testLoadsInitialText() {
         let model = DocumentModel(text: #"{"a":[1,2]}"#)
-        XCTAssertEqual(model.outline?.rows.count, 2)
+        XCTAssertEqual(model.tree?.outline.rows.count, 2)
         XCTAssertNil(model.error)
     }
 
     func testReparsesAfterEditing() async {
         let model = DocumentModel(text: "[1]")
-        model.selection = [0]
-        XCTAssertEqual(model.selectedLocation?.description, "$[0]")
+        model.tree?.selection = [0]
+        XCTAssertEqual(model.activeTree?.selectedLocation?.description, "$[0]")
         model.text = "[1, 2"
         model.text = "[1, 2,"
         await model.waitForParse()
         XCTAssertEqual(model.error?.column, 7)
-        XCTAssertNil(model.outline)
-        XCTAssertNil(model.selection)
+        XCTAssertNil(model.tree)
         model.text = " \n"
         await model.waitForParse()
         XCTAssertNil(model.error)
         XCTAssertNil(model.document)
     }
 
-    func testShowsLineRecordsAsArray() {
+    func testOpensLineRecordsAsLog() {
         let model = DocumentModel(text: "{\"a\":1}\n{\"a\":2}\nboom")
-        XCTAssertEqual(model.outline?.rows.map(\.text), ["[3]", "{1}", "{1}", "\"boom\""])
+        XCTAssertNil(model.tree)
+        XCTAssertEqual(model.log?.entries.count, 3)
+        XCTAssertNil(model.activeTree)
+        model.log?.selection = 2
+        XCTAssertEqual(model.activeTree?.outline.rows.map(\.text), ["{1}", "2"])
+        model.log?.selection = 3
+        XCTAssertEqual(model.activeTree?.outline.rows.map(\.text), ["\"boom\""])
     }
 
-    func testExpandsSelection() {
-        let model = DocumentModel(text: #"{"a":[1,2]}"#)
-        model.selection = [0]
-        model.setSelectionExpanded(true)
-        XCTAssertEqual(model.outline?.rows.count, 4)
-        model.collapseAll()
-        XCTAssertEqual(model.outline?.rows.count, 1)
-        model.expandAll()
-        XCTAssertEqual(model.outline?.rows.count, 4)
+    func testExpandsSelection() throws {
+        let tree = try XCTUnwrap(DocumentModel(text: #"{"a":[1,2]}"#).tree)
+        tree.selection = [0]
+        tree.setSelectionExpanded(true)
+        XCTAssertEqual(tree.outline.rows.count, 4)
+        tree.collapseAll()
+        XCTAssertEqual(tree.outline.rows.count, 1)
+        tree.expandAll()
+        XCTAssertEqual(tree.outline.rows.count, 4)
     }
 
     func testFormatsOnlyWhenShown() async {

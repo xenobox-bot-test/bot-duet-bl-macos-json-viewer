@@ -1,0 +1,78 @@
+import Foundation
+
+public struct JSONPredicate: Hashable, Sendable {
+    public let source: String
+    let expression: FilterExpression
+
+    public init(_ source: String) throws {
+        self.source = source
+        var parser = JSONPathParser(source)
+        expression = try parser.parsePredicate()
+    }
+
+    public func matches(_ value: JSONValue) -> Bool {
+        PathEvaluator(root: value).evaluate(expression, at: value)
+    }
+}
+
+public struct LogFilter: Hashable, Sendable {
+    public enum Condition: Hashable, Sendable {
+        case path(JSONPathQuery)
+        case predicate(JSONPredicate)
+
+        public init?(_ source: String) throws {
+            let trimmed = source.trimmingCharacters(in: .whitespaces)
+            guard let first = trimmed.first else { return nil }
+            if "@!(".contains(first) {
+                self = .predicate(try JSONPredicate(trimmed))
+            } else {
+                self = .path(try JSONPathQuery(trimmed))
+            }
+        }
+
+        public func matches(_ value: JSONValue) -> Bool {
+            switch self {
+            case .path(let query):
+                return query.hasMatch(in: value)
+            case .predicate(let predicate):
+                return predicate.matches(value)
+            }
+        }
+    }
+
+    public var levels: Set<LogLevel>
+    public var keyword: String
+    public var condition: Condition?
+
+    public init(levels: Set<LogLevel> = [], keyword: String = "", condition: Condition? = nil) {
+        self.levels = levels
+        self.keyword = keyword
+        self.condition = condition
+    }
+
+    public var isEmpty: Bool {
+        levels.isEmpty && keyword.isEmpty && condition == nil
+    }
+
+    public func matches(_ entry: LogEntry) -> Bool {
+        if !levels.isEmpty {
+            guard let level = entry.level, levels.contains(level) else { return false }
+        }
+        if !keyword.isEmpty, !contains(keyword, in: entry) {
+            return false
+        }
+        if let condition {
+            guard let value = entry.record.value, condition.matches(value) else { return false }
+        }
+        return true
+    }
+
+    public func apply(to entries: [LogEntry]) -> [LogEntry] {
+        isEmpty ? entries : entries.filter(matches)
+    }
+
+    private func contains(_ keyword: String, in entry: LogEntry) -> Bool {
+        entry.record.rawText.range(of: keyword, options: .caseInsensitive) != nil
+            || entry.message.range(of: keyword, options: .caseInsensitive) != nil
+    }
+}
