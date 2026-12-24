@@ -9,6 +9,7 @@ public final class LogModel {
     public private(set) var listRevision = 0
     private var filteredEntries: [LogEntry]?
     public private(set) var conditionError: JSONPathError?
+    public private(set) var timeError: LogTimeRange.Failure?
     public private(set) var tree: TreeModel?
 
     public var levels: Set<LogLevel> = [] {
@@ -20,6 +21,14 @@ public final class LogModel {
     }
 
     public var conditionText = "" {
+        didSet { scheduleFilter() }
+    }
+
+    public var startTime = "" {
+        didSet { scheduleFilter() }
+    }
+
+    public var endTime = "" {
         didSet { scheduleFilter() }
     }
 
@@ -115,6 +124,18 @@ public final class LogModel {
         levels.formSymmetricDifference([level])
     }
 
+    public func limitTime(_ side: LogTimeRange.Side, to id: LogEntry.ID) {
+        let precedingEntries = entries[..<LogModel.count(of: entries, before: id + 1)]
+        let texts = precedingEntries.reversed().lazy.compactMap { $0.timestamp.flatMap(LogTime.text(in:)) }
+        guard let text = texts.first else { return }
+        switch side {
+        case .start:
+            startTime = text
+        case .end:
+            endTime = text
+        }
+    }
+
     public func waitForFilter() async {
         await filterTask?.value
     }
@@ -127,8 +148,14 @@ public final class LogModel {
             conditionError = nil
         } catch {
             conditionError = error as? JSONPathError
-            return
         }
+        do {
+            filter.timeRange = try LogTimeRange(from: startTime, to: endTime)
+            timeError = nil
+        } catch {
+            timeError = error as? LogTimeRange.Failure
+        }
+        guard conditionError == nil, timeError == nil else { return }
         filterTask = Task { [weak self, filter] in
             try? await Task.sleep(for: .milliseconds(80))
             guard !Task.isCancelled, let entries = self?.entries else { return }

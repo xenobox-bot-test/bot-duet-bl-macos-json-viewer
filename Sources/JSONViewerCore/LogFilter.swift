@@ -43,15 +43,22 @@ public struct LogFilter: Hashable, Sendable {
     public var levels: Set<LogLevel>
     public var keyword: String
     public var condition: Condition?
+    public var timeRange: LogTimeRange?
 
-    public init(levels: Set<LogLevel> = [], keyword: String = "", condition: Condition? = nil) {
+    public init(
+        levels: Set<LogLevel> = [],
+        keyword: String = "",
+        condition: Condition? = nil,
+        timeRange: LogTimeRange? = nil
+    ) {
         self.levels = levels
         self.keyword = keyword
         self.condition = condition
+        self.timeRange = timeRange
     }
 
     public var isEmpty: Bool {
-        levels.isEmpty && keyword.isEmpty && condition == nil
+        levels.isEmpty && keyword.isEmpty && condition == nil && timeRange == nil
     }
 
     public func matches(_ entry: LogEntry) -> Bool {
@@ -67,6 +74,9 @@ public struct LogFilter: Hashable, Sendable {
     private func matches(_ entry: LogEntry, keyword matcher: KeywordMatcher) -> Bool {
         if !levels.isEmpty {
             guard let level = entry.level, levels.contains(level) else { return false }
+        }
+        if let timeRange {
+            guard let time = entry.time, timeRange.contains(time) else { return false }
         }
         if !keyword.isEmpty, !matcher.matches(entry.record.rawText), !matcher.matches(entry.message) {
             return false

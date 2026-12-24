@@ -116,6 +116,23 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(model.log?.levelCounts, [.info: 1, .error: 1, .warning: 1])
     }
 
+    func testRendersLogTimeRange() async throws {
+        let model = DocumentModel(text: """
+        2026-12-24 20:00:01,120 INFO  [main] 서버 시작
+        2026-12-24 20:00:02,004 ERROR [worker-1] payment failed
+        java.lang.IllegalStateException: timeout
+        2026-12-24 20:00:03,310 WARN  [worker-2] slow query
+        """)
+        let log = try XCTUnwrap(model.log)
+        log.startTime = "20:00:02"
+        log.endTime = "20:00:02"
+        await log.waitForFilter()
+        log.conditionText = "@.status >"
+        let view = try render(ContentView(model: model), name: "log-time-range")
+        let table = try XCTUnwrap(descendant(NSTableView.self, of: view))
+        XCTAssertEqual(table.numberOfRows, 2)
+    }
+
     func testRendersDiff() async throws {
         let model = DocumentModel(text: sample)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")

@@ -1,0 +1,72 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import JSONViewerUI
+
+@MainActor
+final class LogTableTests: XCTestCase {
+    private var window: NSWindow?
+
+    override func tearDown() async throws {
+        window?.close()
+    }
+
+    private func descendant<T: NSView>(_ type: T.Type, of view: NSView?) -> T? {
+        if let match = view as? T { return match }
+        return view?.subviews.lazy.compactMap { self.descendant(type, of: $0) }.first
+    }
+
+    private func showTable(_ model: DocumentModel) throws -> NSTableView {
+        NSApplication.shared.setActivationPolicy(.regular)
+        let size = NSSize(width: 760, height: 420)
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: 300, y: 200), size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(
+            rootView: ContentView(model: model).frame(width: size.width, height: size.height)
+        )
+        window.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
+        self.window = window
+        EventPump.run(for: 0.4)
+        return try XCTUnwrap(descendant(NSTableView.self, of: window.contentView))
+    }
+
+    func testRightClickLimitsTheTimeRange() async throws {
+        try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post mouse events")
+        let model = DocumentModel(text: """
+        2026-12-24 20:00:01,120 INFO  [main] ready
+        2026-12-24 20:00:02,004 ERROR [worker-1] payment failed
+        java.lang.IllegalStateException: timeout
+        2026-12-24 20:00:03,310 WARN  [worker-2] slow query
+        """)
+        let log = try XCTUnwrap(model.log)
+        let table = try showTable(model)
+        let menu = try XCTUnwrap(table.menu)
+        let area = table.rect(ofRow: 2)
+        let place = table.convert(NSPoint(x: area.minX + 200, y: area.midY), to: nil)
+        let screenPlace = try XCTUnwrap(window).convertPoint(toScreen: place)
+        RightClick(at: try EventPump.screenPoint(screenPlace)).start()
+        EventPump.run(for: 4) { !menu.items.isEmpty }
+        EventPump.run(for: 1)
+        XCTAssertEqual(menu.items.map(\.title), ["Copy Line", "", "Show From This Time", "Show Until This Time"])
+        guard menu.items.count == 4 else { return }
+        menu.performActionForItem(at: 0)
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), "java.lang.IllegalStateException: timeout")
+        menu.performActionForItem(at: 2)
+        XCTAssertEqual(log.startTime, "2026-12-24 20:00:02,004")
+        await log.waitForFilter()
+        EventPump.run(for: 0.2)
+        XCTAssertEqual(table.numberOfRows, 3)
+        menu.performActionForItem(at: 3)
+        XCTAssertEqual(log.endTime, "2026-12-24 20:00:02,004")
+        await log.waitForFilter()
+        EventPump.run(for: 0.2)
+        XCTAssertEqual(table.numberOfRows, 2)
+        XCTAssertEqual(log.visibleEntries.map(\.id), [2, 3])
+    }
+}

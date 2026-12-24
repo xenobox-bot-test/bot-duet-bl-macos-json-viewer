@@ -40,34 +40,61 @@ struct LogFilterBar: View {
     @Bindable var log: LogModel
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(LogLevel.allCases.filter { log.levelCounts[$0] != nil }) { level in
-                Toggle(isOn: Binding(
-                    get: { log.levels.contains(level) },
-                    set: { _ in log.toggle(level) }
-                )) {
-                    Text("\(level.rawValue.capitalized) \(log.levelCounts[level] ?? 0)")
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                ForEach(LogLevel.allCases.filter { log.levelCounts[$0] != nil }) { level in
+                    Toggle(isOn: Binding(
+                        get: { log.levels.contains(level) },
+                        set: { _ in log.toggle(level) }
+                    )) {
+                        Text("\(level.rawValue.capitalized) \(log.levelCounts[level] ?? 0)")
+                    }
+                    .toggleStyle(.button)
+                    .tint(level.color)
                 }
-                .toggleStyle(.button)
-                .tint(level.color)
+                TextField("Keyword", text: $log.keyword)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(minWidth: 100)
             }
-            TextField("Keyword", text: $log.keyword)
-                .textFieldStyle(.roundedBorder)
-                .frame(minWidth: 100)
-            TextField("@.status >= 500", text: $log.conditionText)
-                .textFieldStyle(.roundedBorder)
-                .font(.system(.body, design: .monospaced))
-                .frame(minWidth: 140)
-                .accessibilityLabel("JSONPath condition")
-            if let error = log.conditionError {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundStyle(.red)
-                    .help("\(error.message) at character \(error.position + 1)")
-                    .accessibilityLabel(error.message)
+            HStack(spacing: 8) {
+                timeField("From 10:05", text: $log.startTime, label: "Start time")
+                Text("to")
+                    .foregroundStyle(.secondary)
+                timeField("Until 10:10", text: $log.endTime, label: "End time")
+                if let error = log.timeError {
+                    FilterErrorIcon(message: error.message, help: error.message)
+                }
+                TextField("@.status >= 500", text: $log.conditionText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(.body, design: .monospaced))
+                    .frame(minWidth: 140)
+                    .accessibilityLabel("JSONPath condition")
+                if let error = log.conditionError {
+                    FilterErrorIcon(message: error.message, help: "\(error.message) at character \(error.position + 1)")
+                }
             }
         }
         .controlSize(.small)
         .padding(8)
+    }
+
+    private func timeField(_ prompt: String, text: Binding<String>, label: String) -> some View {
+        TextField(prompt, text: text)
+            .textFieldStyle(.roundedBorder)
+            .frame(minWidth: 90, maxWidth: 190)
+            .accessibilityLabel(label)
+    }
+}
+
+struct FilterErrorIcon: View {
+    let message: String
+    let help: String
+
+    var body: some View {
+        Image(systemName: "exclamationmark.circle.fill")
+            .foregroundStyle(.red)
+            .help(help)
+            .accessibilityLabel(message)
     }
 }
 
