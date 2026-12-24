@@ -3,18 +3,28 @@ import SwiftUI
 
 struct LogBrowserView: View {
     @Bindable var log: LogModel
+    let isFollowing: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             LogFilterBar(log: log)
             Divider()
             VSplitView {
-                table
-                    .frame(minHeight: 140)
+                ScrollViewReader { proxy in
+                    table
+                        .onChange(of: log.visibleEntries.last?.id) { scrollToEnd(proxy) }
+                        .onChange(of: isFollowing) { scrollToEnd(proxy) }
+                }
+                .frame(minHeight: 140)
                 detail
                     .frame(maxWidth: .infinity, minHeight: 90, idealHeight: 160)
             }
         }
+    }
+
+    private func scrollToEnd(_ proxy: ScrollViewProxy) {
+        guard isFollowing, log.selection == nil, let last = log.visibleEntries.last else { return }
+        proxy.scrollTo(last.id, anchor: .bottom)
     }
 
     private var table: some View {

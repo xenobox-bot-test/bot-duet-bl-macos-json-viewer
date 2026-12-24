@@ -18,7 +18,7 @@ struct LoadedFile: Sendable {
     let content: ParsedContent
 
     init(url: URL) throws {
-        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        let data = try Data(contentsOf: url)
         text = String(decoding: data, as: UTF8.self)
         content = ParsedContent(data: data, format: ViewerDocument.Format(fileExtension: url.pathExtension))
     }
@@ -71,6 +71,8 @@ public final class DocumentModel {
     public var text: String {
         didSet {
             guard !isLoadingFile, text != oldValue else { return }
+            isEdited = true
+            stopFollowing()
             scheduleParse()
         }
     }
@@ -97,6 +99,10 @@ public final class DocumentModel {
     public private(set) var formattedText = ""
     private(set) var comparison: Comparison?
 
+    public private(set) var isFollowing = false
+    public private(set) var isEdited = false
+
+    @ObservationIgnored private var followTask: Task<Void, Never>?
     @ObservationIgnored private var isLoadingFile = false
     @ObservationIgnored private var format = ViewerDocument.Format.automatic
     @ObservationIgnored private var isFormattedTextStale = true
@@ -119,11 +125,13 @@ public final class DocumentModel {
 
     public func open(_ url: URL) async {
         parseTask?.cancel()
+        stopFollowing()
         do {
             let file = try await Task.detached { try LoadedFile(url: url) }.value
             isLoadingFile = true
             text = file.text
             isLoadingFile = false
+            isEdited = false
             format = ViewerDocument.Format(fileExtension: url.pathExtension)
             fileURL = url
             fileError = nil
@@ -131,6 +139,56 @@ public final class DocumentModel {
         } catch {
             fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
         }
+    }
+
+    public var canFollow: Bool {
+        fileURL != nil && log != nil && !isEdited
+    }
+
+    public func startFollowing(interval: Duration = .milliseconds(500)) {
+        guard canFollow, !isFollowing, let fileURL else { return }
+        isFollowing = true
+        followTask = Task { [weak self] in
+            var follower = LogFollower(url: fileURL)
+            while !Task.isCancelled {
+                let current = follower
+                let result = await Task.detached { () -> Result<(LogFollower, LogUpdate?), Error> in
+                    var next = current
+                    return Result { try next.readChanges() }.map { (next, $0) }
+                }.value
+                guard !Task.isCancelled, self != nil else { return }
+                switch result {
+                case .success(let (next, update)):
+                    follower = next
+                    if let update { self?.show(update) }
+                case .failure(let error):
+                    self?.stopFollowing()
+                    self?.fileError = "\(fileURL.lastPathComponent): \(error.localizedDescription)"
+                }
+                try? await Task.sleep(for: interval)
+            }
+        }
+    }
+
+    public func stopFollowing() {
+        guard isFollowing else { return }
+        isFollowing = false
+        followTask?.cancel()
+        followTask = nil
+    }
+
+    private func show(_ update: LogUpdate) {
+        guard let log else { return }
+        isLoadingFile = true
+        let utf8 = text.utf8
+        let end = utf8.index(utf8.startIndex, offsetBy: update.keptTextLength, limitedBy: utf8.endIndex) ?? utf8.endIndex
+        text.replaceSubrange(end..., with: update.text)
+        isLoadingFile = false
+        log.replaceEntries(from: update.firstLine, with: update.records.map(LogEntry.init(record:)))
+        document = .lines(log.entries.map(\.record))
+        isFormattedTextStale = true
+        refreshFormattedText()
+        refreshComparison()
     }
 
     public func openDropped(_ url: URL) async {

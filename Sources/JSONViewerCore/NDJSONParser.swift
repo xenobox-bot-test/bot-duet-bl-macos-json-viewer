@@ -39,19 +39,30 @@ public struct NDJSONParser: Sendable {
         return text.withUTF8 { parse(bytes: $0) }
     }
 
-    public func parse(_ data: Data) -> [LogRecord] {
-        data.withUnsafeBytes { parse(bytes: $0.bindMemory(to: UInt8.self)) }
+    public func parse(_ data: Data, firstLine: Int = 1, baseOffset: Int = 0) -> [LogRecord] {
+        data.withUnsafeBytes {
+            parse(bytes: $0.bindMemory(to: UInt8.self), firstLine: firstLine, baseOffset: baseOffset)
+        }
     }
 
-    public func parse(bytes: UnsafeBufferPointer<UInt8>) -> [LogRecord] {
+    public func parse(
+        bytes: UnsafeBufferPointer<UInt8>,
+        firstLine: Int = 1,
+        baseOffset: Int = 0
+    ) -> [LogRecord] {
         var records: [LogRecord] = []
-        var lineNumber = 1
+        var lineNumber = firstLine
         var start = 0
         while start < bytes.count {
             let end = bytes[start...].firstIndex(of: Byte.lineFeed) ?? bytes.count
-            if let record = makeRecord(in: bytes, from: start, to: end, lineNumber: lineNumber) {
-                records.append(record)
-            }
+            let record = makeRecord(
+                in: bytes,
+                from: start,
+                to: end,
+                lineNumber: lineNumber,
+                baseOffset: baseOffset
+            )
+            if let record { records.append(record) }
             start = end + 1
             lineNumber += 1
         }
@@ -62,7 +73,8 @@ public struct NDJSONParser: Sendable {
         in bytes: UnsafeBufferPointer<UInt8>,
         from start: Int,
         to lineEnd: Int,
-        lineNumber: Int
+        lineNumber: Int,
+        baseOffset: Int
     ) -> LogRecord? {
         var end = lineEnd
         while end > start, isBlank(bytes[end - 1]) {
@@ -77,7 +89,7 @@ public struct NDJSONParser: Sendable {
         } catch let error as JSONParseError {
             let shifted = JSONParseError(
                 reason: error.reason,
-                offset: error.offset + start,
+                offset: error.offset + start + baseOffset,
                 line: lineNumber,
                 column: error.column
             )
