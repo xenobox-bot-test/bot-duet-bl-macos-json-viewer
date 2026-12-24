@@ -109,6 +109,7 @@ public final class DocumentModel {
     public internal(set) var loading: FileLoading?
     public private(set) var fileURL: URL?
     public private(set) var fileError: String?
+    public private(set) var exportError: String?
     public private(set) var errorFocusRequest = 0
     private var parsedValue = Uncompared<JSONValue?>(value: nil)
     public private(set) var error: JSONParseError?
@@ -279,6 +280,36 @@ public final class DocumentModel {
 
     public func dismissFileError() {
         fileError = nil
+    }
+
+    public func dismissExportError() {
+        exportError = nil
+    }
+
+    public func exportLog(to url: URL) async {
+        guard let log else { return }
+        guard !isOpenFile(url) else {
+            exportError = "\(url.lastPathComponent) is the log you are viewing. Choose another name."
+            return
+        }
+        let export = LogExport(entries: log.visibleEntries)
+        do {
+            try await Task.detached { try export.data.write(to: url, options: .atomic) }.value
+            exportError = nil
+        } catch {
+            exportError = "\(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
+    private func isOpenFile(_ url: URL) -> Bool {
+        guard let fileURL else { return false }
+        let identifiers = [fileURL, url].map { url in
+            let values = try? URL(fileURLWithPath: url.resolvingSymlinksInPath().path)
+                .resourceValues(forKeys: [.fileResourceIdentifierKey])
+            return values?.fileResourceIdentifier
+        }
+        guard let first = identifiers[0], let second = identifiers[1] else { return false }
+        return first.isEqual(second)
     }
 
     public func revealError() {

@@ -36,6 +36,39 @@ final class LogTableTests: XCTestCase {
         return try XCTUnwrap(descendant(NSTableView.self, of: window.contentView))
     }
 
+    func testCopiesEverySelectedLineAndKeepsOneAfterFiltering() async throws {
+        let model = DocumentModel(text: "10:00:01 INFO one\n10:00:02 ERROR two\n10:00:03 INFO three\n10:00:04 ERROR four\n")
+        let log = try XCTUnwrap(model.log)
+        let table = try showTable(model)
+        table.selectRowIndexes([0, 1], byExtendingSelection: false)
+        table.selectRowIndexes([3], byExtendingSelection: true)
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(table.selectedRowIndexes, [0, 1, 3])
+        XCTAssertEqual(log.selection, 4)
+        XCTAssertTrue(NSApp.sendAction(#selector(NSText.copy(_:)), to: table, from: nil))
+        XCTAssertEqual(
+            NSPasteboard.general.string(forType: .string),
+            "10:00:01 INFO one\n10:00:02 ERROR two\n10:00:04 ERROR four"
+        )
+        log.toggle(.error)
+        await log.waitForFilter()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(table.numberOfRows, 2)
+        XCTAssertEqual(table.selectedRowIndexes, [1])
+        XCTAssertEqual(log.selection, 4)
+    }
+
+    func testCopiesManyLinesWithoutBlocking() async throws {
+        let lines = (0..<20_000).map { "10:00:01 INFO line \($0)" }
+        let table = try showTable(DocumentModel(text: lines.joined(separator: "\n")))
+        NSPasteboard.general.clearContents()
+        table.selectAll(nil)
+        let coordinator = try XCTUnwrap(table.delegate as? LogTableView.Coordinator)
+        coordinator.copySelectedLines()
+        await coordinator.copyTask?.value
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), lines.joined(separator: "\n"))
+    }
+
     func testRightClickLimitsTheTimeRange() async throws {
         try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post mouse events")
         let model = DocumentModel(text: """

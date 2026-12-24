@@ -17,7 +17,7 @@ struct LogTableView: NSViewRepresentable {
         let tableView = CopyingTableView()
         tableView.style = .fullWidth
         tableView.rowHeight = 20
-        tableView.allowsMultipleSelection = false
+        tableView.allowsMultipleSelection = true
         tableView.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         for column in Column.allCases {
             let tableColumn = NSTableColumn(identifier: column.identifier)
@@ -29,7 +29,7 @@ struct LogTableView: NSViewRepresentable {
         let menu = NSMenu()
         menu.delegate = context.coordinator
         tableView.menu = menu
-        tableView.onCopy = { [weak coordinator = context.coordinator] in coordinator?.copySelectedLine() }
+        tableView.onCopy = { [weak coordinator = context.coordinator] in coordinator?.copySelectedLines() }
         tableView.dataSource = context.coordinator
         tableView.delegate = context.coordinator
         context.coordinator.tableView = tableView
@@ -80,6 +80,7 @@ struct LogTableView: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
         static let maximumMessageLength = 500
+        static let immediateCopyLimit = 10_000
 
         weak var tableView: NSTableView?
         private var log: LogModel
@@ -88,6 +89,7 @@ struct LogTableView: NSViewRepresentable {
         private var displayedRevision = -1
         private var displayedRows = 0
         private var isUpdating = false
+        private(set) var copyTask: Task<Void, Never>?
 
         init(log: LogModel) {
             self.log = log
@@ -117,6 +119,7 @@ struct LogTableView: NSViewRepresentable {
             }
             displayedRevision = log.listRevision
             displayedRows = rows
+            if needsReload { reduceSelection(in: tableView) }
             showSelection(in: tableView)
             if isFollowing, log.selection == nil, rows > 0, startsFollowing || !isCurrent {
                 tableView.scrollRowToVisible(rows - 1)
@@ -142,15 +145,30 @@ struct LogTableView: NSViewRepresentable {
             log.selection = entry(at: tableView.selectedRow)?.id
         }
 
-        func copySelectedLine() {
-            guard let tableView, let entry = entry(at: tableView.selectedRow) else { return }
-            Clipboard.copy(entry.record.rawText)
+        func copySelectedLines() {
+            guard let tableView else { return }
+            copyLines(tableView.selectedRowIndexes)
+        }
+
+        private func copyLines(_ rows: IndexSet) {
+            let export = LogExport(entries: rows.compactMap(entry(at:)))
+            copyTask?.cancel()
+            guard rows.count > Self.immediateCopyLimit else {
+                if !rows.isEmpty { Clipboard.copy(export.text) }
+                return
+            }
+            copyTask = Task {
+                let text = await Task.detached { export.text }.value
+                if !Task.isCancelled { Clipboard.copy(text) }
+            }
         }
 
         func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
             guard let tableView, let entry = entry(at: tableView.clickedRow) else { return }
-            addItem("Copy Line", #selector(copyLine), entry.record.rawText, to: menu)
+            let selectedRows = tableView.selectedRowIndexes
+            let rows = selectedRows.contains(tableView.clickedRow) ? selectedRows : [tableView.clickedRow]
+            addItem(rows.count == 1 ? "Copy Line" : "Copy \(rows.count) Lines", #selector(copyLines(from:)), rows, to: menu)
             guard entry.time != nil else { return }
             menu.addItem(.separator())
             addItem("Show From This Time", #selector(startTimeRange), entry.id, to: menu)
@@ -163,9 +181,9 @@ struct LogTableView: NSViewRepresentable {
             item.representedObject = content
         }
 
-        @objc private func copyLine(_ item: NSMenuItem) {
-            guard let text = item.representedObject as? String else { return }
-            Clipboard.copy(text)
+        @objc private func copyLines(from item: NSMenuItem) {
+            guard let rows = item.representedObject as? IndexSet else { return }
+            copyLines(rows)
         }
 
         @objc private func startTimeRange(_ item: NSMenuItem) {
@@ -183,6 +201,12 @@ struct LogTableView: NSViewRepresentable {
 
         private func entry(at row: Int) -> LogEntry? {
             log.visibleEntries.indices.contains(row) ? log.visibleEntries[row] : nil
+        }
+
+        private func reduceSelection(in tableView: NSTableView) {
+            guard tableView.numberOfSelectedRows > 1 else { return }
+            let row = log.selection.flatMap(log.visibleRow(of:))
+            tableView.selectRowIndexes(row.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
         }
 
         private func showSelection(in tableView: NSTableView) {

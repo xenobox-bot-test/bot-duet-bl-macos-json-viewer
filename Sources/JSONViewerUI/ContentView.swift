@@ -1,3 +1,4 @@
+import AppKit
 import JSONViewerCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -55,6 +56,24 @@ public struct ContentView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.fileError ?? "")
+        }
+        .alert(
+            "Cannot export the log",
+            isPresented: Binding(get: { model.exportError != nil }, set: { _ in model.dismissExportError() })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.exportError ?? "")
+        }
+    }
+
+    private func chooseExportFile() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = LogExport.fileName(for: model.fileURL?.lastPathComponent)
+        panel.canCreateDirectories = true
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            Task { await model.exportLog(to: url) }
         }
     }
 
@@ -157,7 +176,7 @@ public struct ContentView: View {
                 )
             }
         } else if let log = model.log {
-            LogBrowserView(log: log, isFollowing: model.isFollowing)
+            LogBrowserView(log: log, isFollowing: model.isFollowing, onExport: chooseExportFile)
         } else if let tree = model.tree {
             TreeView(model: tree)
         } else if let error = model.error {

@@ -5,10 +5,11 @@ import SwiftUI
 struct LogBrowserView: View {
     @Bindable var log: LogModel
     let isFollowing: Bool
+    let onExport: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            LogFilterBar(log: log)
+            LogFilterBar(log: log, onExport: onExport)
             Divider()
             VSplitView {
                 LogTableView(
@@ -38,6 +39,7 @@ struct LogBrowserView: View {
 
 struct LogFilterBar: View {
     @Bindable var log: LogModel
+    let onExport: () -> Void
 
     var body: some View {
         VStack(spacing: 6) {
@@ -72,6 +74,10 @@ struct LogFilterBar: View {
                 if let error = log.conditionError {
                     FilterErrorIcon(message: error.message, help: "\(error.message) at character \(error.position + 1)")
                 }
+                Button("Export…", systemImage: "square.and.arrow.up", action: onExport)
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
+                    .disabled(log.visibleEntries.isEmpty)
+                    .help("Save the lines shown to a file")
             }
         }
         .controlSize(.small)
