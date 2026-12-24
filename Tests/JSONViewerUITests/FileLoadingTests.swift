@@ -106,6 +106,76 @@ final class FileLoadingTests: XCTestCase {
         XCTAssertNotNil(model.tree)
     }
 
+    func testLongTextAppearsInPartsAndBecomesEditable() throws {
+        let model = DocumentModel(text: numbers(60_000))
+        model.mode = .raw
+        let window = makeWindow(model)
+        defer { window.close() }
+        let textView = try XCTUnwrap(textView(in: window.contentView))
+        let length = model.text.utf16.count
+        XCTAssertGreaterThan(model.text.utf8.count, 2 * CodeTextView.Coordinator.chunkLength)
+        EventPump.run(for: 10) { textView.isEditable }
+        XCTAssertTrue(textView.isEditable)
+        XCTAssertEqual(textView.textStorage?.length, length)
+        XCTAssertEqual(textView.string, model.text)
+        XCTAssertEqual(textView.visibleRect.origin.y, 0)
+    }
+
+    func testColorsTextThatBecomesVisibleWhenTheViewGrows() throws {
+        _ = NSApplication.shared
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 40))
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 40))
+        let layoutManager = try XCTUnwrap(textView.layoutManager)
+        scrollView.documentView = textView
+        let coordinator = CodeTextView.Coordinator()
+        coordinator.attach(to: scrollView, textView: textView)
+        coordinator.display(TextBuffer(numbers(20)))
+        coordinator.scheduleHighlight()
+        func isColored(_ text: String) -> Bool {
+            let location = (textView.string as NSString).range(of: text).location
+            return layoutManager.temporaryAttribute(
+                .foregroundColor, atCharacterIndex: location, effectiveRange: nil
+            ) != nil
+        }
+        EventPump.run(for: 5) { isColored("값 0") }
+        XCTAssertTrue(isColored("값 0"))
+        XCTAssertFalse(isColored("값 18"))
+        scrollView.setFrameSize(NSSize(width: 300, height: 600))
+        EventPump.run(for: 5) { isColored("값 18") }
+        XCTAssertTrue(isColored("값 18"))
+    }
+
+    func testTailChangesWhileLongTextIsAppearing() {
+        _ = NSApplication.shared
+        let textView = NSTextView()
+        let scrollView = NSScrollView()
+        scrollView.documentView = textView
+        let coordinator = CodeTextView.Coordinator()
+        coordinator.attach(to: scrollView, textView: textView)
+        coordinator.onEdit = { _ in }
+        let buffer = TextBuffer(numbers(60_000) + "\n끝")
+        coordinator.display(buffer)
+        XCTAssertFalse(textView.isEditable)
+        XCTAssertLessThan(textView.string.utf8.count, buffer.text.utf8.count)
+        buffer.replaceTail(after: buffer.text.utf8.count - "끝".utf8.count, with: "새 끝\n더 긴 줄")
+        coordinator.display(buffer)
+        buffer.replaceTail(after: "[\"값 0\",\n".utf8.count, with: "짧은 끝")
+        coordinator.display(buffer)
+        EventPump.run(for: 10) { textView.isEditable }
+        XCTAssertEqual(textView.string, buffer.text)
+        buffer.replace(with: numbers(60_000))
+        coordinator.display(buffer)
+        buffer.replaceTail(after: buffer.text.utf8.count, with: "\n이어진 줄")
+        coordinator.display(buffer)
+        EventPump.run(for: 10) { textView.isEditable }
+        XCTAssertEqual(textView.string, buffer.text)
+    }
+
+    private func textView(in view: NSView?) -> NSTextView? {
+        if let textView = view as? NSTextView { return textView }
+        return view?.subviews.lazy.compactMap { self.textView(in: $0) }.first
+    }
+
     private func makeWindow(_ model: DocumentModel) -> NSWindow {
         NSApplication.shared.setActivationPolicy(.regular)
         let size = NSSize(width: 700, height: 400)

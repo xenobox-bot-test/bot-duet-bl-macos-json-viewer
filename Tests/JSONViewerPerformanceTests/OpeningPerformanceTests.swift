@@ -46,6 +46,11 @@ final class OpeningPerformanceTests: XCTestCase {
         return window
     }
 
+    private func textView(in view: NSView?) -> NSTextView? {
+        if let textView = view as? NSTextView { return textView }
+        return view?.subviews.lazy.compactMap { self.textView(in: $0) }.first
+    }
+
     private func wait(for seconds: Double, until isDone: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(seconds))
         while !isDone(), ContinuousClock.now < deadline {
@@ -54,9 +59,10 @@ final class OpeningPerformanceTests: XCTestCase {
         XCTAssertTrue(isDone())
     }
 
-    private func measureOpening(_ url: URL) async throws {
+    private func measureOpening(_ url: URL, mode: ViewMode) async throws {
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         let model = DocumentModel()
+        model.mode = mode
         let window = showWindow(model)
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(500))
@@ -66,17 +72,31 @@ final class OpeningPerformanceTests: XCTestCase {
         let opened = start.duration(to: .now)
         let openingStall = monitor.longest
         await model.waitForParse()
+        if mode == .raw || mode == .formatted {
+            try await wait(for: 5) { self.textView(in: window.contentView) != nil }
+            let textView = try XCTUnwrap(textView(in: window.contentView))
+            let text = mode == .raw ? model.text : model.formattedText
+            let length = await Task.detached { text.utf16.count }.value
+            try await wait(for: 40) { textView.textStorage?.length == length }
+        }
         let shown = start.duration(to: .now)
         try await Task.sleep(for: .milliseconds(300))
         let firstStall = await monitor.stop()
+        let firstValue = model.jsonValue
         let replacing = StallMonitor()
+        let replacingStart = ContinuousClock.now
         await model.open(url)
+        let replaced = replacingStart.duration(to: .now)
         try await Task.sleep(for: .milliseconds(1_500))
         let secondStall = await replacing.stop()
         Measurement.report(
-            "open \(Int(Measurement.megabytes(size))) MB in a window",
+            "open \(Int(Measurement.megabytes(size))) MB as \(mode.rawValue)",
             "read \(opened), shown \(shown), stall while reading \(openingStall), longest stall \(firstStall), when replacing \(secondStall)"
         )
+        let (isSame, _) = Measurement.seconds("compare equal documents") { firstValue == model.jsonValue }
+        XCTAssertTrue(isSame)
+        Measurement.report("stalls when opening", "\(monitor.stalls), read at \(opened)")
+        Measurement.report("stalls when replacing", "\(replacing.stalls), read at \(replaced)")
         XCTAssertTrue(model.hasDocument)
         XCTAssertLessThan(firstStall, .seconds(Self.longestStall))
         XCTAssertLessThan(secondStall, .seconds(Self.longestStall))
@@ -84,7 +104,15 @@ final class OpeningPerformanceTests: XCTestCase {
 
     func testOpensHugeLog() async throws {
         let lines = Array(repeating: LargeInput.lines, count: Self.copies)
-        try await measureOpening(try file("huge.log", lines))
+        try await measureOpening(try file("huge.log", lines), mode: .tree)
+    }
+
+    func testOpensHugeDocumentAsRaw() async throws {
+        try await measureOpening(try documentFile(), mode: .raw)
+    }
+
+    func testOpensLargeDocumentAsFormatted() async throws {
+        try await measureOpening(try file("large.json", [LargeInput.document]), mode: .formatted)
     }
 
     func testCancelStopsQuickly() async throws {
@@ -105,6 +133,8 @@ final class OpeningPerformanceTests: XCTestCase {
 @MainActor
 private final class StallMonitor {
     private(set) var longest = Duration.zero
+    private(set) var stalls: [String] = []
+    private let start = ContinuousClock.now
     private var task: Task<Void, Never>?
 
     init() {
@@ -114,7 +144,9 @@ private final class StallMonitor {
                 try? await Task.sleep(for: .milliseconds(1))
                 let now = ContinuousClock.now
                 guard let self else { return }
-                longest = max(longest, last.duration(to: now))
+                let gap = last.duration(to: now)
+                longest = max(longest, gap)
+                if gap > .milliseconds(30) { stalls.append("\(gap) at \(start.duration(to: last))") }
                 last = now
             }
         }
