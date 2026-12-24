@@ -22,8 +22,8 @@ final class OpeningPerformanceTests: XCTestCase {
         return url
     }
 
-    private func documentFile() throws -> URL {
-        let records = LargeInput.document.dropFirst(2).dropLast(2)
+    private func documentFile(_ document: Data = LargeInput.document) throws -> URL {
+        let records = document.dropFirst(2).dropLast(2)
         let separator = Data(",\n".utf8)
         let parts = (0..<Self.copies).flatMap { $0 == 0 ? [records] : [separator, records] }
         return try file("huge.json", [Data("[\n".utf8)] + parts + [Data("\n]".utf8)])
@@ -144,10 +144,9 @@ final class OpeningPerformanceTests: XCTestCase {
         Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"tags\":[\"api\"", with: "\"tags\":[\"app\"").utf8)
     }
 
-    private func measureComparing(_ name: String, _ data: Data) async throws {
+    private func measureComparing(_ name: String, _ url: URL, with other: URL) async throws {
         let model = DocumentModel()
-        await model.open(try file(name, [data]))
-        let other = try file("other-\(name)", [edited(data)])
+        await model.open(url)
         let window = showWindow(model)
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(500))
@@ -165,17 +164,23 @@ final class OpeningPerformanceTests: XCTestCase {
             "compare \(name) with \(model.comparison?.diff.changes.count ?? 0) changes",
             "ready \(compared), longest stall \(firstStall), when replacing \(secondStall), \(monitor.stalls), \(replacing.stalls)"
         )
-        XCTAssertEqual(model.comparison?.diff.changes.count, LargeInput.recordCount)
+        XCTAssertEqual(model.comparison?.diff.changes.count, LargeInput.recordCount * Self.copies)
         XCTAssertLessThan(firstStall, .seconds(Self.longestStall))
         XCTAssertLessThan(secondStall, .seconds(Self.longestStall))
     }
 
-    func testComparesLargeDocumentsWithoutStalling() async throws {
-        try await measureComparing("large.json", LargeInput.document)
+    func testComparesHugeDocumentsWithoutStalling() async throws {
+        try await measureComparing(
+            "documents", try documentFile(), with: try documentFile(edited(LargeInput.document))
+        )
     }
 
-    func testComparesLargeLogsWithoutStalling() async throws {
-        try await measureComparing("large.log", LargeInput.lines)
+    func testComparesHugeLogsWithoutStalling() async throws {
+        try await measureComparing(
+            "logs",
+            try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies)),
+            with: try file("other.log", Array(repeating: edited(LargeInput.lines), count: Self.copies))
+        )
     }
 
     func testCancelStopsQuickly() async throws {
