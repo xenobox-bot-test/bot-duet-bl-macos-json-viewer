@@ -23,4 +23,23 @@ final class TextSearchTests: XCTestCase {
         XCTAssertEqual(TreeSearch(query: "").paths(in: root), [])
         XCTAssertEqual(TreeSearch(query: "u", limit: 1).paths(in: root).count, 1)
     }
+
+    func testMatchesKeywordsAcrossCaseAndScripts() {
+        let cases: [(query: String, text: String, isMatch: Bool)] = [
+            ("time", "Payment TIMEOUT", true),
+            ("TIMEOUT", "payment timeout", true),
+            ("timeouts", "payment timeout", false),
+            ("aab", "aaab", true),
+            ("[a", "x{A", false),
+            ("처리", "요청 처리 완료", true),
+            ("처리", "plain text", false),
+            ("ÉCOLE", "une école", true),
+            ("가", "\u{1100}\u{1161}", true),
+            ("", "anything", true),
+            ("x", "", false)
+        ]
+        for item in cases {
+            XCTAssertEqual(KeywordMatcher(item.query).matches(item.text), item.isMatch, item.query)
+        }
+    }
 }

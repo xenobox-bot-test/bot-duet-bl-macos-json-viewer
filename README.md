@@ -16,7 +16,7 @@
 - [x] M2. SwiftUI 트리 뷰(접기/펼치기), 신택스 하이라이트, 원본/정렬 뷰 전환 구현
 - [x] M3. 대용량 로그 필터링(레벨·키워드·JSONPath), 검색 하이라이트, 클립보드 복사 구현
 - [x] M4. 드래그 앤 드롭 파일 열기, Diff 비교 모드, 잘못된 JSON 오류 위치 표시 및 테스트 보강
-- [ ] M5. 대용량(10MB+) 파싱 성능 및 메모리 안정성 테스트 통과
+- [x] M5. 대용량(10MB+) 파싱 성능 및 메모리 안정성 테스트 통과
 
 ## 3. PR 기반 개발 루프 규칙
 
@@ -35,3 +35,37 @@
   2. 재현 단계(트리거 이벤트, 실행 명령)
   3. 기대 동작 vs 실제 결과(원문 오류 로그 일부 포함)
   4. 심각도(P0/P1/P2) 및 우회 가능 여부
+
+## 5. 빌드와 사용
+
+macOS 14 이상과 Xcode 16 이상이 필요하다.
+
+```sh
+swift run JSONViewer
+swift test
+./Scripts/package.sh
+```
+
+`package.sh`는 `dist/JSON Viewer.app`과 `dist/JSONViewer.zip`을 만든다. 서명은 개발용(ad hoc)이다.
+
+| 보기 | 하는 일 |
+| --- | --- |
+| Tree | 접고 펼치는 트리, 키·값 검색, 값·키·경로 복사. 로그 파일은 표와 필터로 열린다 |
+| Formatted | 들여쓰기 선택, 압축, 키 정렬 |
+| Raw | 원본 편집, 오류 위치 표시 |
+| Diff | 두 번째 파일과 비교해 추가·삭제·변경을 경로별로 표시 |
+
+| 단축키 | 동작 |
+| --- | --- |
+| ⌘O | 파일 열기 |
+| ⌘F, ⌘G, ⇧⌘G | 찾기, 다음, 이전 |
+| ⌘E | 오류 위치로 이동 |
+| ← → | 선택한 항목 접기, 펼치기 |
+
+로그 조건 칸에는 `$.http.status`처럼 경로가 있는 줄을 찾는 식이나 `@.http.status >= 500 && @.level == 'error'`처럼 줄마다 검사하는 식을 쓴다.
+
+성능 기준은 최적화 빌드에서만 검사한다.
+
+```sh
+swift test -c release -Xswiftc -enable-testing --scratch-path .build/performance --filter JSONViewerPerformanceTests
+```

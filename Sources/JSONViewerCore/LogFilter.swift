@@ -55,23 +55,25 @@ public struct LogFilter: Hashable, Sendable {
     }
 
     public func matches(_ entry: LogEntry) -> Bool {
+        matches(entry, keyword: KeywordMatcher(keyword))
+    }
+
+    public func apply(to entries: [LogEntry]) -> [LogEntry] {
+        guard !isEmpty else { return entries }
+        let matcher = KeywordMatcher(keyword)
+        return entries.filter { matches($0, keyword: matcher) }
+    }
+
+    private func matches(_ entry: LogEntry, keyword matcher: KeywordMatcher) -> Bool {
         if !levels.isEmpty {
             guard let level = entry.level, levels.contains(level) else { return false }
         }
-        if !keyword.isEmpty, !contains(keyword, in: entry) {
+        if !keyword.isEmpty, !matcher.matches(entry.record.rawText), !matcher.matches(entry.message) {
             return false
         }
         if let condition {
             guard let value = entry.record.value, condition.matches(value) else { return false }
         }
         return true
-    }
-
-    public func apply(to entries: [LogEntry]) -> [LogEntry] {
-        isEmpty ? entries : entries.filter(matches)
-    }
-
-    private func contains(_ keyword: String, in entry: LogEntry) -> Bool {
-        TextSearch.contains(keyword, in: entry.record.rawText) || TextSearch.contains(keyword, in: entry.message)
     }
 }

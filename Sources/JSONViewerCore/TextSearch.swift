@@ -40,10 +40,12 @@ public struct TreeSearch: Sendable {
 
     public let query: String
     public let limit: Int
+    private let matcher: KeywordMatcher
 
     public init(query: String, limit: Int = TreeSearch.defaultLimit) {
         self.query = query
         self.limit = limit
+        matcher = KeywordMatcher(query)
     }
 
     public func paths(in root: JSONValue) -> [TreePath] {
@@ -56,7 +58,7 @@ public struct TreeSearch: Sendable {
 
     private func collect(_ value: JSONValue, key: String?, path: inout TreePath, into results: inout [TreePath]) {
         guard results.count < limit else { return }
-        if key.map(matches) == true || value.scalarText.map(matches) == true {
+        if key.map(matcher.matches) == true || value.scalarText.map(matcher.matches) == true {
             results.append(path)
         }
         switch value {
@@ -75,10 +77,6 @@ public struct TreeSearch: Sendable {
         case .null, .bool, .number, .string:
             return
         }
-    }
-
-    private func matches(_ text: String) -> Bool {
-        TextSearch.contains(query, in: text)
     }
 }
 

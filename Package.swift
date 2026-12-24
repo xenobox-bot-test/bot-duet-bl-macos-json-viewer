@@ -13,6 +13,7 @@ let package = Package(
         .target(name: "JSONViewerUI", dependencies: ["JSONViewerCore"]),
         .executableTarget(name: "JSONViewer", dependencies: ["JSONViewerUI"]),
         .testTarget(name: "JSONViewerCoreTests", dependencies: ["JSONViewerCore"]),
-        .testTarget(name: "JSONViewerUITests", dependencies: ["JSONViewerUI"])
+        .testTarget(name: "JSONViewerUITests", dependencies: ["JSONViewerUI"]),
+        .testTarget(name: "JSONViewerPerformanceTests", dependencies: ["JSONViewerCore", "JSONViewerUI"])
     ]
 )
