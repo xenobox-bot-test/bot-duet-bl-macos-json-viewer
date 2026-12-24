@@ -77,6 +77,11 @@ final class EnginePerformanceTests: XCTestCase {
         let (matching, filterSeconds) = Measurement.seconds("filter plain text log") {
             LogFilter(levels: [.warning], keyword: "HANDLER").apply(to: entries)
         }
+        let (exported, exportSeconds) = Measurement.seconds("export plain text log") {
+            LogExport(entries: entries).data
+        }
+        XCTAssertEqual(exported, LargeInput.plainLines)
+        XCTAssertLessThan(exportSeconds, 0.1)
         XCTAssertFalse(matching.isEmpty)
         XCTAssertTrue(matching.allSatisfy(\.isContinuation))
         XCTAssertLessThan(filterSeconds, 0.3)
