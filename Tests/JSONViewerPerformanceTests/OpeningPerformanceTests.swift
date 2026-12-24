@@ -1,0 +1,128 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import JSONViewerUI
+
+@MainActor
+final class OpeningPerformanceTests: XCTestCase {
+    private static let copies = 8
+    private static let longestStall = 0.1
+
+    override func setUp() async throws {
+        try Measurement.requireOptimizedBuild()
+    }
+
+    private func file(_ name: String, _ parts: [Data]) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)-\(name)")
+        XCTAssertTrue(FileManager.default.createFile(atPath: url.path, contents: nil))
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        for part in parts { try handle.write(contentsOf: part) }
+        return url
+    }
+
+    private func documentFile() throws -> URL {
+        let records = LargeInput.document.dropFirst(2).dropLast(2)
+        let separator = Data(",\n".utf8)
+        let parts = (0..<Self.copies).flatMap { $0 == 0 ? [records] : [separator, records] }
+        return try file("huge.json", [Data("[\n".utf8)] + parts + [Data("\n]".utf8)])
+    }
+
+    private func showWindow(_ model: DocumentModel) -> NSWindow {
+        _ = NSApplication.shared
+        let size = NSSize(width: 900, height: 600)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(
+            rootView: ContentView(model: model).frame(width: size.width, height: size.height)
+        )
+        window.orderFrontRegardless()
+        return window
+    }
+
+    private func wait(for seconds: Double, until isDone: () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(seconds))
+        while !isDone(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(isDone())
+    }
+
+    private func measureOpening(_ url: URL) async throws {
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        let model = DocumentModel()
+        let window = showWindow(model)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(500))
+        let monitor = StallMonitor()
+        let start = ContinuousClock.now
+        await model.open(url)
+        let opened = start.duration(to: .now)
+        let openingStall = monitor.longest
+        await model.waitForParse()
+        let shown = start.duration(to: .now)
+        try await Task.sleep(for: .milliseconds(300))
+        let firstStall = await monitor.stop()
+        let replacing = StallMonitor()
+        await model.open(url)
+        try await Task.sleep(for: .milliseconds(1_500))
+        let secondStall = await replacing.stop()
+        Measurement.report(
+            "open \(Int(Measurement.megabytes(size))) MB in a window",
+            "read \(opened), shown \(shown), stall while reading \(openingStall), longest stall \(firstStall), when replacing \(secondStall)"
+        )
+        XCTAssertTrue(model.hasDocument)
+        XCTAssertLessThan(firstStall, .seconds(Self.longestStall))
+        XCTAssertLessThan(secondStall, .seconds(Self.longestStall))
+    }
+
+    func testOpensHugeLog() async throws {
+        let lines = Array(repeating: LargeInput.lines, count: Self.copies)
+        try await measureOpening(try file("huge.log", lines))
+    }
+
+    func testCancelStopsQuickly() async throws {
+        let model = DocumentModel(text: "[1]")
+        let url = try documentFile()
+        let task = Task { await model.open(url) }
+        try await wait(for: 10) { (model.loading?.fraction ?? 0) > 0.3 }
+        let start = ContinuousClock.now
+        model.cancelLoading()
+        await task.value
+        let elapsed = start.duration(to: .now)
+        Measurement.report("stop opening after cancel", "\(elapsed)")
+        XCTAssertLessThan(elapsed, .milliseconds(500))
+        XCTAssertEqual(model.text, "[1]")
+    }
+}
+
+@MainActor
+private final class StallMonitor {
+    private(set) var longest = Duration.zero
+    private var task: Task<Void, Never>?
+
+    init() {
+        task = Task { [weak self] in
+            var last = ContinuousClock.now
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(1))
+                let now = ContinuousClock.now
+                guard let self else { return }
+                longest = max(longest, last.duration(to: now))
+                last = now
+            }
+        }
+    }
+
+    func stop() async -> Duration {
+        task?.cancel()
+        await task?.value
+        return longest
+    }
+}
