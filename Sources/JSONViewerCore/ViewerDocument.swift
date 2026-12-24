@@ -41,3 +41,16 @@ public enum ViewerDocument: Hashable, Sendable {
         return containers >= 2 && containers * 2 > records.count
     }
 }
+
+extension ViewerDocument {
+    public func formatted(with formatter: JSONFormatter) -> String {
+        switch self {
+        case .json(let value):
+            return formatter.string(from: value)
+        case .lines(let records):
+            return records
+                .map { record in record.value.map(formatter.string(from:)) ?? record.rawText }
+                .joined(separator: "\n")
+        }
+    }
+}

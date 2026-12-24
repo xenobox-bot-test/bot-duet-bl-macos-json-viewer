@@ -40,4 +40,18 @@ final class DocumentModelTests: XCTestCase {
         model.expandAll()
         XCTAssertEqual(model.outline?.rows.count, 4)
     }
+
+    func testFormatsOnlyWhenShown() async {
+        let model = DocumentModel(text: #"{"b":1,"a":[]}"#)
+        XCTAssertEqual(model.formattedText, "")
+        model.mode = .formatted
+        await model.waitForParse()
+        XCTAssertEqual(model.formattedText, "{\n  \"b\": 1,\n  \"a\": []\n}")
+        model.formatter = .init(style: .compact, sortsKeys: true)
+        await model.waitForParse()
+        XCTAssertEqual(model.formattedText, #"{"a":[],"b":1}"#)
+        model.text = "[ 3 ]"
+        await model.waitForParse()
+        XCTAssertEqual(model.formattedText, "[3]")
+    }
 }

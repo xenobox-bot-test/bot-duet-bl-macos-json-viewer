@@ -11,6 +11,21 @@ enum SyntaxPalette {
 
     static let key = Color(nsColor: keyColor)
 
+    static func color(for kind: SyntaxToken.Kind) -> NSColor {
+        switch kind {
+        case .key:
+            return keyColor
+        case .string:
+            return stringColor
+        case .number:
+            return numberColor
+        case .literal:
+            return literalColor
+        case .punctuation:
+            return punctuationColor
+        }
+    }
+
     static func color(for kind: TreeRow.Kind) -> Color {
         switch kind {
         case .string:
