@@ -1,8 +1,13 @@
 import JSONViewerCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 public struct ContentView: View {
+    private static let readableTypes: [UTType] = [.json, .log, .text, .data]
+
     @Bindable private var model: DocumentModel
+    @State private var isChoosingFile = false
+    @State private var isDropTarget = false
 
     public init(model: DocumentModel) {
         self.model = model
@@ -17,10 +22,42 @@ public struct ContentView: View {
             Divider()
             StatusBar(model: model)
         }
+        .overlay {
+            if isDropTarget {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(Color.accentColor, lineWidth: 3)
+                    .padding(4)
+                    .allowsHitTesting(false)
+            }
+        }
+        .navigationTitle(model.title)
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first(where: \.isFileURL) else { return false }
+            open(url)
+            return true
+        } isTargeted: { isDropTarget = $0 }
+        .onOpenURL(perform: open)
+        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: Self.readableTypes) { result in
+            if case .success(let url) = result { open(url) }
+        }
+        .alert(
+            "Cannot open the file",
+            isPresented: Binding(get: { model.fileError != nil }, set: { _ in model.dismissFileError() })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.fileError ?? "")
+        }
+    }
+
+    private func open(_ url: URL) {
+        Task { await model.open(url) }
     }
 
     private var header: some View {
         HStack {
+            Button("Open", systemImage: "folder") { isChoosingFile = true }
+                .keyboardShortcut("o", modifiers: .command)
             Picker("View", selection: $model.mode) {
                 ForEach(ViewMode.allCases) { mode in
                     Text(mode.rawValue).tag(mode)
@@ -63,7 +100,12 @@ public struct ContentView: View {
 
     @ViewBuilder private var content: some View {
         if model.mode == .raw {
-            CodeTextView(text: $model.text, isEditable: true)
+            CodeTextView(
+                text: $model.text,
+                isEditable: true,
+                errorRange: model.error?.utf16Range(in: model.text),
+                errorFocusRequest: model.errorFocusRequest
+            )
         } else if model.document != nil, model.mode == .formatted {
             CodeTextView(text: .constant(model.formattedText), isEditable: false)
         } else if let log = model.log {
@@ -71,19 +113,44 @@ public struct ContentView: View {
         } else if let tree = model.tree {
             TreeView(model: tree)
         } else if let error = model.error {
-            ContentUnavailableView(
-                "Cannot read this JSON",
-                systemImage: "exclamationmark.triangle",
-                description: Text(error.localizedDescription)
-            )
+            ParseErrorView(error: error, text: model.text, onReveal: model.revealError)
         } else {
             ContentUnavailableView(
                 "No document",
                 systemImage: "curlybraces",
-                description: Text("Switch to Raw and paste JSON or NDJSON")
+                description: Text("Drop a JSON or log file here, or switch to Raw and paste text")
             )
         }
     }
+}
+
+struct ParseErrorView: View {
+    let error: JSONParseError
+    let text: String
+    let onReveal: () -> Void
+
+    var body: some View {
+        let excerpt = SourceExcerpt(error: error, in: text)
+        ContentUnavailableView {
+            Label("Cannot read this JSON", systemImage: "exclamationmark.triangle")
+        } description: {
+            VStack(spacing: 10) {
+                Text("Line \(error.line), column \(error.column): \(error.reason.message)")
+                Text("\(excerpt.leading)\(markedText(excerpt.marked))\(excerpt.trailing)")
+                    .font(.system(size: 12, design: .monospaced))
+                    .textSelection(.enabled)
+                    .padding(8)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+            }
+        } actions: {
+            Button("Show in Raw", action: onReveal)
+                .keyboardShortcut("e", modifiers: .command)
+        }
+    }
+}
+
+private func markedText(_ marked: String) -> Text {
+    Text(marked.isEmpty ? "⌷" : marked).foregroundStyle(.red).bold().underline()
 }
 
 struct StatusBar: View {
