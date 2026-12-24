@@ -4,9 +4,9 @@ import Observation
 @MainActor
 @Observable
 public final class LogModel {
-    public let entries: [LogEntry]
-    public let levelCounts: [LogLevel: Int]
-    public private(set) var visibleEntries: [LogEntry]
+    public private(set) var entries: [LogEntry] = []
+    public private(set) var levelCounts: [LogLevel: Int] = [:]
+    public private(set) var visibleEntries: [LogEntry] = []
     public private(set) var conditionError: JSONPathError?
     public private(set) var tree: TreeModel?
 
@@ -30,13 +30,37 @@ public final class LogModel {
     }
 
     @ObservationIgnored private var filterTask: Task<Void, Never>?
+    @ObservationIgnored private var isFiltering = false
+    @ObservationIgnored private var appliedFilter = LogFilter()
 
     public init(entries: [LogEntry]) {
-        self.entries = entries
-        visibleEntries = entries
-        levelCounts = entries.reduce(into: [:]) { counts, entry in
-            if let level = entry.level { counts[level, default: 0] += 1 }
+        replaceEntries(from: 1, with: entries)
+    }
+
+    public func replaceEntries(from firstLine: Int, with newEntries: [LogEntry]) {
+        let kept = LogModel.count(of: entries, before: firstLine)
+        for level in entries[kept...].compactMap(\.level) {
+            levelCounts[level] = levelCounts[level].flatMap { $0 > 1 ? $0 - 1 : nil }
         }
+        entries.removeSubrange(kept...)
+        visibleEntries.removeSubrange(LogModel.count(of: visibleEntries, before: firstLine)...)
+        entries += newEntries
+        visibleEntries += appliedFilter.apply(to: newEntries)
+        for level in newEntries.compactMap(\.level) {
+            levelCounts[level, default: 0] += 1
+        }
+        if let selection, selection >= firstLine {
+            if visibleEntries.contains(where: { $0.id == selection }) {
+                showSelection()
+            } else {
+                self.selection = nil
+            }
+        }
+        if isFiltering { scheduleFilter() }
+    }
+
+    private static func count(of entries: [LogEntry], before line: Int) -> Int {
+        entries.lastIndex { $0.id < line }.map { $0 + 1 } ?? 0
     }
 
     public func toggle(_ level: LogLevel) {
@@ -62,19 +86,23 @@ public final class LogModel {
             conditionError = nil
         } catch {
             conditionError = error as? JSONPathError
+            isFiltering = false
             return
         }
+        isFiltering = true
         let entries = entries
         filterTask = Task { [weak self, filter] in
             try? await Task.sleep(for: .milliseconds(80))
             guard !Task.isCancelled else { return }
             let matching = await Task.detached { filter.apply(to: entries) }.value
             guard !Task.isCancelled else { return }
-            self?.show(matching)
+            self?.show(matching, using: filter)
         }
     }
 
-    private func show(_ matching: [LogEntry]) {
+    private func show(_ matching: [LogEntry], using filter: LogFilter) {
+        isFiltering = false
+        appliedFilter = filter
         visibleEntries = matching
         if let selection, !matching.contains(where: { $0.id == selection }) {
             self.selection = nil

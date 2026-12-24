@@ -79,6 +79,15 @@ public struct ContentView: View {
             if let tree = model.tree {
                 TreeSearchBar(tree: tree)
             }
+            if model.canFollow {
+                Toggle("Follow", systemImage: "arrow.down.to.line", isOn: Binding(
+                    get: { model.isFollowing },
+                    set: { $0 ? model.startFollowing() : model.stopFollowing() }
+                ))
+                .toggleStyle(.button)
+                .keyboardShortcut("l", modifiers: .command)
+                .help("Show new lines as they are written to the file")
+            }
             Button("Expand All", systemImage: "arrow.up.left.and.arrow.down.right", action: { model.activeTree?.expandAll() })
                 .disabled(model.activeTree == nil)
             Button("Collapse All", systemImage: "arrow.down.right.and.arrow.up.left", action: { model.activeTree?.collapseAll() })
@@ -132,7 +141,7 @@ public struct ContentView: View {
                 )
             }
         } else if let log = model.log {
-            LogBrowserView(log: log)
+            LogBrowserView(log: log, isFollowing: model.isFollowing)
         } else if let tree = model.tree {
             TreeView(model: tree)
         } else if let error = model.error {
