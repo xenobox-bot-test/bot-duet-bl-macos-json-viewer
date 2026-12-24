@@ -31,6 +31,12 @@ public struct ContentView: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay {
+            if let loading = model.loading {
+                LoadingView(loading: loading, onCancel: model.cancelLoading)
+                    .id(ObjectIdentifier(loading))
+            }
+        }
         .navigationTitle(model.title)
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: \.isFileURL) else { return false }

@@ -30,17 +30,22 @@ public enum ViewerDocument: Hashable, Sendable {
     case json(JSONValue)
     case lines([LogRecord])
 
-    public init(data: Data, format: Format = .automatic, parser: JSONParser = JSONParser()) throws {
+    public init(
+        data: Data,
+        format: Format = .automatic,
+        parser: JSONParser = JSONParser(),
+        onProgress: @escaping ParseProgressHandler = { _ in }
+    ) throws {
         switch format {
         case .json:
-            self = .json(try parser.parse(data))
+            self = .json(try parser.parse(data, onProgress: onProgress))
         case .lines:
-            self = .lines(NDJSONParser(parser: parser).parse(data))
+            self = .lines(try NDJSONParser(parser: parser).parse(data, onProgress: onProgress))
         case .automatic, .text:
             do {
-                self = .json(try parser.parse(data))
-            } catch {
-                let records = NDJSONParser(parser: parser).parse(data)
+                self = .json(try parser.parse(data, onProgress: onProgress))
+            } catch let error as JSONParseError {
+                let records = try NDJSONParser(parser: parser).parse(data, onProgress: onProgress)
                 guard ViewerDocument.looksLikeLines(records)
                     || ViewerDocument.looksLikeLog(records)
                     || (format == .text && ViewerDocument.isProse(data)) else { throw error }

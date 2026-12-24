@@ -39,17 +39,29 @@ public struct NDJSONParser: Sendable {
         return text.withUTF8 { parse(bytes: $0) }
     }
 
-    public func parse(_ data: Data, firstLine: Int = 1, baseOffset: Int = 0) -> [LogRecord] {
-        data.withUnsafeBytes {
-            parse(bytes: $0.bindMemory(to: UInt8.self), firstLine: firstLine, baseOffset: baseOffset)
+    public func parse(
+        _ data: Data,
+        firstLine: Int = 1,
+        baseOffset: Int = 0,
+        onProgress: (_ bytesRead: Int) throws -> Void = { _ in }
+    ) rethrows -> [LogRecord] {
+        try data.withUnsafeBytes {
+            try parse(
+                bytes: $0.bindMemory(to: UInt8.self),
+                firstLine: firstLine,
+                baseOffset: baseOffset,
+                onProgress: onProgress
+            )
         }
     }
 
     public func parse(
         bytes: UnsafeBufferPointer<UInt8>,
         firstLine: Int = 1,
-        baseOffset: Int = 0
-    ) -> [LogRecord] {
+        baseOffset: Int = 0,
+        onProgress: (_ bytesRead: Int) throws -> Void = { _ in }
+    ) rethrows -> [LogRecord] {
+        var nextReport = ProgressStep.bytes
         var records: [LogRecord] = []
         var lineNumber = firstLine
         var start = 0
@@ -65,6 +77,10 @@ public struct NDJSONParser: Sendable {
             if let record { records.append(record) }
             start = end + 1
             lineNumber += 1
+            if start >= nextReport {
+                nextReport = start + ProgressStep.bytes
+                try onProgress(min(start, bytes.count))
+            }
         }
         return records
     }

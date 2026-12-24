@@ -13,22 +13,16 @@ public enum ViewMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-struct LoadedFile: Sendable {
-    let text: String
-    let content: ParsedContent
-
-    init(url: URL) throws {
-        let data = try Data(contentsOf: url)
-        text = String(decoding: data, as: UTF8.self)
-        content = ParsedContent(data: data, format: ViewerDocument.Format(fileName: url.lastPathComponent))
-    }
-}
-
 struct ParsedContent: Sendable {
-    let document: ViewerDocument?
+    let value: JSONValue?
     let error: JSONParseError?
     let outline: TreeOutline?
     let entries: [LogEntry]?
+    let levelCounts: [LogLevel: Int]
+
+    var document: ViewerDocument? {
+        entries.map { .lines($0.map(\.record)) } ?? value.map(ViewerDocument.json)
+    }
 
     private static let whitespace: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
 
@@ -36,31 +30,57 @@ struct ParsedContent: Sendable {
         self.init(data: Data(text.utf8), format: format)
     }
 
-    init(data: Data, format: ViewerDocument.Format) {
+    init(
+        data: Data,
+        format: ViewerDocument.Format,
+        onProgress: @escaping ParseProgressHandler = { _ in }
+    ) {
         guard format == .lines || data.contains(where: { !ParsedContent.whitespace.contains($0) }) else {
-            document = nil
+            value = nil
             error = nil
             outline = nil
             entries = nil
+            levelCounts = [:]
             return
         }
         do {
-            let parsed = try ViewerDocument(data: data, format: format)
-            document = parsed
+            let parsed = try ViewerDocument(data: data, format: format, onProgress: onProgress)
             error = nil
             switch parsed {
             case .json(let value):
+                self.value = value
                 outline = TreeOutline(root: value)
                 entries = nil
+                levelCounts = [:]
             case .lines(let records):
+                value = nil
                 outline = nil
-                entries = LogEntry.entries(from: records)
+                let entries = LogEntry.entries(from: records)
+                self.entries = entries
+                levelCounts = LogModel.levelCounts(of: entries)
             }
         } catch {
-            document = nil
+            value = nil
             self.error = error as? JSONParseError
             outline = nil
             entries = nil
+            levelCounts = [:]
+        }
+    }
+}
+
+private struct ReplacedContent: Sendable {
+    private static let delay = Duration.seconds(1)
+
+    let value: JSONValue?
+    let outline: TreeOutline?
+    let entries: [LogEntry]?
+
+    func releaseInBackground() {
+        guard value != nil || entries != nil else { return }
+        Task.detached(priority: .utility) {
+            try? await Task.sleep(for: Self.delay)
+            withExtendedLifetime(self) {}
         }
     }
 }
@@ -101,6 +121,7 @@ public final class DocumentModel {
         }
     }
 
+    public internal(set) var loading: FileLoading?
     public private(set) var fileURL: URL?
     public private(set) var fileError: String?
     public private(set) var errorFocusRequest = 0
@@ -146,10 +167,10 @@ public final class DocumentModel {
     }
 
     public func open(_ url: URL) async {
-        parseTask?.cancel()
-        stopFollowing()
         do {
-            let file = try await Task.detached { try LoadedFile(url: url) }.value
+            guard let file = try await load(url) else { return }
+            parseTask?.cancel()
+            stopFollowing()
             rawText.replace(with: file.text)
             isEdited = false
             format = ViewerDocument.Format(fileName: url.lastPathComponent)
@@ -158,6 +179,25 @@ public final class DocumentModel {
             apply(file.content)
         } catch {
             fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
+    public func cancelLoading() {
+        loading?.cancel()
+        loading = nil
+    }
+
+    private func load(_ url: URL) async throws -> LoadedFile? {
+        cancelLoading()
+        let loading = FileLoading(url: url)
+        self.loading = loading
+        defer { if self.loading === loading { self.loading = nil } }
+        do {
+            let file = try await loading.file()
+            return self.loading === loading ? file : nil
+        } catch {
+            guard self.loading === loading, !(error is CancellationError) else { return nil }
+            throw error
         }
     }
 
@@ -227,8 +267,8 @@ public final class DocumentModel {
     public func compare(with url: URL) async {
         guard let root = document?.rootValue else { return }
         do {
+            guard let content = try await load(url)?.content else { return }
             let comparison = try await Task.detached {
-                let content = try LoadedFile(url: url).content
                 guard let other = content.document?.rootValue else {
                     throw ComparisonError.unreadable(content.error)
                 }
@@ -330,14 +370,11 @@ public final class DocumentModel {
     }
 
     private func apply(_ content: ParsedContent) {
-        if case .json(let value)? = content.document {
-            jsonValue = value
-        } else {
-            jsonValue = nil
-        }
+        ReplacedContent(value: jsonValue, outline: tree?.outline, entries: log?.entries).releaseInBackground()
+        jsonValue = content.value
         error = content.error
         tree = content.outline.map(TreeModel.init(outline:))
-        log = content.entries.map(LogModel.init(entries:))
+        log = content.entries.map { LogModel(entries: $0, levelCounts: content.levelCounts) }
         isFormattedTextStale = true
         refreshFormattedText()
         refreshComparison()

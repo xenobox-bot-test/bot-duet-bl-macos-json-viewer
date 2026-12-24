@@ -116,6 +116,15 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(model.log?.levelCounts, [.info: 1, .error: 1, .warning: 1])
     }
 
+    func testRendersLoading() throws {
+        let model = DocumentModel(text: sample)
+        let loading = FileLoading(url: URL(fileURLWithPath: "/logs/production-2026-12-24.json"))
+        loading.fraction = 0.42
+        model.loading = loading
+        let view = try render(ContentView(model: model), name: "loading")
+        XCTAssertNotNil(descendant(NSProgressIndicator.self, of: view))
+    }
+
     func testRendersRawText() throws {
         let model = DocumentModel(text: sample)
         model.mode = .raw

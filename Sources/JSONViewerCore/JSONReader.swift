@@ -26,14 +26,22 @@ enum Byte {
     static let rightBrace: UInt8 = 0x7D
 }
 
+enum ProgressStep {
+    static let bytes = 1_048_576
+}
+
 struct JSONReader {
     private let bytes: UnsafeBufferPointer<UInt8>
     private let maximumDepth: Int
+    private let onProgress: ParseProgressHandler?
     private var position = 0
+    private var nextReport: Int
 
-    init(bytes: UnsafeBufferPointer<UInt8>, maximumDepth: Int) {
+    init(bytes: UnsafeBufferPointer<UInt8>, maximumDepth: Int, onProgress: ParseProgressHandler?) {
         self.bytes = bytes
         self.maximumDepth = maximumDepth
+        self.onProgress = onProgress
+        nextReport = onProgress == nil ? .max : ProgressStep.bytes
     }
 
     mutating func readDocument() throws -> JSONValue {
@@ -54,6 +62,10 @@ struct JSONReader {
 
     private mutating func readValue(depth: Int) throws -> JSONValue {
         guard position < bytes.count else { throw failure(.unexpectedEnd, at: position) }
+        if position >= nextReport {
+            nextReport = position + ProgressStep.bytes
+            try onProgress?(position)
+        }
         switch bytes[position] {
         case Byte.leftBrace:
             return try readObject(depth: depth + 1)

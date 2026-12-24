@@ -4,6 +4,7 @@ import Observation
 @Observable
 public final class TextBuffer {
     struct TailEdit {
+        let keptLength: Int
         let removedLength: Int
         let text: String
     }
@@ -27,7 +28,7 @@ public final class TextBuffer {
     public func replaceTail(after keptLength: Int, with tail: String) {
         guard keptLength > 0 else { return replace(with: tail) }
         let start = TextBuffer.index(after: keptLength, in: text)
-        lastEdit = TailEdit(removedLength: text[start...].utf16.count, text: tail)
+        lastEdit = TailEdit(keptLength: keptLength, removedLength: text[start...].utf16.count, text: tail)
         text.replaceSubrange(start..., with: tail)
         revision += 1
     }

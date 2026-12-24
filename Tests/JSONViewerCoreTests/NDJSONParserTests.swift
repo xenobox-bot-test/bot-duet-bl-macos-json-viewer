@@ -29,6 +29,36 @@ final class NDJSONParserTests: XCTestCase {
     }
 }
 
+final class ParseProgressTests: XCTestCase {
+    private struct Stop: Error {}
+
+    private final class Reports: @unchecked Sendable {
+        var values: [Int] = []
+    }
+
+    private let lines = Data(String(repeating: "{\"a\":[1,2,3]}\n", count: 300_000).utf8)
+
+    func testReportsBytesRead() throws {
+        let document = Data("[".utf8) + lines.map { $0 == 0x0A ? 0x2C : $0 } + Data("0]".utf8)
+        for (data, format) in [(document, ViewerDocument.Format.json), (lines, .lines)] {
+            let reports = Reports()
+            _ = try ViewerDocument(data: data, format: format) { reports.values.append($0) }
+            XCTAssertEqual(reports.values.count, data.count / 1_048_576)
+            XCTAssertEqual(reports.values, reports.values.sorted())
+            XCTAssertLessThanOrEqual(try XCTUnwrap(reports.values.last), data.count)
+        }
+    }
+
+    func testStopsWhenTheHandlerThrows() {
+        for format in [ViewerDocument.Format.json, .lines, .automatic, .text] {
+            let data = format == .json ? Data("[".utf8) + lines.map { $0 == 0x0A ? 0x2C : $0 } : lines
+            XCTAssertThrowsError(try ViewerDocument(data: data, format: format) { _ in throw Stop() }) { error in
+                XCTAssertTrue(error is Stop)
+            }
+        }
+    }
+}
+
 final class ViewerDocumentTests: XCTestCase {
     private func document(_ text: String, _ format: ViewerDocument.Format = .automatic) throws -> ViewerDocument {
         try ViewerDocument(data: Data(text.utf8), format: format)

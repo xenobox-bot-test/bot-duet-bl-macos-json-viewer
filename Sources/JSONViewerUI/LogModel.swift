@@ -40,7 +40,19 @@ public final class LogModel {
     }
 
     public init(entries: [LogEntry]) {
-        replaceEntries(from: 1, with: entries)
+        self.entries = entries
+        levelCounts = LogModel.levelCounts(of: entries)
+    }
+
+    init(entries: [LogEntry], levelCounts: [LogLevel: Int]) {
+        self.entries = entries
+        self.levelCounts = levelCounts
+    }
+
+    nonisolated static func levelCounts(of entries: [LogEntry]) -> [LogLevel: Int] {
+        entries.reduce(into: [:]) { counts, entry in
+            if let level = entry.level, !entry.isContinuation { counts[level, default: 0] += 1 }
+        }
     }
 
     func replaceRecords(from firstLine: Int, with records: [LogRecord]) {
