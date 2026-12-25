@@ -166,6 +166,7 @@ final class AppWalkthroughTests: XCTestCase {
         _ = try find([kAXButtonRole], "Go")
         EventPump.run(for: 0.3)
         Keyboard.type("2")
+        _ = try find([kAXTextFieldRole], "2")
         Keyboard.press(Keyboard.returnKey)
         try wait("selected line") {
             app.element([kAXTextAreaRole]) {

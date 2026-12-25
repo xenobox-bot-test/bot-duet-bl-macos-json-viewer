@@ -14,7 +14,6 @@ struct GoToLineButton: View {
     @Binding var request: LineRequest
     @State private var isAsking = false
     @State private var text = ""
-    @FocusState private var isFocused: Bool
 
     static func line(in text: String) -> Int? {
         let digits = text.filter { !$0.isWhitespace && $0 != "," }
@@ -30,24 +29,16 @@ struct GoToLineButton: View {
         .keyboardShortcut("l", modifiers: .command)
         .labelStyle(.iconOnly)
         .help("Go to a line by its number")
-        .popover(isPresented: $isAsking, arrowEdge: .bottom) {
-            HStack {
-                TextField("Line number", text: $text)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 120)
-                    .focused($isFocused)
-                    .onSubmit(go)
-                Button("Go", action: go)
-                    .disabled(Self.line(in: text) == nil)
-            }
-            .padding(12)
-            .onAppear { isFocused = true }
+        .alert("Go to Line", isPresented: $isAsking) {
+            TextField("Line number", text: $text)
+            Button("Go", action: go)
+                .keyboardShortcut(.defaultAction)
+            Button("Cancel", role: .cancel) {}
         }
     }
 
     private func go() {
         guard let line = Self.line(in: text) else { return }
-        isAsking = false
         request.ask(for: line)
     }
 }
