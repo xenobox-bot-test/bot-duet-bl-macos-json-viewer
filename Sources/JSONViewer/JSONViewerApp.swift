@@ -29,6 +29,7 @@ struct JSONViewerApp: App {
         .commands {
             TabCommands()
             RecentFileCommands(recentFiles: .shared)
+            LogCommands()
         }
     }
 }

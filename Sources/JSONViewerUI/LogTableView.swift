@@ -8,6 +8,8 @@ struct LogTableView: NSViewRepresentable {
     let selection: LogEntry.ID?
     let keyword: String
     let columns: [LogField]
+    let marks: Set<LogEntry.ID>
+    let revealRequest: Int
     let isFollowing: Bool
 
     func makeCoordinator() -> Coordinator {
@@ -106,11 +108,15 @@ struct LogTableView: NSViewRepresentable {
         private var isFollowing = false
         private var displayedRevision = -1
         private var displayedRows = 0
+        private var displayedMarks: Set<LogEntry.ID>
+        private var displayedRevealRequest: Int
         private var isUpdating = false
         private(set) var copyTask: Task<Void, Never>?
 
         init(log: LogModel) {
             self.log = log
+            displayedMarks = log.marks
+            displayedRevealRequest = log.revealRequest
         }
 
         func display(_ log: LogModel, keyword: String, columns: [LogField], isFollowing: Bool) {
@@ -141,9 +147,29 @@ struct LogTableView: NSViewRepresentable {
             displayedRows = rows
             if needsReload { reduceSelection(in: tableView) }
             showSelection(in: tableView)
+            showMarks(in: tableView)
+            showRevealedLine(in: tableView)
             if isFollowing, log.selection == nil, rows > 0, startsFollowing || !isCurrent {
                 tableView.scrollRowToVisible(rows - 1)
             }
+        }
+
+        private func showMarks(in tableView: NSTableView) {
+            guard log.marks != displayedMarks else { return }
+            let changed = log.marks.symmetricDifference(displayedMarks).compactMap(log.visibleRow(of:))
+            displayedMarks = log.marks
+            let column = tableView.column(withIdentifier: Column.line.identifier)
+            guard column >= 0 else { return }
+            tableView.reloadData(forRowIndexes: IndexSet(changed), columnIndexes: [column])
+        }
+
+        private func showRevealedLine(in tableView: NSTableView) {
+            guard log.revealRequest != displayedRevealRequest else { return }
+            displayedRevealRequest = log.revealRequest
+            guard let row = log.selection.flatMap(log.visibleRow(of:)) else { return }
+            let height = tableView.enclosingScrollView?.contentView.bounds.height ?? 0
+            let area = tableView.rect(ofRow: row)
+            tableView.scrollToVisible(area.insetBy(dx: 0, dy: -max(height - area.height, 0) / 2))
         }
 
         func keepPlace(of scrollView: NSScrollView) {
@@ -235,6 +261,7 @@ struct LogTableView: NSViewRepresentable {
             let selectedRows = tableView.selectedRowIndexes
             let rows = selectedRows.contains(tableView.clickedRow) ? selectedRows : [tableView.clickedRow]
             addItem(rows.count == 1 ? "Copy Line" : "Copy \(rows.count) Lines", #selector(copyLines(from:)), rows, to: menu)
+            addItem(log.marks.contains(entry.id) ? "Unmark Line" : "Mark Line", #selector(toggleMark), entry.id, to: menu)
             guard entry.time != nil else { return }
             menu.addItem(.separator())
             addItem("Show From This Time", #selector(startTimeRange), entry.id, to: menu)
@@ -250,6 +277,11 @@ struct LogTableView: NSViewRepresentable {
         @objc private func copyLines(from item: NSMenuItem) {
             guard let rows = item.representedObject as? IndexSet else { return }
             copyLines(rows)
+        }
+
+        @objc private func toggleMark(_ item: NSMenuItem) {
+            guard let id = item.representedObject as? LogEntry.ID else { return }
+            log.toggleMark(of: id)
         }
 
         @objc private func startTimeRange(_ item: NSMenuItem) {
@@ -288,7 +320,12 @@ struct LogTableView: NSViewRepresentable {
         private func text(for column: Column, of entry: LogEntry) -> NSAttributedString {
             switch column {
             case .line:
-                return styled("\(entry.id)", .monospacedDigitSystemFont(ofSize: 12, weight: .regular), .secondaryLabelColor)
+                let isMarked = log.marks.contains(entry.id)
+                return styled(
+                    isMarked ? "★ \(entry.id)" : "\(entry.id)",
+                    .monospacedDigitSystemFont(ofSize: 12, weight: isMarked ? .semibold : .regular),
+                    isMarked ? .systemOrange : .secondaryLabelColor
+                )
             case .file:
                 let names = log.sourceNames
                 let name = names.indices.contains(entry.source) ? names[entry.source] : ""

@@ -1,0 +1,115 @@
+import AppKit
+import JSONViewerCore
+import SwiftUI
+import XCTest
+@testable import JSONViewerUI
+
+@MainActor
+final class LogNavigationTests: XCTestCase {
+    private var window: NSWindow?
+
+    override func tearDown() async throws {
+        window?.close()
+    }
+
+    private func makeLog(_ lines: [String]) throws -> (DocumentModel, LogModel) {
+        let model = DocumentModel(text: lines.joined(separator: "\n") + "\n")
+        return (model, try XCTUnwrap(model.log))
+    }
+
+    func testMovesBetweenErrorsAndWrapsAround() async throws {
+        let (_, log) = try makeLog([
+            "20:00:01 INFO ready", "20:00:02 ERROR one", "\tat Api.run", "20:00:03 WARN slow", "20:00:04 FATAL two"
+        ])
+        XCTAssertTrue(log.hasErrors)
+        var lines: [Int?] = []
+        for _ in 0..<3 {
+            log.goToNext(.error)
+            lines.append(log.selection)
+        }
+        XCTAssertEqual(lines, [2, 5, 2])
+        log.goToPrevious(.error)
+        XCTAssertEqual(log.selection, 5)
+        log.selection = 4
+        log.goToPrevious(.error)
+        XCTAssertEqual(log.selection, 2)
+        log.selection = nil
+        log.goToPrevious(.error)
+        XCTAssertEqual(log.selection, 5)
+        log.keyword = "one"
+        await log.waitForFilter()
+        log.goToNext(.error)
+        XCTAssertEqual(log.selection, 2)
+    }
+
+    func testStaysWithoutErrorsOrMarks() throws {
+        let (_, log) = try makeLog(["20:00:01 INFO ready", "20:00:02 INFO done"])
+        XCTAssertFalse(log.hasErrors)
+        log.goToNext(.error)
+        log.goToPrevious(.mark)
+        XCTAssertNil(log.selection)
+    }
+
+    func testMovesBetweenMarks() throws {
+        let (_, log) = try makeLog((1...6).map { "20:00:0\($0) INFO line \($0)" })
+        for line in [2, 5] {
+            log.selection = line
+            log.toggleMarkOfSelection()
+        }
+        log.goToNext(.mark)
+        XCTAssertEqual(log.selection, 2)
+        log.goToNext(.mark)
+        XCTAssertEqual(log.selection, 5)
+        log.toggleMarkOfSelection()
+        XCTAssertEqual(log.marks, [2])
+        log.removeAllMarks()
+        XCTAssertTrue(log.marks.isEmpty)
+    }
+
+    func testKeepsMarksOfLinesThatStay() throws {
+        let (_, log) = try makeLog((1...4).map { "20:00:0\($0) INFO line \($0)" })
+        for line in [2, 4] { log.toggleMark(of: line) }
+        let added = LogEntry.entries(from: NDJSONParser().parse(Data("20:00:04 INFO line 4 again".utf8), firstLine: 4))
+        log.replaceEntries(from: 4, with: added)
+        XCTAssertEqual(log.marks, [2, 4])
+        let replaced = LogEntry.entries(from: NDJSONParser().parse(Data("20:01:00 INFO new file\n20:01:01 INFO b".utf8)))
+        log.replaceEntries(from: 1, with: replaced)
+        XCTAssertTrue(log.marks.isEmpty)
+    }
+
+    private func table(in view: NSView?) -> NSTableView? {
+        if let table = view as? NSTableView { return table }
+        return view?.subviews.lazy.compactMap { self.table(in: $0) }.first
+    }
+
+    func testShowsMarksAndScrollsToErrors() throws {
+        let (model, log) = try makeLog((1...500).map { "20:00:01 \($0 == 400 ? "ERROR" : "INFO") line \($0)" })
+        _ = NSApplication.shared
+        let size = NSSize(width: 820, height: 420)
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: 100, y: 120), size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(
+            rootView: ContentView(model: model).frame(width: size.width, height: size.height)
+        )
+        self.window = window
+        window.orderFrontRegardless()
+        EventPump.run(for: 0.4)
+        let table = try XCTUnwrap(table(in: window.contentView))
+        XCTAssertFalse(table.rows(in: table.visibleRect).contains(399))
+        log.goToNext(.error)
+        log.toggleMarkOfSelection()
+        EventPump.run(for: 0.4)
+        let rows = table.rows(in: table.visibleRect)
+        XCTAssertTrue(rows.contains(399))
+        XCTAssertGreaterThan(399 - rows.location, 1)
+        XCTAssertGreaterThan(NSMaxRange(rows) - 399, 2)
+        XCTAssertEqual(table.selectedRow, 399)
+        let line = table.view(atColumn: 0, row: 399, makeIfNecessary: true) as? NSTableCellView
+        XCTAssertEqual(line?.textField?.stringValue, "★ 400")
+    }
+}
