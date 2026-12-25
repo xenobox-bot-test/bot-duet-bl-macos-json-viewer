@@ -197,6 +197,50 @@ final class DocumentTabsTests: XCTestCase {
         try await checkPlace("a.log", (1...500).map { "INFO line \($0)\n" }.joined())
     }
 
+    private func textView(in view: NSView?) -> NSTextView? {
+        if let textView = view as? NSTextView { return textView }
+        return view?.subviews.lazy.compactMap { self.textView(in: $0) }.first
+    }
+
+    private func firstVisibleLine(of view: NSTextView) throws -> String {
+        let index = view.characterIndexForInsertion(at: NSPoint(x: 10, y: view.visibleRect.minY + 5))
+        let text = view.string as NSString
+        let line = text.lineRange(for: NSRange(location: index, length: 0))
+        return text.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func checkPlaceInText(mode: ViewMode, lines: Int) async throws {
+        let tabs = DocumentTabs()
+        let text = "[\n" + (1...lines).map { "\($0)" }.joined(separator: ",\n") + "\n]"
+        await tabs.open([try file("a.json", text), try file("other.json", "[1,2,3]")])
+        tabs.select(tabs.tabs[0])
+        for model in tabs.tabs { model.mode = mode }
+        await tabs.selected.waitForParse()
+        let window = show(tabs)
+        let firstView = try XCTUnwrap(textView(in: window.contentView))
+        EventPump.run(for: 5) { firstView.string.hasSuffix("]") }
+        firstView.scroll(NSPoint(x: 0, y: 3_000))
+        EventPump.run(for: 0.3)
+        let place = firstView.visibleRect.minY
+        let line = try firstVisibleLine(of: firstView)
+        XCTAssertGreaterThan(place, 1_000)
+        tabs.selectNext()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(try XCTUnwrap(textView(in: window.contentView)).visibleRect.minY, 0, accuracy: 1)
+        tabs.selectNext()
+        let secondView = { self.textView(in: window.contentView) }
+        EventPump.run(for: 5) { (secondView()?.visibleRect.minY ?? 0) > 1_000 }
+        EventPump.run(for: 0.3)
+        XCTAssertFalse(secondView() === firstView)
+        XCTAssertEqual(try firstVisibleLine(of: try XCTUnwrap(secondView())), line, "place \(place)")
+    }
+
+    func testKeepsPlaceInText() async throws {
+        try await checkPlaceInText(mode: .raw, lines: 1_000)
+        try await checkPlaceInText(mode: .formatted, lines: 1_000)
+        try await checkPlaceInText(mode: .raw, lines: 60_000)
+    }
+
     func testKeepsPlaceInTree() async throws {
         try await checkPlace("a.json", "[" + (1...500).map(String.init).joined(separator: ",") + "]")
     }

@@ -96,6 +96,10 @@ struct CodeTextView: NSViewRepresentable {
         context.coordinator.find(findRequest)
     }
 
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.keepPlace()
+    }
+
     private static func makeTextView() -> NSTextView {
         let storage = NSTextStorage()
         let layoutManager = NSLayoutManager()
@@ -131,13 +135,14 @@ struct CodeTextView: NSViewRepresentable {
         static let maximumLineExpansion = 100_000
         static let endTolerance: CGFloat = 40
         static let chunkLength = 262_144
+        static let longestTextWithPlace = 8 * 1_048_576
 
         var onEdit: ((String) -> Void)?
         private weak var buffer: TextBuffer?
         private var displayedRevision = -1
         private var displayedContentID = -1
         private var shownLength: Int?
-        private var originToRestore: NSPoint?
+        private var placeToRestore: TextBuffer.Place?
         private var requestedMark: (range: NSRange?, focusRequest: Int) = (nil, 0)
         private var hasMark = false
         private weak var textView: NSTextView?
@@ -181,7 +186,13 @@ struct CodeTextView: NSViewRepresentable {
                 if shownLength == nil { replaceTail(of: textView, with: edit) }
             } else {
                 let isSameContent = buffer === self.buffer && buffer.contentID == displayedContentID
-                originToRestore = isSameContent ? originToRestore ?? textView.visibleRect.origin : nil
+                if self.buffer == nil {
+                    placeToRestore = keptPlace(of: buffer)
+                } else {
+                    placeToRestore = isSameContent
+                        ? placeToRestore ?? place(in: textView, contentID: buffer.contentID)
+                        : nil
+                }
                 showBeginning(of: buffer.text, in: textView)
             }
             self.buffer = buffer
@@ -199,9 +210,16 @@ struct CodeTextView: NSViewRepresentable {
             textView.string = beginning
             let isComplete = beginning.utf8.count == text.utf8.count
             shownLength = isComplete ? nil : beginning.utf8.count
-            if originToRestore == nil { textView.scroll(.zero) }
-            if isComplete {
-                restoreOrigin(in: textView)
+            if placeToRestore == nil { textView.scroll(.zero) }
+            if isComplete, buffer == nil {
+                RunLoop.main.perform(inModes: [.common]) { [weak self, weak textView] in
+                    MainActor.assumeIsolated {
+                        guard let self, let textView else { return }
+                        self.restorePlace(in: textView)
+                    }
+                }
+            } else if isComplete {
+                restorePlace(in: textView)
             } else if !wasLoading {
                 scheduleNextChunk()
             }
@@ -232,7 +250,7 @@ struct CodeTextView: NSViewRepresentable {
                 return
             }
             self.shownLength = nil
-            restoreOrigin(in: textView)
+            restorePlace(in: textView)
             updateEditability()
             mark(requestedMark.range, focusRequest: requestedMark.focusRequest)
             scheduleHighlight()
@@ -244,10 +262,60 @@ struct CodeTextView: NSViewRepresentable {
             return String(text[start..<end])
         }
 
-        private func restoreOrigin(in textView: NSTextView) {
-            guard let originToRestore else { return }
-            textView.scroll(originToRestore)
-            self.originToRestore = nil
+        func keepPlace() {
+            guard shownLength == nil, let buffer, buffer.revision == displayedRevision, let textView else { return }
+            buffer.place = place(in: textView, contentID: buffer.contentID)
+        }
+
+        private func place(in textView: NSTextView, contentID: Int) -> TextBuffer.Place {
+            let origin = textView.visibleRect.origin
+            guard let layoutManager = textView.layoutManager, let container = textView.textContainer,
+                  (textView.textStorage?.length ?? 0) > 0 else {
+                return TextBuffer.Place(contentID: contentID, origin: origin, location: 0, lineOffset: 0)
+            }
+            let inset = textView.textContainerOrigin
+            let glyph = layoutManager.glyphIndex(for: NSPoint(x: 0, y: origin.y - inset.y), in: container)
+            let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            return TextBuffer.Place(
+                contentID: contentID,
+                origin: origin,
+                location: layoutManager.characterIndexForGlyph(at: glyph),
+                lineOffset: origin.y - inset.y - line.minY
+            )
+        }
+
+        private func keptPlace(of buffer: TextBuffer) -> TextBuffer.Place? {
+            guard let place = buffer.place, place.contentID == buffer.contentID, place.origin != .zero,
+                  buffer.text.utf8.count <= Self.longestTextWithPlace else { return nil }
+            return place
+        }
+
+        private func restorePlace(in textView: NSTextView) {
+            guard let placeToRestore else { return }
+            textView.scroll(origin(of: placeToRestore, in: textView))
+            self.placeToRestore = nil
+        }
+
+        private func origin(of place: TextBuffer.Place, in textView: NSTextView) -> NSPoint {
+            let length = textView.textStorage?.length ?? 0
+            guard place.origin.y > 0, place.location < length, length <= Self.longestTextWithPlace,
+                  let layoutManager = textView.layoutManager, let container = textView.textContainer else {
+                return place.origin
+            }
+            layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: place.location + 1))
+            let glyph = layoutManager.glyphIndexForCharacter(at: place.location)
+            let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let top = line.minY + textView.textContainerOrigin.y + place.lineOffset
+            layoutManager.ensureLayout(
+                forBoundingRect: NSRect(
+                    x: 0,
+                    y: line.minY,
+                    width: textView.visibleRect.width,
+                    height: textView.visibleRect.height + line.height
+                ),
+                in: container
+            )
+            return NSPoint(x: place.origin.x, y: top)
         }
 
         private func updateEditability() {

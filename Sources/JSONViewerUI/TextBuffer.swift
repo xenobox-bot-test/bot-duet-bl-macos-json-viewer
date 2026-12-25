@@ -1,3 +1,4 @@
+import CoreGraphics
 import Observation
 
 @MainActor
@@ -9,10 +10,18 @@ public final class TextBuffer {
         let text: String
     }
 
+    struct Place {
+        let contentID: Int
+        let origin: CGPoint
+        let location: Int
+        let lineOffset: CGFloat
+    }
+
     private var content: Uncompared<String>
     public private(set) var revision = 0
     @ObservationIgnored private(set) var contentID = 0
     @ObservationIgnored private(set) var lastEdit: TailEdit?
+    @ObservationIgnored var place: Place?
 
     public init(_ text: String = "") {
         content = Uncompared(value: text)
