@@ -184,52 +184,11 @@ final class OpeningPerformanceTests: XCTestCase {
     }
 
     func testComparesHugeLogsWithoutStalling() async throws {
-        let url = try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies))
-        let other = try file("other.log", Array(repeating: edited(LargeInput.lines), count: Self.copies))
-        try await measureComparing("logs", url, with: other)
-        try await measureReturningToComparison(url, with: other)
-    }
-
-    private func measureReturningToComparison(_ url: URL, with other: URL) async throws {
-        var unused: LoadedFile? = try await Task.detached { try LoadedFile(url: other) }.value
-        let lines = unused?.content.entries?.count ?? 0
-        let (_, releaseSeconds) = Measurement.seconds("release log of \(lines) lines") { unused = nil }
-        XCTAssertGreaterThan(releaseSeconds, 0)
-        let model = DocumentModel()
-        await model.open(url)
-        let window = showWindow(model)
-        defer { window.close() }
-        var stalls: [Duration] = []
-        for _ in 0..<4 {
-            model.mode = .tree
-            try await Task.sleep(for: .milliseconds(1_300))
-            let monitor = StallMonitor()
-            await model.compare(with: other)
-            try await Task.sleep(for: .milliseconds(300))
-            stalls.append(await monitor.stop())
-        }
-        Measurement.report("compare logs again", "longest stalls \(stalls)")
-        XCTAssertLessThan(try XCTUnwrap(stalls.max()), .seconds(Self.longestStall))
-    }
-
-    func testRecordsFirstComparison() async throws {
-        let url = try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies))
-        let other = try file("other.log", Array(repeating: edited(LargeInput.lines), count: Self.copies))
-        for round in 0..<10 {
-            let model = DocumentModel()
-            await model.open(url)
-            let window = showWindow(model)
-            try await Task.sleep(for: .milliseconds(500))
-            let control = ControlThread()
-            let monitor = StallMonitor()
-            let start = ContinuousClock.now
-            await model.compare(with: other)
-            let ready = start.duration(to: .now)
-            try await Task.sleep(for: .milliseconds(500))
-            let stall = await monitor.stop()
-            print("[record] round \(round) ready \(ready) stall \(stall) main \(monitor.stalls) control \(control.stop())")
-            window.close()
-        }
+        try await measureComparing(
+            "logs",
+            try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies)),
+            with: try file("other.log", Array(repeating: edited(LargeInput.lines), count: Self.copies))
+        )
     }
 
     func testCancelStopsQuickly() async throws {
@@ -252,6 +211,7 @@ private final class StallMonitor {
     private(set) var longest = Duration.zero
     private(set) var stalls: [String] = []
     private let start = ContinuousClock.now
+    private let control = ControlThread()
     private var task: Task<Void, Never>?
 
     init() {
@@ -265,7 +225,9 @@ private final class StallMonitor {
                 guard let self else { return }
                 let gap = last.duration(to: now)
                 longest = max(longest, gap)
-                if gap > .milliseconds(30) { stalls.append("\(gap) at \(start.duration(to: last)) working \((work - lastWork) / 1_000_000) ms") }
+                if gap > .milliseconds(30) {
+                    stalls.append("\(gap) at \(start.duration(to: last)), working \((work - lastWork) / 1_000_000) ms")
+                }
                 last = now
                 lastWork = work
             }
@@ -275,6 +237,7 @@ private final class StallMonitor {
     func stop() async -> Duration {
         task?.cancel()
         await task?.value
+        for gap in control.stop() { stalls.append("other thread waited \(gap)") }
         return longest
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DiffView: View {
     let comparison: Comparison
+    @State private var showsChanges = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,6 +20,9 @@ struct DiffView: View {
             Divider()
             if comparison.diff.changes.isEmpty {
                 ContentUnavailableView("No differences", systemImage: "equal.circle")
+            } else if !showsChanges {
+                Color.clear
+                    .task { showsChanges = true }
             } else {
                 DiffTableView(comparison: comparison, revision: comparison.listRevision)
             }
