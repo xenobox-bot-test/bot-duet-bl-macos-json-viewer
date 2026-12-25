@@ -202,10 +202,11 @@ struct TreeTableView: NSViewRepresentable {
 final class TreeCellView: NSTableCellView {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("Tree")
     private static let indentation: CGFloat = 14
+    private static let disclosureWidth: CGFloat = 16
     private static let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
 
     private let disclosure = NSButton()
-    private var leading: NSLayoutConstraint?
+    private var leading: CGFloat = 0
 
     init(target: AnyObject, action: Selector) {
         super.init(frame: .zero)
@@ -215,25 +216,22 @@ final class TreeCellView: NSTableCellView {
         disclosure.title = ""
         disclosure.target = target
         disclosure.action = action
-        let field = NSTextField(labelWithString: "")
-        field.lineBreakMode = .byTruncatingTail
-        field.maximumNumberOfLines = 1
-        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let field = Self.makeField()
         textField = field
-        for view in [disclosure, field] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
-        let leading = disclosure.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 0)
-        self.leading = leading
-        NSLayoutConstraint.activate([
-            leading,
-            disclosure.widthAnchor.constraint(equalToConstant: 16),
-            disclosure.centerYAnchor.constraint(equalTo: centerYAnchor),
-            field.leadingAnchor.constraint(equalTo: disclosure.trailingAnchor, constant: 2),
-            field.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
-            field.centerYAnchor.constraint(equalTo: centerYAnchor)
-        ])
+        addSubview(disclosure)
+        addSubview(field)
+    }
+
+    override func layout() {
+        super.layout()
+        let height = disclosure.intrinsicContentSize.height
+        disclosure.frame = NSRect(
+            x: leading,
+            y: ((bounds.height - height) / 2).rounded(.down),
+            width: Self.disclosureWidth,
+            height: height
+        )
+        placeField(from: leading + Self.disclosureWidth + 2, to: bounds.width - 4)
     }
 
     @available(*, unavailable)
@@ -242,7 +240,8 @@ final class TreeCellView: NSTableCellView {
     }
 
     func show(_ row: TreeRow, query: String) {
-        leading?.constant = 6 + CGFloat(row.depth) * Self.indentation
+        leading = 6 + CGFloat(row.depth) * Self.indentation
+        needsLayout = true
         disclosure.isHidden = !row.isExpandable
         disclosure.state = row.isExpanded ? .on : .off
         disclosure.setAccessibilityLabel(row.isExpanded ? "Collapse" : "Expand")

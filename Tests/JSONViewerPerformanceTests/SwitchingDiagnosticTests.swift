@@ -86,6 +86,7 @@ final class SwitchingDiagnosticTests: XCTestCase {
         await document.compare(with: try file("other.json", documentText.replacingOccurrences(of: "item", with: "row")))
         measureModes("log", log)
         measureModes("document", document)
+        for kind in VariantTable.Kind.allCases { measurePiece("variant \(kind)", VariantTable(kind: kind)) }
         let logModel = try XCTUnwrap(log.log)
         let comparison = try XCTUnwrap(log.comparison)
         let tree = try XCTUnwrap(document.tree)
@@ -104,5 +105,89 @@ final class SwitchingDiagnosticTests: XCTestCase {
         let raw = DocumentModel(text: "[1]")
         raw.mode = .raw
         measurePiece("raw content", ContentView(model: raw))
+    }
+}
+
+private struct VariantTable: NSViewRepresentable {
+    enum Kind: CaseIterable { case none, constraints, frames, field, drawn, flattened }
+
+    let kind: Kind
+
+    func makeCoordinator() -> Source { Source(kind: kind) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let table = NSTableView()
+        table.style = .fullWidth
+        table.rowHeight = 20
+        for index in 0..<4 {
+            let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("\(index)"))
+            column.width = 200
+            table.addTableColumn(column)
+        }
+        table.dataSource = context.coordinator
+        table.delegate = context.coordinator
+        let scroll = NSScrollView()
+        scroll.documentView = table
+        scroll.hasVerticalScroller = true
+        return scroll
+    }
+
+    func updateNSView(_ view: NSScrollView, context: Context) {}
+
+    @MainActor
+    final class Source: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+        let kind: Kind
+
+        init(kind: Kind) { self.kind = kind }
+
+        func numberOfRows(in tableView: NSTableView) -> Int { 2_000 }
+
+        func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
+            switch kind {
+            case .none:
+                return nil
+            case .constraints:
+                let cell = NSTableCellView()
+                let field = NSTextField(labelWithString: "row \(row) text")
+                field.lineBreakMode = .byTruncatingTail
+                field.translatesAutoresizingMaskIntoConstraints = false
+                cell.addSubview(field)
+                NSLayoutConstraint.activate([
+                    field.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
+                    field.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -2),
+                    field.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
+                ])
+                return cell
+            case .frames, .flattened:
+                let cell = NSTableCellView.label(identifier: NSUserInterfaceItemIdentifier("cell"))
+                if kind == .flattened { cell.canDrawSubviewsIntoLayer = true }
+                cell.textField?.stringValue = "row \(row) text"
+                return cell
+            case .field:
+                let field = NSTextField(labelWithString: "row \(row) text")
+                field.lineBreakMode = .byTruncatingTail
+                return field
+            case .drawn:
+                return DrawnCell(text: "row \(row) text")
+            }
+        }
+    }
+
+    final class DrawnCell: NSView {
+        let text: String
+
+        init(text: String) {
+            self.text = text
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override var isFlipped: Bool { true }
+
+        override func draw(_ dirtyRect: NSRect) {
+            NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.labelColor])
+                .draw(with: bounds.insetBy(dx: 2, dy: 2), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        }
     }
 }
