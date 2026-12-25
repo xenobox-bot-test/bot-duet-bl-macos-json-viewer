@@ -87,7 +87,7 @@ final class TreeTableTests: XCTestCase {
         NSApp.activate(ignoringOtherApps: true)
         EventPump.run(for: 0.3)
         let menu = try XCTUnwrap(table.menu)
-        let types = ["Copy as Swift Type", "Copy as TypeScript Type"]
+        let types = ["Copy as Swift Type", "Copy as TypeScript Type", "", "Show in Raw"]
         for (row, titles) in [(0, ["Copy Value", "Copy Path"] + types), (2, ["Copy Value", "Copy Key", "Copy Path"] + types)] {
             let opened = expectation(forNotification: NSMenu.didBeginTrackingNotification, object: menu)
             let closed = expectation(forNotification: NSMenu.didEndTrackingNotification, object: menu)
@@ -101,6 +101,28 @@ final class TreeTableTests: XCTestCase {
             guard menu.items.count == titles.count else { return }
             menu.performActionForItem(at: menu.indexOfItem(withTitle: "Copy Path"))
             XCTAssertEqual(NSPasteboard.general.string(forType: .string), row == 0 ? "$" : "$.b")
+        }
+    }
+
+    func testShowsValueInRaw() async throws {
+        let lines = (0..<20_000).map { "  {\"번호\": \($0), \"text\": \"😀 \($0)\"}" }
+        let model = DocumentModel(text: "[\n" + lines.joined(separator: ",\n") + "\n]")
+        _ = try showTable(model)
+        XCTAssertTrue(model.canShowInRaw)
+        for index in [15_000, 40] {
+            await model.showInRaw([index, 1])
+            XCTAssertEqual(model.mode, .raw)
+            EventPump.run(for: 5) {
+                self.descendant(NSTextView.self, of: self.window?.contentView)?.selectedRange().length ?? 0 > 0
+            }
+            let textView = try XCTUnwrap(descendant(NSTextView.self, of: window?.contentView))
+            let selected = textView.selectedRange()
+            XCTAssertEqual((textView.string as NSString).substring(with: selected), "\"😀 \(index)\"")
+            let area = textView.firstRect(forCharacterRange: selected, actualRange: nil)
+            let visible = textView.convert(textView.visibleRect, to: nil)
+            XCTAssertTrue(try XCTUnwrap(window).convertToScreen(visible).contains(NSPoint(x: area.minX, y: area.midY)))
+            model.mode = .tree
+            settle()
         }
     }
 

@@ -636,6 +636,18 @@ public final class DocumentModel: Identifiable {
         showInTree(path)
     }
 
+    var canShowInRaw: Bool {
+        jsonValue != nil && format != .csv
+    }
+
+    func showInRaw(_ path: TreePath) async {
+        let (text, revision) = (text, rawText.revision)
+        let range = await Task.detached { JSONSource.utf16Range(of: path, in: text) }.value
+        guard let range, rawText.revision == revision else { return }
+        rawText.requestedRange = range
+        mode = .raw
+    }
+
     public var modes: [ViewMode] {
         ViewMode.allCases.filter { $0 != .table || log == nil }
     }

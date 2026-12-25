@@ -4,6 +4,7 @@ import SwiftUI
 
 struct TreeView: View {
     let model: TreeModel
+    var onShowInRaw: ((TreePath) -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -12,7 +13,8 @@ struct TreeView: View {
                 revision: model.outlineRevision,
                 selection: model.selection,
                 matches: model.matches,
-                currentMatch: model.currentMatch
+                currentMatch: model.currentMatch,
+                onShowInRaw: onShowInRaw
             )
             if let decoded = model.selectedValue.flatMap({ DecodedValue($0) }) {
                 Divider()
@@ -28,6 +30,7 @@ struct TreeTableView: NSViewRepresentable {
     let selection: TreePath?
     let matches: [TreePath]
     let currentMatch: Int?
+    let onShowInRaw: ((TreePath) -> Void)?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(model: model)
@@ -72,6 +75,7 @@ struct TreeTableView: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.resizeText(to: context.environment.textSize)
+        context.coordinator.onShowInRaw = onShowInRaw
         context.coordinator.display(model)
     }
 
@@ -102,6 +106,7 @@ struct TreeTableView: NSViewRepresentable {
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, TextSizedTable {
         weak var tableView: NSTableView?
         var textSize = TextSize.standard
+        var onShowInRaw: ((TreePath) -> Void)?
         private var model: TreeModel
         private var displayedRevision = -1
         private var displayedMatches: [TreePath] = []
@@ -159,17 +164,26 @@ struct TreeTableView: NSViewRepresentable {
         func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
             guard let tableView, let row = treeRow(at: tableView.clickedRow) else { return }
-            addCopyItem("Copy Value", #selector(copyValue), for: row, to: menu)
+            addItem("Copy Value", #selector(copyValue), for: row, to: menu)
             if case .key = row.label {
-                addCopyItem("Copy Key", #selector(copyKey), for: row, to: menu)
+                addItem("Copy Key", #selector(copyKey), for: row, to: menu)
             }
-            addCopyItem("Copy Path", #selector(copyPath), for: row, to: menu)
-            guard row.isExpandable else { return }
-            addCopyItem("Copy as Swift Type", #selector(copySwiftType), for: row, to: menu)
-            addCopyItem("Copy as TypeScript Type", #selector(copyTypeScriptType), for: row, to: menu)
+            addItem("Copy Path", #selector(copyPath), for: row, to: menu)
+            if row.isExpandable {
+                addItem("Copy as Swift Type", #selector(copySwiftType), for: row, to: menu)
+                addItem("Copy as TypeScript Type", #selector(copyTypeScriptType), for: row, to: menu)
+            }
+            guard onShowInRaw != nil else { return }
+            menu.addItem(.separator())
+            addItem("Show in Raw", #selector(showInRaw), for: row, to: menu)
         }
 
-        private func addCopyItem(_ title: String, _ action: Selector, for row: TreeRow, to menu: NSMenu) {
+        @objc private func showInRaw(_ item: NSMenuItem) {
+            guard let path = path(of: item) else { return }
+            onShowInRaw?(path)
+        }
+
+        private func addItem(_ title: String, _ action: Selector, for row: TreeRow, to menu: NSMenu) {
             let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
             item.target = self
             item.representedObject = row.id

@@ -96,6 +96,7 @@ struct CodeTextView: NSViewRepresentable {
         context.coordinator.scheduleHighlight()
         context.coordinator.find(findRequest)
         context.coordinator.goTo(lineRequest)
+        context.coordinator.showRequestedRange()
     }
 
     static func dismantleNSView(_ view: NumberedTextView, coordinator: Coordinator) {
@@ -280,6 +281,7 @@ struct CodeTextView: NSViewRepresentable {
             updateEditability()
             mark(requestedMark.range, focusRequest: requestedMark.focusRequest)
             if let requestedLine { select(line: requestedLine, in: textView) }
+            showRequestedRange()
             scheduleHighlight()
         }
 
@@ -312,7 +314,7 @@ struct CodeTextView: NSViewRepresentable {
         }
 
         private func keptPlace(of buffer: TextBuffer) -> TextBuffer.Place? {
-            guard let place = buffer.place, place.contentID == buffer.contentID, place.origin != .zero,
+            guard buffer.requestedRange == nil, let place = buffer.place, place.contentID == buffer.contentID, place.origin != .zero,
                   buffer.text.utf8.count <= Self.longestTextWithPlace else { return nil }
             return place
         }
@@ -407,6 +409,24 @@ struct CodeTextView: NSViewRepresentable {
             let range = NSRange(lineTracker.index.range(ofLine: line, in: content))
             textView.setSelectedRange(range)
             textView.scrollRangeToVisible(NSRange(location: range.location, length: 0))
+            focus(textView)
+        }
+
+        func showRequestedRange() {
+            guard shownLength == nil, buffer?.requestedRange != nil else { return }
+            RunLoop.main.perform(inModes: [.common]) { [weak self] in
+                MainActor.assumeIsolated { self?.selectRequestedRange() }
+            }
+        }
+
+        private func selectRequestedRange() {
+            guard shownLength == nil, let buffer, let textView, let requested = buffer.requestedRange else { return }
+            buffer.requestedRange = nil
+            let range = NSRange(requested)
+            guard NSMaxRange(range) <= textView.textStorage?.length ?? 0 else { return }
+            textView.setSelectedRange(NSRange(location: range.location, length: 0))
+            textView.centerSelectionInVisibleArea(nil)
+            textView.setSelectedRange(range)
             focus(textView)
         }
 
