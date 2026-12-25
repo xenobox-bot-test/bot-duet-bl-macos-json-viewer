@@ -37,6 +37,7 @@ final class AppWalkthroughTests: XCTestCase {
         process.executableURL = executable
         process.arguments = [
             "-recentFiles", "(\"\(log.path)\", \"\(otherLog.path)\")",
+            "-lastOpenFiles", "(\"\(log.path)\", \"\(otherLog.path)\")",
             "-ApplePersistenceIgnoreState", "YES"
         ]
         try process.run()
@@ -151,6 +152,17 @@ final class AppWalkthroughTests: XCTestCase {
         Keyboard.press(Keyboard.wKey, with: .maskCommand)
         try wait("end of the app") { !process.isRunning }
         XCTAssertEqual(process.terminationStatus, 0)
+    }
+
+    func testReopensFilesAndClosedTab() throws {
+        try press([kAXButtonRole], "Reopen 2 Files From Last Time")
+        try waitForOnlyWindow(titled: "access.log")
+        _ = try find([kAXButtonRole], "Close server.log")
+        Keyboard.press(Keyboard.wKey, with: .maskCommand)
+        try waitForOnlyWindow(titled: "server.log")
+        XCTAssertNil(app.element([kAXButtonRole], named: "Close server.log"))
+        Keyboard.press(Keyboard.tKey, with: [.maskCommand, .maskShift])
+        try waitForOnlyWindow(titled: "access.log")
     }
 
     func testMovesToErrorsAndMarksFromMenuBar() throws {

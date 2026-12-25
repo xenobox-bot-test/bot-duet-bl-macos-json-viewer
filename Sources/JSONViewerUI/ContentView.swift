@@ -244,6 +244,11 @@ public struct ContentView: View {
             } description: {
                 Text("Drop a JSON or log file here, or switch to Raw and paste text")
             } actions: {
+                if let tabs, let count = tabs.session?.previousFiles.count, count > 1 {
+                    Button("Reopen \(count) Files From Last Time", systemImage: "arrow.counterclockwise") {
+                        Task { await tabs.reopenPreviousFiles() }
+                    }
+                }
                 if let recentFiles = model.recentFiles, !recentFiles.urls.isEmpty {
                     RecentFileList(recentFiles: recentFiles, onOpen: open)
                 }

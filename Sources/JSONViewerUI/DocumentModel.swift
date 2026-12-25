@@ -364,7 +364,7 @@ public final class DocumentModel: Identifiable {
             fileError = nil
             apply(content)
             self.log?.sourceNames = mergedNames
-            self.log?.takeSettings(from: log)
+            self.log?.settings = log.settings
         } catch {
             fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
         }
