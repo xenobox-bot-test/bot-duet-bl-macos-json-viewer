@@ -212,39 +212,22 @@ final class OpeningPerformanceTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(stalls.max()), .seconds(Self.longestStall))
     }
 
-    func testSamplesFirstComparison() async throws {
+    func testRecordsFirstComparison() async throws {
         let url = try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies))
         let other = try file("other.log", Array(repeating: edited(LargeInput.lines), count: Self.copies))
-        for round in 0..<6 {
+        for round in 0..<10 {
             let model = DocumentModel()
             await model.open(url)
             let window = showWindow(model)
             try await Task.sleep(for: .milliseconds(500))
-            let report = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt")
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
-            process.arguments = ["\(ProcessInfo.processInfo.processIdentifier)", "8", "1", "-file", report.path]
-            process.standardOutput = FileHandle.nullDevice
-            if round % 2 == 0 { try process.run() }
-            try await Task.sleep(for: .milliseconds(1_500))
+            let control = ControlThread()
             let monitor = StallMonitor()
+            let start = ContinuousClock.now
             await model.compare(with: other)
+            let ready = start.duration(to: .now)
             try await Task.sleep(for: .milliseconds(500))
             let stall = await monitor.stop()
-            print("[sample] round \(round) stall \(stall) \(monitor.stalls)")
-            if round % 2 == 0 {
-                await Task.detached { process.waitUntilExit() }.value
-                let lines = ((try? String(contentsOf: report, encoding: .utf8)) ?? "no report").split(separator: "\n")
-                var isMain = false
-                var printed = 0
-                for line in lines where printed < 400 {
-                    if line.contains("Thread_") { isMain = line.contains("com.apple.main-thread") }
-                    let digits = line.drop { !$0.isNumber }.prefix { $0.isNumber }
-                    guard isMain, let count = Int(digits), count >= 12 else { continue }
-                    print("[sample] \(line.prefix(260))")
-                    printed += 1
-                }
-            }
+            print("[record] round \(round) ready \(ready) stall \(stall) main \(monitor.stalls) control \(control.stop())")
             window.close()
         }
     }
@@ -274,14 +257,17 @@ private final class StallMonitor {
     init() {
         task = Task { [weak self] in
             var last = ContinuousClock.now
+            var lastWork = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(1))
                 let now = ContinuousClock.now
+                let work = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
                 guard let self else { return }
                 let gap = last.duration(to: now)
                 longest = max(longest, gap)
-                if gap > .milliseconds(30) { stalls.append("\(gap) at \(start.duration(to: last))") }
+                if gap > .milliseconds(30) { stalls.append("\(gap) at \(start.duration(to: last)) working \((work - lastWork) / 1_000_000) ms") }
                 last = now
+                lastWork = work
             }
         }
     }
@@ -290,5 +276,39 @@ private final class StallMonitor {
         task?.cancel()
         await task?.value
         return longest
+    }
+}
+
+private final class ControlThread: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isStopped = false
+    private var gaps: [String] = []
+
+    init() {
+        let thread = Thread { [weak self] in
+            let start = ContinuousClock.now
+            var last = start
+            while true {
+                usleep(1_000)
+                let now = ContinuousClock.now
+                guard let self else { return }
+                let gap = last.duration(to: now)
+                lock.lock()
+                if gap > .milliseconds(15) { gaps.append("\(gap) at \(start.duration(to: last))") }
+                let isDone = isStopped
+                lock.unlock()
+                if isDone { return }
+                last = now
+            }
+        }
+        thread.qualityOfService = .userInteractive
+        thread.start()
+    }
+
+    func stop() -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        isStopped = true
+        return gaps
     }
 }
