@@ -1,7 +1,6 @@
 public struct LogField: Hashable, Sendable, Identifiable {
     public static let sampleSize = 500
     static let maximumDepth = 4
-    static let listedItems = 20
 
     public let path: [String]
 
@@ -20,15 +19,7 @@ public struct LogField: Hashable, Sendable, Identifiable {
     public func text(in entry: LogEntry) -> String? {
         var value = entry.record.value
         for key in path { value = value?[key] }
-        guard let value else { return nil }
-        if let text = value.scalarText { return text }
-        guard case .array(let elements) = value else { return LogField.count(value.childCount, "field") }
-        let texts = elements.prefix(LogField.listedItems + 1).compactMap(\.scalarText)
-        return texts.count == elements.count ? texts.joined(separator: ", ") : LogField.count(elements.count, "item")
-    }
-
-    private static func count(_ count: Int, _ noun: String) -> String {
-        "\(count) \(noun)\(count == 1 ? "" : "s")"
+        return value?.summaryText
     }
 
     public static func fields(in entries: [LogEntry], limit: Int = 60) -> [LogField] {

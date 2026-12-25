@@ -18,6 +18,7 @@ public final class TreeModel {
     }
 
     @ObservationIgnored var scrollPlace: ScrollPlace?
+    @ObservationIgnored var showsSelectionInCenter = false
     @ObservationIgnored private var searchTask: Task<Void, Never>?
 
     public init(outline: TreeOutline) {
@@ -50,6 +51,12 @@ public final class TreeModel {
 
     public func collapseAll() {
         change { $0.collapseAll() }
+    }
+
+    func show(_ path: TreePath) {
+        change { $0.reveal(path) }
+        selection = path
+        showsSelectionInCenter = true
     }
 
     public func selectNextMatch() {

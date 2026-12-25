@@ -4,6 +4,7 @@ import Observation
 
 public enum ViewMode: String, CaseIterable, Identifiable, Sendable {
     case tree = "Tree"
+    case table = "Table"
     case formatted = "Formatted"
     case raw = "Raw"
     case diff = "Diff"
@@ -102,6 +103,7 @@ public final class DocumentModel: Identifiable {
     public var mode: ViewMode = .tree {
         didSet {
             refreshFormattedText()
+            refreshTable()
             runComparison()
         }
     }
@@ -123,6 +125,7 @@ public final class DocumentModel: Identifiable {
     public private(set) var error: JSONParseError?
     public private(set) var tree: TreeModel?
     public private(set) var log: LogModel?
+    private(set) var table: TableModel?
     private(set) var comparison: Comparison?
 
     public private(set) var isFollowing = false
@@ -473,6 +476,20 @@ public final class DocumentModel: Identifiable {
         }
     }
 
+    private func refreshTable() {
+        guard mode == .table, table == nil, let jsonValue else { return }
+        table = TableModel(root: jsonValue)
+    }
+
+    func showInTree(_ path: TreePath) {
+        tree?.show(path)
+        mode = .tree
+    }
+
+    public var modes: [ViewMode] {
+        ViewMode.allCases.filter { $0 != .table || log == nil }
+    }
+
     private func scheduleParse() {
         parseTask?.cancel()
         let text = text
@@ -496,8 +513,11 @@ public final class DocumentModel: Identifiable {
         log = content.entries.map { LogModel(entries: $0, levelCounts: content.levelCounts) }
         log?.showsTimeline = showsTimeline
         log?.showsGroups = showsGroups
+        table = nil
+        if log != nil, mode == .table { mode = .tree }
         isFormattedTextStale = true
         refreshFormattedText()
+        refreshTable()
         refreshComparison()
     }
 }

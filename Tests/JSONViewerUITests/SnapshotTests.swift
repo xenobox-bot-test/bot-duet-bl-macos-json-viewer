@@ -178,6 +178,15 @@ final class SnapshotTests: XCTestCase {
         try render(ContentView(model: model), name: "log-group-lines")
     }
 
+    func testRendersArrayTable() async throws {
+        let model = DocumentModel(text: sample)
+        model.mode = .table
+        let table = try XCTUnwrap(model.table)
+        await table.waitForTable()
+        let view = try render(ContentView(model: model), name: "table")
+        XCTAssertEqual(try XCTUnwrap(descendant(NSTableView.self, of: view)).numberOfRows, 2)
+    }
+
     func testRendersTabs() throws {
         let tabs = DocumentTabs()
         tabs.selected.text = sample
