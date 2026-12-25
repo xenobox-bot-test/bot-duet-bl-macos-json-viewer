@@ -85,6 +85,24 @@ final class JSONPathQueryTests: XCTestCase {
         }
     }
 
+    func testStopsAtTheLimit() throws {
+        let value = try JSONParser().parse(#"{"a":[1,2,[3,4]],"b":{"a":[5]}}"#)
+        for limit in 0...4 {
+            XCTAssertEqual(try JSONPathQuery("$..a[*]").evaluate(value, limit: limit).count, limit)
+        }
+        XCTAssertEqual(try JSONPathQuery("$..*").evaluate(value, limit: 3), Array(try JSONPathQuery("$..*").evaluate(value).prefix(3)))
+        XCTAssertTrue(try JSONPathQuery("$.b.a[0]").hasMatch(in: value))
+        XCTAssertFalse(try JSONPathQuery("$.b.a[1]").hasMatch(in: value))
+    }
+
+    func testTurnsLocationsIntoTreePaths() throws {
+        let value = try JSONParser().parse(#"{"x":1,"a":[{"k":1,"b":2}],"x":3}"#)
+        let paths = try ["$.a[0].b", "$.x", "$"].map { try JSONPathQuery($0).evaluate(value).first?.location.path(in: value) }
+        XCTAssertEqual(paths, [[1, 0, 1], [2], []])
+        XCTAssertNil(JSONLocation(components: [.index(0)]).path(in: value))
+        XCTAssertNil(JSONLocation(components: [.key("a"), .index(1)]).path(in: value))
+    }
+
     func testLocationDescriptionRoundTrips() throws {
         let value = try JSONParser().parse(#"{"a\\b":{"it's":[{"9x":1}]}}"#)
         let deepest = try XCTUnwrap(JSONPathQuery("$..['9x']").evaluate(value).first)

@@ -1,25 +1,32 @@
 struct PathEvaluator {
     let root: JSONValue
 
-    func matches(for segments: [PathSegment], from start: JSONMatch) -> [JSONMatch] {
-        segments.reduce([start]) { current, segment in
-            current.flatMap { apply(segment, to: $0) }
-        }
+    func matches(for segments: [PathSegment], from start: JSONMatch, limit: Int = .max) -> [JSONMatch] {
+        guard let last = segments.last else { return [start] }
+        let current = segments.dropLast().reduce([start]) { apply($1, to: $0, limit: .max) }
+        return Array(apply(last, to: current, limit: limit).prefix(limit))
     }
 
-    private func apply(_ segment: PathSegment, to match: JSONMatch) -> [JSONMatch] {
+    private func apply(_ segment: PathSegment, to matches: [JSONMatch], limit: Int) -> [JSONMatch] {
         var results: [JSONMatch] = []
-        select(segment, from: match, into: &results)
+        for match in matches where results.count < limit {
+            select(segment, from: match, into: &results, limit: limit)
+        }
         return results
     }
 
-    private func select(_ segment: PathSegment, from match: JSONMatch, into results: inout [JSONMatch]) {
+    private func select(
+        _ segment: PathSegment,
+        from match: JSONMatch,
+        into results: inout [JSONMatch],
+        limit: Int
+    ) {
         for selector in segment.selectors {
             select(selector, from: match, into: &results)
         }
         guard segment.isRecursive else { return }
-        for child in children(of: match) {
-            select(segment, from: child, into: &results)
+        for child in children(of: match) where results.count < limit {
+            select(segment, from: child, into: &results, limit: limit)
         }
     }
 

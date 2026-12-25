@@ -128,6 +128,12 @@ final class EnginePerformanceTests: XCTestCase {
         let (paths, searchSeconds) = Measurement.seconds("search tree") {
             TreeSearch(query: "items/79999").paths(in: value)
         }
+        let query = try JSONPathQuery("$[?(@.http.status == 599)].message")
+        let (places, querySeconds) = Measurement.seconds("find places by path") {
+            query.evaluate(value, limit: TreeSearch.defaultLimit).compactMap { $0.location.path(in: value) }
+        }
+        XCTAssertEqual(places.count, LargeInput.recordCount / 400)
+        XCTAssertLessThan(querySeconds, 1)
         XCTAssertEqual(paths.count, 1)
         XCTAssertLessThan(searchSeconds, 2)
     }

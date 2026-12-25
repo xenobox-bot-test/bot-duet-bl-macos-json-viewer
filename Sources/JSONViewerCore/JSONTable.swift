@@ -179,12 +179,7 @@ public struct JSONTableSource: Hashable, Identifiable, Sendable {
     }
 
     public func value(in root: JSONValue) -> JSONValue? {
-        var current = root
-        for position in path {
-            guard position < current.childCount else { return nil }
-            current = current.child(at: position)
-        }
-        return current
+        root.value(at: path)
     }
 }
 

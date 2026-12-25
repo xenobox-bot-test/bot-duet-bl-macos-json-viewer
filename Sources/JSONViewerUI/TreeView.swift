@@ -138,7 +138,7 @@ struct TreeTableView: NSViewRepresentable {
             guard let treeRow = treeRow(at: row) else { return nil }
             let cell = tableView.makeView(withIdentifier: TreeCellView.reuseIdentifier, owner: self) as? TreeCellView
                 ?? TreeCellView(target: self, action: #selector(toggleRow))
-            cell.show(treeRow, query: model.searchText)
+            cell.show(treeRow, query: model.highlightedText)
             return cell
         }
 

@@ -41,6 +41,28 @@ final class TreeModelTests: XCTestCase {
         XCTAssertNil(tree.currentMatch)
     }
 
+    func testFindsPlacesWithAPath() async throws {
+        let tree = try makeTree()
+        tree.searchText = "$..id"
+        await tree.waitForSearch()
+        XCTAssertNil(tree.searchError)
+        XCTAssertEqual(tree.matches, [[0, 0], [1, 0, 0]])
+        XCTAssertEqual(tree.selectedLocation?.description, "$.a.id")
+        XCTAssertEqual(tree.highlightedText, "")
+        let copied = await tree.matchesText()
+        XCTAssertEqual(copied, "[\n  \"one\",\n  \"two\"\n]")
+        tree.searchText = "$.b[?(@.id =="
+        XCTAssertNotNil(tree.searchError)
+        XCTAssertTrue(tree.matches.isEmpty)
+        tree.searchText = "$.b[?(@.id == 'two')]"
+        await tree.waitForSearch()
+        XCTAssertNil(tree.searchError)
+        XCTAssertEqual(tree.matches, [[1, 0]])
+        tree.searchText = "two"
+        await tree.waitForSearch()
+        XCTAssertEqual(tree.matches, [[1, 0, 0]])
+    }
+
     func testProvidesTextForCopying() throws {
         let tree = try makeTree()
         XCTAssertEqual(tree.valueText(at: [0, 0]), "one")

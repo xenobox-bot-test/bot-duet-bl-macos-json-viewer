@@ -124,12 +124,7 @@ public struct TreeOutline: Sendable {
     }
 
     public func value(at path: TreePath) -> JSONValue? {
-        var current = root
-        for position in path {
-            guard (0..<current.childCount).contains(position) else { return nil }
-            current = current.child(at: position)
-        }
-        return current
+        root.value(at: path)
     }
 
     public func location(of path: TreePath) -> JSONLocation? {
@@ -194,6 +189,15 @@ public struct TreeOutline: Sendable {
 
 extension JSONValue {
     static let previewLength = 300
+
+    public func value(at path: TreePath) -> JSONValue? {
+        var current = self
+        for position in path {
+            guard (0..<current.childCount).contains(position) else { return nil }
+            current = current.child(at: position)
+        }
+        return current
+    }
 
     func child(at position: Int) -> JSONValue {
         switch self {
