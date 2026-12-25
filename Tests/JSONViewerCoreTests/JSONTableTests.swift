@@ -10,6 +10,22 @@ final class JSONTableTests: XCTestCase {
         try XCTUnwrap(JSONTable(try value(text)))
     }
 
+    func testSummarizesColumn() throws {
+        let table = try table(#"[{"n":1,"s":"a"},{"n":2.5,"s":"b"},{"n":null,"s":"a"},{"s":"a"},{"n":"x"},{"n":-1200}]"#)
+        let numbers = JSONColumnSummary(of: table.columns[0], in: table, rows: table.elements.indices)
+        XCTAssertEqual(numbers.valueCount, 4)
+        XCTAssertEqual(numbers.emptyCount, 2)
+        XCTAssertEqual(numbers.numbers.count, 3)
+        XCTAssertEqual(
+            numbers.text,
+            "4 values, 4 different, min -1,200, max 2.5, average -398.833, sum -1,196.5, 2 empty"
+        )
+        let texts = JSONColumnSummary(of: table.columns[1], in: table, rows: [0, 1, 2])
+        XCTAssertEqual(texts.text, "3 values, 2 different")
+        XCTAssertEqual(JSONColumnSummary(of: table.columns[1], in: table, rows: [0]).text, "1 value, 1 different")
+        XCTAssertEqual(JSONColumnSummary(of: table.columns[1], in: table, rows: []).text, "0 values, 0 different")
+    }
+
     func testCollectsColumnsFromEveryRow() throws {
         let table = try table("""
         [{"id":1,"http":{"status":200}},{"id":2,"http":null,"tags":["a","b"]},{"http":{"path":"/x","status":504},"note":{}},{}]

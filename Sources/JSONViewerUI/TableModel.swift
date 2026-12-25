@@ -13,6 +13,7 @@ final class TableModel {
     private(set) var source: JSONTableSource?
     private(set) var table: JSONTable?
     private(set) var sorting: Sorting?
+    private(set) var columnSummary: JSONColumnSummary?
     private(set) var revision = 0
     private(set) var isLoading = true
     var filterText = "" {
@@ -69,6 +70,7 @@ final class TableModel {
         self.table = table
         sorting = nil
         order = nil
+        columnSummary = nil
         filterText = ""
         isLoading = false
         revision += 1
@@ -97,6 +99,13 @@ final class TableModel {
             guard !Task.isCancelled, let self else { return }
             self.order = order
             revision += 1
+            guard let sorting, let order else {
+                columnSummary = nil
+                return
+            }
+            let summary = await Task.detached { JSONColumnSummary(of: sorting.column, in: table, rows: order) }.value
+            guard !Task.isCancelled else { return }
+            columnSummary = summary
         }
     }
 
