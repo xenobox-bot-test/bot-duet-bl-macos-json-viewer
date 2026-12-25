@@ -239,6 +239,39 @@ final class OpeningPerformanceTests: XCTestCase {
         XCTAssertLessThan(closingStall, .seconds(Self.longestStall))
     }
 
+    func testShowsHugeTableWithoutStalling() async throws {
+        let model = DocumentModel()
+        await model.open(try documentFile())
+        let window = showWindow(model)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(500))
+        let opening = StallMonitor()
+        let start = ContinuousClock.now
+        model.mode = .table
+        let table = try XCTUnwrap(model.table)
+        await table.waitForTable()
+        let shown = start.duration(to: .now)
+        try await Task.sleep(for: .milliseconds(300))
+        let openingStall = await opening.stop()
+        let sorting = StallMonitor()
+        let column = try XCTUnwrap(table.table?.columns.first { $0.name == "http.status" })
+        let sortStart = ContinuousClock.now
+        table.sort(TableModel.Sorting(column: column, ascending: false))
+        await table.waitForTable()
+        let sorted = sortStart.duration(to: .now)
+        try await Task.sleep(for: .milliseconds(300))
+        let sortingStall = await sorting.stop()
+        Measurement.report(
+            "show table of \(table.rowCount) rows",
+            "ready \(shown), longest stall \(openingStall), sorted \(sorted), longest stall \(sortingStall)"
+        )
+        XCTAssertEqual(table.rowCount, LargeInput.recordCount * Self.copies)
+        XCTAssertLessThan(openingStall, .seconds(Self.longestStall))
+        XCTAssertLessThan(sortingStall, .seconds(Self.longestStall))
+        XCTAssertLessThan(shown, .seconds(4))
+        XCTAssertLessThan(sorted, .seconds(4))
+    }
+
     func testCancelStopsQuickly() async throws {
         let model = DocumentModel(text: "[1]")
         let url = try documentFile()

@@ -51,7 +51,10 @@ struct TreeTableView: NSViewRepresentable {
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
-        if let place = model.scrollPlace, place.isValid(revision: model.outlineRevision, selection: model.selection) {
+        if model.showsSelectionInCenter, let row = model.selection.flatMap(model.outline.rowIndex(of:)) {
+            model.showsSelectionInCenter = false
+            scrollView.center(row: row)
+        } else if let place = model.scrollPlace, place.isValid(revision: model.outlineRevision, selection: model.selection) {
             scrollView.restore(place)
         }
         return scrollView

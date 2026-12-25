@@ -1,0 +1,264 @@
+import AppKit
+import JSONViewerCore
+import SwiftUI
+
+struct ArrayTablePane: View {
+    let model: TableModel
+    let onShowInTree: (TreePath) -> Void
+
+    var body: some View {
+        if model.table != nil {
+            VStack(spacing: 0) {
+                bar
+                Divider()
+                ArrayTableView(model: model, revision: model.revision, onShowInTree: onShowInTree)
+            }
+        } else if model.isLoading {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ContentUnavailableView(
+                "No table in this document",
+                systemImage: "tablecells",
+                description: Text("Lists of objects are shown here as rows and columns")
+            )
+        }
+    }
+
+    private var bar: some View {
+        HStack(spacing: 8) {
+            if model.sources.count > 1 {
+                Picker("List", selection: Binding(get: { model.source?.id ?? [] }, set: { model.select($0) })) {
+                    ForEach(model.sources) { source in
+                        Text("\(source.location.description) (\(source.count))").tag(source.id)
+                    }
+                }
+                .fixedSize()
+            }
+            Text(summary)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer()
+            Button("Copy as CSV", systemImage: "doc.on.doc") {
+                Task { Clipboard.copy(await model.csv()) }
+            }
+            .help("Copy all rows as comma-separated values")
+        }
+        .controlSize(.small)
+        .padding(8)
+    }
+
+    private var summary: String {
+        guard let table = model.table else { return "" }
+        let columns = table.hiddenColumnCount > 0
+            ? "first \(table.columns.count) of \(table.columns.count + table.hiddenColumnCount) columns"
+            : "\(table.columns.count) columns"
+        return "\(table.elements.count) rows, \(columns)"
+    }
+}
+
+struct ArrayTableView: NSViewRepresentable {
+    let model: TableModel
+    let revision: Int
+    let onShowInTree: (TreePath) -> Void
+
+    static let indexIdentifier = NSUserInterfaceItemIdentifier("index")
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(model: model)
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let tableView = LogTableView.CopyingTableView()
+        tableView.style = .fullWidth
+        tableView.rowHeight = 20
+        tableView.allowsMultipleSelection = true
+        tableView.usesAlternatingRowBackgroundColors = true
+        tableView.columnAutoresizingStyle = .noColumnAutoresizing
+        let menu = NSMenu()
+        menu.delegate = context.coordinator
+        tableView.menu = menu
+        tableView.toolTip = "Double-click a row to see it in the tree"
+        tableView.onCopy = { [weak coordinator = context.coordinator] in coordinator?.copySelectedRows() }
+        tableView.target = context.coordinator
+        tableView.doubleAction = #selector(Coordinator.showClickedRowInTree)
+        tableView.dataSource = context.coordinator
+        tableView.delegate = context.coordinator
+        context.coordinator.tableView = tableView
+        let scrollView = NSScrollView()
+        scrollView.documentView = tableView
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = true
+        scrollView.autohidesScrollers = true
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.onShowInTree = onShowInTree
+        context.coordinator.display(model)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+        private static let measuredRows = 50
+        private static let widths: ClosedRange<CGFloat> = 60...320
+        private static let characterWidth: CGFloat = 7.5
+        private static let maximumLength = 300
+
+        var onShowInTree: (TreePath) -> Void = { _ in }
+        weak var tableView: NSTableView?
+        private var model: TableModel
+        private var displayedRevision = -1
+        private var columns: [NSUserInterfaceItemIdentifier: JSONTable.Column] = [:]
+        private var displayedColumns: [JSONTable.Column]?
+        private var isUpdating = false
+        private(set) var copyTask: Task<Void, Never>?
+
+        init(model: TableModel) {
+            self.model = model
+        }
+
+        func display(_ model: TableModel) {
+            guard let tableView, let table = model.table else { return }
+            guard model !== self.model || model.revision != displayedRevision else { return }
+            self.model = model
+            displayedRevision = model.revision
+            isUpdating = true
+            defer { isUpdating = false }
+            if table.columns != displayedColumns { showColumns(of: table, in: tableView) }
+            if model.sorting == nil { tableView.sortDescriptors = [] }
+            tableView.deselectAll(nil)
+            tableView.reloadData()
+            tableView.scrollRowToVisible(0)
+        }
+
+        private func showColumns(of table: JSONTable, in tableView: NSTableView) {
+            for column in tableView.tableColumns { tableView.removeTableColumn(column) }
+            displayedColumns = table.columns
+            columns = [:]
+            let index = NSTableColumn(identifier: ArrayTableView.indexIdentifier)
+            index.title = "#"
+            index.width = Self.widths.lowerBound
+            index.sortDescriptorPrototype = NSSortDescriptor(key: index.identifier.rawValue, ascending: true)
+            tableView.addTableColumn(index)
+            for (position, column) in table.columns.enumerated() {
+                let tableColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("column:\(position)"))
+                tableColumn.title = column.name
+                tableColumn.width = width(of: column, in: table)
+                tableColumn.minWidth = 40
+                tableColumn.sortDescriptorPrototype = NSSortDescriptor(
+                    key: tableColumn.identifier.rawValue,
+                    ascending: true
+                )
+                columns[tableColumn.identifier] = column
+                tableView.addTableColumn(tableColumn)
+            }
+        }
+
+        private func width(of column: JSONTable.Column, in table: JSONTable) -> CGFloat {
+            let lengths = table.elements.indices.prefix(Self.measuredRows).map { row in
+                table.text(row: row, column: column).prefix(Self.maximumLength).count
+            }
+            let length = max(column.name.count + 2, lengths.max() ?? 0)
+            return min(max(CGFloat(length) * Self.characterWidth + 12, Self.widths.lowerBound), Self.widths.upperBound)
+        }
+
+        func numberOfRows(in tableView: NSTableView) -> Int {
+            model.rowCount
+        }
+
+        func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+            guard let identifier = tableColumn?.identifier, let table = model.table,
+                  let element = model.element(at: row) else { return nil }
+            let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView
+                ?? NSTableCellView.label(identifier: identifier)
+            guard let field = cell.textField else { return cell }
+            field.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+            field.alignment = .natural
+            guard let column = columns[identifier] else {
+                field.stringValue = "\(element)"
+                field.textColor = .secondaryLabelColor
+                return cell
+            }
+            let value = table.value(row: element, column: column)
+            field.stringValue = String(table.text(row: element, column: column).prefix(Self.maximumLength))
+            field.textColor = color(for: value)
+            if case .number = value { field.alignment = .right }
+            return cell
+        }
+
+        private func color(for value: JSONValue?) -> NSColor {
+            switch value {
+            case .null?, .array?, .object?, nil:
+                return .secondaryLabelColor
+            case .bool?, .number?, .string?:
+                return .labelColor
+            }
+        }
+
+        func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
+            guard !isUpdating else { return }
+            guard let descriptor = tableView.sortDescriptors.first, let key = descriptor.key,
+                  let column = columns[NSUserInterfaceItemIdentifier(key)] else {
+                model.sort(nil)
+                return
+            }
+            model.sort(TableModel.Sorting(column: column, ascending: descriptor.ascending))
+        }
+
+        func copySelectedRows() {
+            guard let tableView, !tableView.selectedRowIndexes.isEmpty else { return }
+            copyRows(tableView.selectedRowIndexes)
+        }
+
+        private func copyRows(_ rows: IndexSet) {
+            copyTask?.cancel()
+            copyTask = Task { [model] in
+                let text = await model.csv(rows: Array(rows))
+                if !Task.isCancelled { Clipboard.copy(text) }
+            }
+        }
+
+        @objc func showClickedRowInTree() {
+            guard let tableView, let path = model.path(ofRow: tableView.clickedRow) else { return }
+            onShowInTree(path)
+        }
+
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            menu.removeAllItems()
+            guard let tableView, let element = model.element(at: tableView.clickedRow),
+                  let path = model.path(ofRow: tableView.clickedRow) else { return }
+            if tableView.tableColumns.indices.contains(tableView.clickedColumn),
+               let column = columns[tableView.tableColumns[tableView.clickedColumn].identifier],
+               let value = model.table?.value(row: element, column: column) {
+                addItem("Copy Value", #selector(copyValue), value.scalarText ?? JSONFormatter().string(from: value), to: menu)
+            }
+            let selectedRows = tableView.selectedRowIndexes
+            let rows = selectedRows.contains(tableView.clickedRow) ? selectedRows : [tableView.clickedRow]
+            addItem(rows.count == 1 ? "Copy Row as CSV" : "Copy \(rows.count) Rows as CSV", #selector(copyRows(from:)), rows, to: menu)
+            menu.addItem(.separator())
+            addItem("Show in Tree", #selector(showInTree), path, to: menu)
+        }
+
+        private func addItem(_ title: String, _ action: Selector, _ content: Any, to menu: NSMenu) {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.representedObject = content
+        }
+
+        @objc private func copyValue(_ item: NSMenuItem) {
+            guard let text = item.representedObject as? String else { return }
+            Clipboard.copy(text)
+        }
+
+        @objc private func copyRows(from item: NSMenuItem) {
+            guard let rows = item.representedObject as? IndexSet else { return }
+            copyRows(rows)
+        }
+
+        @objc private func showInTree(_ item: NSMenuItem) {
+            guard let path = item.representedObject as? TreePath else { return }
+            onShowInTree(path)
+        }
+    }
+}

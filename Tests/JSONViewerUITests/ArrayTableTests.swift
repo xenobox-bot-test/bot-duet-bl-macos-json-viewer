@@ -1,0 +1,109 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import JSONViewerUI
+
+@MainActor
+final class ArrayTableTests: XCTestCase {
+    private var window: NSWindow?
+
+    private let text = """
+    {"users":[{"name":"나","age":30},{"name":"가","age":7},{"name":"다","age":100}],"jobs":[{"id":"a"}]}
+    """
+
+    override func tearDown() async throws {
+        window?.close()
+    }
+
+    private func table(in view: NSView?) -> NSTableView? {
+        if let table = view as? NSTableView { return table }
+        return view?.subviews.lazy.compactMap { self.table(in: $0) }.first
+    }
+
+    private func show(_ model: DocumentModel) async throws -> NSTableView {
+        _ = NSApplication.shared
+        model.mode = .table
+        await model.table?.waitForTable()
+        let size = NSSize(width: 820, height: 420)
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: 100, y: 120), size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(
+            rootView: ContentView(model: model).frame(width: size.width, height: size.height)
+        )
+        self.window = window
+        window.orderFrontRegardless()
+        EventPump.run(for: 0.4)
+        return try XCTUnwrap(table(in: window.contentView))
+    }
+
+    private func column(_ index: Int, of table: NSTableView) -> [String] {
+        (0..<table.numberOfRows).map { row in
+            (table.view(atColumn: index, row: row, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue ?? ""
+        }
+    }
+
+    func testSortsCopiesAndChangesLists() async throws {
+        let model = DocumentModel(text: text)
+        let table = try await show(model)
+        let tableModel = try XCTUnwrap(model.table)
+        XCTAssertEqual(table.tableColumns.map(\.title), ["#", "name", "age"])
+        XCTAssertEqual(column(1, of: table), ["나", "가", "다"])
+        table.sortDescriptors = [try XCTUnwrap(table.tableColumns[2].sortDescriptorPrototype)]
+        await tableModel.waitForTable()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(column(2, of: table), ["7", "30", "100"])
+        XCTAssertEqual(column(0, of: table), ["1", "0", "2"])
+        table.selectRowIndexes([0, 2], byExtendingSelection: false)
+        let coordinator = try XCTUnwrap(table.delegate as? ArrayTableView.Coordinator)
+        coordinator.copySelectedRows()
+        await coordinator.copyTask?.value
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), "name,age\r\n가,7\r\n다,100\r\n")
+        let copied = await tableModel.csv()
+        XCTAssertEqual(copied, "name,age\r\n가,7\r\n나,30\r\n다,100\r\n")
+        tableModel.select([1])
+        await tableModel.waitForTable()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(table.tableColumns.map(\.title), ["#", "id"])
+        XCTAssertEqual(column(1, of: table), ["a"])
+        XCTAssertTrue(table.sortDescriptors.isEmpty)
+    }
+
+    func testShowsRowInTree() async throws {
+        let items = (0..<400).map { "{\"id\":\($0)}" }.joined(separator: ",")
+        let model = DocumentModel(text: "{\"items\":[\(items)]}")
+        _ = try await show(model)
+        let path = try XCTUnwrap(model.table?.path(ofRow: 300))
+        XCTAssertEqual(path, [0, 300])
+        model.showInTree(path)
+        EventPump.run(for: 0.4)
+        XCTAssertEqual(model.tree?.selectedLocation?.description, "$.items[300]")
+        let tree = try XCTUnwrap(table(in: window?.contentView))
+        XCTAssertTrue(tree.delegate is TreeTableView.Coordinator)
+        let rows = tree.rows(in: tree.visibleRect)
+        XCTAssertGreaterThan(tree.selectedRow - rows.location, 3)
+        XCTAssertGreaterThan(NSMaxRange(rows) - tree.selectedRow, 3)
+    }
+
+    func testFollowsTheDocument() async throws {
+        let model = DocumentModel(text: "{\"a\":1}")
+        XCTAssertNil(model.table)
+        model.mode = .table
+        await model.table?.waitForTable()
+        XCTAssertNil(model.table?.table)
+        XCTAssertEqual(model.table?.isLoading, false)
+        model.text = "[{\"a\":1},{\"a\":2}]"
+        await model.waitForParse()
+        await model.table?.waitForTable()
+        XCTAssertEqual(model.table?.rowCount, 2)
+        model.text = "INFO one\nERROR two\n"
+        await model.waitForParse()
+        XCTAssertNotNil(model.log)
+        XCTAssertEqual(model.mode, .tree)
+        XCTAssertFalse(model.modes.contains(.table))
+    }
+}

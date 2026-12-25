@@ -120,7 +120,7 @@ public struct ContentView: View {
                 .help("Open Recent")
             }
             Picker("View", selection: $model.mode) {
-                ForEach(ViewMode.allCases) { mode in
+                ForEach(model.modes) { mode in
                     Text(mode.rawValue).tag(mode)
                 }
             }
@@ -161,9 +161,15 @@ public struct ContentView: View {
                     }
             }
             Button("Expand All", systemImage: "arrow.up.left.and.arrow.down.right", action: { model.activeTree?.expandAll() })
+                .labelStyle(.iconOnly)
+                .help("Expand All")
                 .disabled(model.activeTree == nil)
             Button("Collapse All", systemImage: "arrow.down.right.and.arrow.up.left", action: { model.activeTree?.collapseAll() })
+                .labelStyle(.iconOnly)
+                .help("Collapse All")
                 .disabled(model.activeTree == nil)
+        case .table:
+            EmptyView()
         case .formatted:
             Toggle("Sort Keys", isOn: $model.formatter.sortsKeys)
             Picker("Layout", selection: $model.formatter.style) {
@@ -226,6 +232,8 @@ public struct ContentView: View {
                 isFollowing: model.isFollowing,
                 onExport: chooseExportFile
             )
+        } else if model.mode == .table, let table = model.table {
+            ArrayTablePane(model: table, onShowInTree: model.showInTree)
         } else if let tree = model.tree {
             TreeView(model: tree)
         } else if let error = model.error {
