@@ -87,7 +87,8 @@ final class TreeTableTests: XCTestCase {
         NSApp.activate(ignoringOtherApps: true)
         EventPump.run(for: 0.3)
         let menu = try XCTUnwrap(table.menu)
-        for (row, titles) in [(0, ["Copy Value", "Copy Path", "Copy as Swift Type", "Copy as TypeScript Type"]), (2, ["Copy Value", "Copy Key", "Copy Path"])] {
+        let types = ["Copy as Swift Type", "Copy as TypeScript Type"]
+        for (row, titles) in [(0, ["Copy Value", "Copy Path"] + types), (2, ["Copy Value", "Copy Key", "Copy Path"] + types)] {
             let opened = expectation(forNotification: NSMenu.didBeginTrackingNotification, object: menu)
             let closed = expectation(forNotification: NSMenu.didEndTrackingNotification, object: menu)
             let area = table.rect(ofRow: row)
