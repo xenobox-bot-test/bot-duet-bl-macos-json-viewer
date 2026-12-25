@@ -96,6 +96,12 @@ final class EnginePerformanceTests: XCTestCase {
         XCTAssertEqual(grouping.ranked.map(\.lines.count).reduce(0, +), LargeInput.recordCount / 10 * 9)
         XCTAssertLessThan(grouping.count, 10)
         XCTAssertLessThan(groupSeconds, 0.4)
+        let requests = LogEntry.entries(from: NDJSONParser().parse(LargeInput.lines))
+        let (paths, valuesSeconds) = Measurement.seconds("count field values") {
+            LogFieldValues(of: LogField(path: ["http", "path"]), in: requests)
+        }
+        XCTAssertEqual(paths.distinctCount, LargeInput.recordCount)
+        XCTAssertLessThan(valuesSeconds, 0.5)
         let (merged, mergeSeconds) = try Measurement.seconds("merge two plain text logs") {
             try LogMerge(entries, with: entries, source: 1).entries
         }

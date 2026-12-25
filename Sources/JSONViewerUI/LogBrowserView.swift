@@ -108,8 +108,10 @@ struct LogFilterBar: View {
                     .toggleStyle(.button)
                     .labelStyle(.iconOnly)
                     .help("Group lines that differ only in numbers and identifiers")
+                LogFieldValuesButton(log: log)
                 columnMenu
                 Button("Export…", systemImage: "square.and.arrow.up", action: onExport)
+                    .labelStyle(.iconOnly)
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                     .disabled(log.visibleEntries.isEmpty)
                     .help("Save the lines shown to a file")

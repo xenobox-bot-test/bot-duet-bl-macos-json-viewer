@@ -1,0 +1,49 @@
+public struct LogFieldValues: Sendable {
+    public struct Item: Hashable, Identifiable, Sendable {
+        public let value: JSONValue
+        public let count: Int
+
+        public var id: JSONValue {
+            value
+        }
+    }
+
+    public static let limit = 100
+
+    public let items: [Item]
+    public let distinctCount: Int
+    public let lineCount: Int
+
+    public init(of field: LogField, in entries: [LogEntry]) {
+        var indexes: [JSONValue: Int] = [:]
+        var found: [(value: JSONValue, count: Int)] = []
+        for entry in entries {
+            guard let value = field.value(in: entry), !value.isContainer else { continue }
+            if let index = indexes[value] {
+                found[index].count += 1
+            } else {
+                indexes[value] = found.count
+                found.append((value, 1))
+            }
+        }
+        distinctCount = found.count
+        lineCount = found.reduce(0) { $0 + $1.count }
+        items = found.enumerated()
+            .sorted { ($1.element.count, $0.offset) < ($0.element.count, $1.offset) }
+            .prefix(LogFieldValues.limit)
+            .map { Item(value: $0.element.value, count: $0.element.count) }
+    }
+}
+
+extension LogField {
+    public func condition(_ value: JSONValue, isEqual: Bool = true) -> String? {
+        guard let literal = LogField.literal(value) else { return nil }
+        let location = JSONLocation(components: path.map(PathComponent.key)).description
+        return "@\(location.dropFirst()) \(isEqual ? "==" : "!=") \(literal)"
+    }
+
+    private static func literal(_ value: JSONValue) -> String? {
+        guard case .string(let text) = value else { return value.scalarText }
+        return "'" + text.replacing("\\", with: "\\\\").replacing("'", with: "\\'") + "'"
+    }
+}

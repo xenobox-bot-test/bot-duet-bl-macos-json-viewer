@@ -16,10 +16,14 @@ public struct LogField: Hashable, Sendable, Identifiable {
         path.joined(separator: ".")
     }
 
-    public func text(in entry: LogEntry) -> String? {
+    public func value(in entry: LogEntry) -> JSONValue? {
         var value = entry.record.value
         for key in path { value = value?[key] }
-        return value?.summaryText
+        return value
+    }
+
+    public func text(in entry: LogEntry) -> String? {
+        value(in: entry)?.summaryText
     }
 
     public static func fields(in entries: [LogEntry], limit: Int = 60) -> [LogField] {

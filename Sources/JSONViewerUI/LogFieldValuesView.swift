@@ -1,0 +1,129 @@
+import JSONViewerCore
+import SwiftUI
+
+extension LogModel {
+    private static let predicateStarts: Set<Character> = ["@", "!", "("]
+
+    func addCondition(_ condition: String) {
+        let current = conditionText.trimmingCharacters(in: .whitespaces)
+        guard let first = current.first, LogModel.predicateStarts.contains(first) else {
+            conditionText = condition
+            return
+        }
+        guard current != condition else { return }
+        conditionText = "\(current.contains("||") ? "(\(current))" : current) && \(condition)"
+    }
+
+    func values(of field: LogField) async -> LogFieldValues {
+        let entries = visibleEntries
+        return await Task.detached { LogFieldValues(of: field, in: entries) }.value
+    }
+}
+
+struct LogFieldValuesButton: View {
+    let log: LogModel
+    @State private var isShown = false
+
+    var body: some View {
+        if !log.fields.isEmpty {
+            Button("Field Values", systemImage: "list.number") { isShown.toggle() }
+                .labelStyle(.iconOnly)
+                .help("Count the values of a field")
+                .popover(isPresented: $isShown, arrowEdge: .bottom) { LogFieldValuesView(log: log) }
+        }
+    }
+}
+
+struct LogFieldValuesView: View {
+    private struct Request: Equatable {
+        let field: LogField?
+        let revision: Int
+    }
+
+    let log: LogModel
+    @State private var field: LogField?
+    @State private var values: LogFieldValues?
+
+    init(log: LogModel) {
+        self.log = log
+        _field = State(initialValue: log.fields.first)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("Field", selection: $field) {
+                ForEach(log.columnChoices) { choice in
+                    Text(choice.name).tag(LogField?.some(choice))
+                }
+            }
+            if let values, let field {
+                Text(summary(of: values))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                list(values, of: field)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .padding(12)
+        .frame(width: 340, height: 380)
+        .task(id: Request(field: field, revision: log.listRevision)) {
+            guard let field else { return }
+            let values = await log.values(of: field)
+            if !Task.isCancelled { self.values = values }
+        }
+    }
+
+    private func summary(of values: LogFieldValues) -> String {
+        let shown = values.items.count < values.distinctCount ? "top \(values.items.count) of " : ""
+        return "\(shown)\(values.distinctCount) values in \(values.lineCount) lines"
+    }
+
+    private func list(_ values: LogFieldValues, of field: LogField) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 2) {
+                ForEach(values.items) { item in
+                    Button { add(item, of: field, isEqual: true) } label: {
+                        row(item, share: Double(item.count) / Double(max(values.items.first?.count ?? 1, 1)))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Show only these lines")
+                    .contextMenu {
+                        Button("Show Only These Lines") { add(item, of: field, isEqual: true) }
+                        Button("Hide These Lines") { add(item, of: field, isEqual: false) }
+                        Button("Copy Value") { Clipboard.copy(item.value.scalarText ?? "") }
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ item: LogFieldValues.Item, share: Double) -> some View {
+        HStack {
+            Text(item.value == .string("") ? "(empty)" : item.value.scalarText ?? "")
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer()
+            Text("\(item.count)")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .font(.system(size: 12, design: .monospaced))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(alignment: .leading) {
+            GeometryReader { area in
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color.accentColor.opacity(0.18))
+                    .frame(width: area.size.width * share)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func add(_ item: LogFieldValues.Item, of field: LogField, isEqual: Bool) {
+        guard let condition = field.condition(item.value, isEqual: isEqual) else { return }
+        log.addCondition(condition)
+    }
+}
