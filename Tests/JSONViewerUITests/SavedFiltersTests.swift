@@ -92,28 +92,35 @@ final class SavedFiltersTests: XCTestCase {
         XCTAssertEqual(log.filterToSave(named: " ").keyword, " timeout ")
     }
 
+    @available(macOS 14.4, *)
+    private func makeMenu(_ log: LogModel, _ savedFilters: SavedFilters, onSave: @escaping () -> Void = {}) -> NSMenu {
+        let menu = NSHostingMenu(rootView: SavedFilterItems(log: log, savedFilters: savedFilters, onSave: onSave))
+        menu.update()
+        return menu
+    }
+
     func testMenuAppliesAndDeletes() throws {
         guard #available(macOS 14.4, *) else { throw XCTSkip("NSHostingMenu needs macOS 14.4") }
         let savedFilters = SavedFilters(defaults: try makeDefaults())
         savedFilters.save(filter("Payments"))
         savedFilters.save(filter("Search", keyword: "slow"))
         let log = try makeLog()
-        var saves = 0
-        let menu = NSHostingMenu(rootView: SavedFilterItems(log: log, savedFilters: savedFilters) { saves += 1 })
-        menu.update()
-        XCTAssertEqual(menu.items.map(\.title), ["Payments", "Search", "", "Save Current Filter…", "Delete"])
-        guard menu.items.count == 5 else { return }
-        XCTAssertFalse(menu.items[3].isEnabled)
-        menu.performActionForItem(at: 0)
+        let unfiltered = makeMenu(log, savedFilters)
+        XCTAssertEqual(unfiltered.items.map(\.title), ["Payments", "Search", "", "Save Current Filter…", "Delete"])
+        guard unfiltered.items.count == 5 else { return }
+        XCTAssertEqual(unfiltered.items.prefix(2).map(\.state), [.off, .off])
+        XCTAssertFalse(unfiltered.items[3].isEnabled)
+        unfiltered.performActionForItem(at: 0)
         XCTAssertTrue(log.isApplying(filter("Payments")))
-        menu.update()
-        XCTAssertEqual(menu.items.prefix(2).map(\.state), [.on, .off])
-        XCTAssertTrue(menu.items[3].isEnabled)
-        menu.performActionForItem(at: 3)
+        var saves = 0
+        let filtered = makeMenu(log, savedFilters) { saves += 1 }
+        XCTAssertEqual(filtered.items.prefix(2).map(\.state), [.on, .off])
+        XCTAssertTrue(filtered.items[3].isEnabled)
+        filtered.performActionForItem(at: 3)
         XCTAssertEqual(saves, 1)
-        menu.performActionForItem(at: 0)
+        filtered.performActionForItem(at: 0)
         XCTAssertFalse(log.canSaveFilter)
-        let deletion = try XCTUnwrap(menu.items[4].submenu)
+        let deletion = try XCTUnwrap(filtered.items[4].submenu)
         deletion.update()
         XCTAssertEqual(deletion.items.map(\.title), ["Payments", "Search"])
         guard deletion.items.count == 2 else { return }
