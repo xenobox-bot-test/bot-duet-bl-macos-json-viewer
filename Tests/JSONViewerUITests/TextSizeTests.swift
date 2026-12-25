@@ -26,6 +26,7 @@ final class TextSizeTests: XCTestCase {
         tabs.selected.text = text
         tabs.selected.mode = mode
         await tabs.selected.waitForParse()
+        await tabs.selected.table?.waitForTable()
         let size = NSSize(width: 820, height: 420)
         let window = NSWindow(
             contentRect: NSRect(origin: NSPoint(x: 100, y: 120), size: size),
