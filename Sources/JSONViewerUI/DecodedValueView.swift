@@ -1,0 +1,37 @@
+import JSONViewerCore
+import SwiftUI
+
+struct DecodedValueView: View {
+    private static let maximumHeight: CGFloat = 130
+    private static let lineHeight: CGFloat = 16
+
+    let decoded: DecodedValue
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(decoded.kind.rawValue)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Copy Decoded Value", systemImage: "doc.on.doc") { Clipboard.copy(decoded.text) }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Copy the decoded value")
+            }
+            ScrollView {
+                Text(decoded.text)
+                    .font(.system(size: 12, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: height)
+        }
+        .padding(8)
+    }
+
+    private var height: CGFloat {
+        let lines = decoded.text.utf8.reduce(1) { $0 + ($1 == 0x0A ? 1 : 0) }
+        return min(CGFloat(lines) * Self.lineHeight, Self.maximumHeight)
+    }
+}

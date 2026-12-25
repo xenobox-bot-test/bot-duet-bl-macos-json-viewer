@@ -187,6 +187,13 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(descendant(NSTableView.self, of: view)).numberOfRows, 2)
     }
 
+    func testRendersDecodedValue() throws {
+        let model = DocumentModel(text: #"{"created":1766692800250,"body":"{\"order\":7,\"items\":[1,2]}"}"#)
+        model.tree?.selection = [1]
+        XCTAssertEqual(model.tree?.selectedValue, .string(#"{"order":7,"items":[1,2]}"#))
+        try render(ContentView(model: model), name: "decoded-value")
+    }
+
     func testRendersTabs() throws {
         let tabs = DocumentTabs()
         tabs.selected.text = sample

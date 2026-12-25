@@ -31,6 +31,10 @@ public final class TreeModel {
         selection.flatMap { outline.location(of: $0) }
     }
 
+    var selectedValue: JSONValue? {
+        selection.flatMap { outline.value(at: $0) }
+    }
+
     public var isPathSearch: Bool {
         searchText.hasPrefix("$")
     }
