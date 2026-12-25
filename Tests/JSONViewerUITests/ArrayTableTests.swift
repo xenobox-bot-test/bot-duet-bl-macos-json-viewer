@@ -100,7 +100,7 @@ final class ArrayTableTests: XCTestCase {
         await model.waitForParse()
         await model.table?.waitForTable()
         XCTAssertEqual(model.table?.rowCount, 2)
-        model.text = "INFO one\nERROR two\n"
+        model.text = "20:00:01 INFO one\n20:00:02 ERROR two\n"
         await model.waitForParse()
         XCTAssertNotNil(model.log)
         XCTAssertEqual(model.mode, .tree)
