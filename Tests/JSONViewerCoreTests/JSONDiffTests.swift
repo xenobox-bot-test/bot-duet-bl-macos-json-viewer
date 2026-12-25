@@ -2,10 +2,11 @@ import XCTest
 @testable import JSONViewerCore
 
 final class JSONDiffTests: XCTestCase {
-    private func diff(_ left: String, _ right: String) throws -> [String] {
+    private func diff(_ left: String, _ right: String, matchesByID: Bool = false) throws -> [String] {
         let parser = JSONParser()
         let formatter = JSONFormatter(style: .compact)
-        return JSONDiff(left: try parser.parse(left), right: try parser.parse(right)).changes.map { change in
+        let diff = JSONDiff(left: try parser.parse(left), right: try parser.parse(right), matchesByID: matchesByID)
+        return diff.changes.map { change in
             let left = change.left.map(formatter.string(from:)) ?? "-"
             let right = change.right.map(formatter.string(from:)) ?? "-"
             return "\(change.kind) \(change.location) \(left) \(right)"
@@ -37,6 +38,26 @@ final class JSONDiffTests: XCTestCase {
         XCTAssertEqual(try diff("[]", "[1,2]"), ["added $[0] - 1", "added $[1] - 2"])
         XCTAssertEqual(try diff("[1,2]", "[]"), ["removed $[0] 1 -", "removed $[1] 2 -"])
         XCTAssertEqual(try diff("[1,1]", "[1]"), ["removed $[1] 1 -"])
+    }
+
+    func testMatchesItemsByIDWhateverTheirOrder() throws {
+        let left = #"{"users":[{"id":1,"age":30},{"id":2,"age":40},{"id":3,"age":50}]}"#
+        let right = #"{"users":[{"id":4,"age":60},{"id":3,"age":50},{"id":1,"age":31}]}"#
+        XCTAssertEqual(try diff(left, right, matchesByID: true), [
+            "changed $.users[2].age 30 31",
+            #"removed $.users[1] {"id":2,"age":40} -"#,
+            #"added $.users[0] - {"id":4,"age":60}"#
+        ])
+        XCTAssertEqual(try diff(#"[{"id":1,"name":"a"},{"id":1,"name":"b"}]"#, #"[{"id":1,"name":"b"},{"id":2,"name":"a"}]"#, matchesByID: true), [
+            "changed $[1].id 1 2"
+        ])
+    }
+
+    func testComparesByPositionWithoutDistinctIDs() throws {
+        let left = #"[{"id":1,"a":1},{"id":1,"a":2}]"#
+        let right = #"[{"id":1,"a":1},{"id":1,"a":3}]"#
+        XCTAssertEqual(try diff(left, right, matchesByID: true), ["changed $[1].a 2 3"])
+        XCTAssertEqual(try diff("[1,2]", "[2]", matchesByID: true), try diff("[1,2]", "[2]"))
     }
 
     func testComparesEditedElementsInPlace() throws {

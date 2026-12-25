@@ -21,6 +21,7 @@ enum ComparisonSource: Sendable {
 final class Comparison {
     let title: String
     let other: JSONValue
+    var matchesByID: Bool
 
     private(set) var hiddenKinds: Set<JSONChange.Kind> = []
     private(set) var listRevision = 0
@@ -29,9 +30,10 @@ final class Comparison {
     @ObservationIgnored private(set) var visibleChanges: [JSONChange]
     @ObservationIgnored private var filterTask: Task<Void, Never>?
 
-    init(title: String, other: JSONValue, diff: JSONDiff) {
+    init(title: String, other: JSONValue, diff: JSONDiff, matchesByID: Bool = false) {
         self.title = title
         self.other = other
+        self.matchesByID = matchesByID
         self.diff = diff
         visibleChanges = diff.changes
     }

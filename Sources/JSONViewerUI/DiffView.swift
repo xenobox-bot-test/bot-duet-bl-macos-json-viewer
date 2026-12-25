@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DiffView: View {
     let comparison: Comparison
+    let matchByID: (Bool) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -12,6 +13,9 @@ struct DiffView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
+                Toggle("Match Items by ID", isOn: Binding(get: { comparison.matchesByID }, set: matchByID))
+                    .toggleStyle(.checkbox)
+                    .help("Compare list items that have the same id, key or name, whatever their order")
                 counts(revision: comparison.listRevision)
             }
             .controlSize(.small)

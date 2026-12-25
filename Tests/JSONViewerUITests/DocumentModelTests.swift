@@ -144,6 +144,19 @@ final class DocumentModelTests: XCTestCase {
         XCTAssertEqual(old.comparison?.diff.changes.count, 1)
     }
 
+    func testMatchesComparedItemsByID() async throws {
+        let model = DocumentModel(text: #"[{"id":1,"a":1},{"id":2,"a":2}]"#)
+        let pasted = #"[{"id":2,"a":2},{"id":1,"a":5}]"#
+        await model.compare(withPasted: pasted)
+        XCTAssertNotEqual(model.comparison?.diff.changes.map(\.location.description), ["$[1].a"])
+        model.matchComparedItemsByID(true)
+        await model.waitForParse()
+        XCTAssertEqual(model.comparison?.diff.changes.map(\.location.description), ["$[1].a"])
+        await model.compare(withPasted: pasted)
+        XCTAssertEqual(model.comparison?.matchesByID, true)
+        XCTAssertEqual(model.comparison?.diff.changes.count, 1)
+    }
+
     func testReportsUnreadableComparison() async throws {
         let model = DocumentModel(text: "[1]")
         await model.compare(with: try temporaryFile("broken.json", Data("[1,".utf8)))
