@@ -15,6 +15,7 @@ public final class DocumentTabs {
     public private(set) var tabs: [DocumentModel]
     public private(set) var selected: DocumentModel
     private(set) var closing: DocumentModel?
+    var isAskingForAddress = false
     private var closedTabs: [ClosedTab] = []
     @ObservationIgnored private let recentFiles: RecentFiles?
     @ObservationIgnored let session: TabSession?

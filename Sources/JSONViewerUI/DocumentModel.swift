@@ -118,6 +118,8 @@ public final class DocumentModel: Identifiable {
 
     public internal(set) var loading: FileLoading?
     public private(set) var fileURL: URL?
+    public private(set) var webURL: URL?
+    private var webName: String?
     public internal(set) var fileError: String?
     public private(set) var exportError: String?
     public private(set) var errorFocusRequest = 0
@@ -172,7 +174,7 @@ public final class DocumentModel: Identifiable {
     }
 
     public var title: String {
-        mergedURLs.isEmpty ? fileURL?.lastPathComponent ?? "JSON Viewer" : mergedNames.joined(separator: " + ")
+        mergedURLs.isEmpty ? fileURL?.lastPathComponent ?? webName ?? "JSON Viewer" : mergedNames.joined(separator: " + ")
     }
 
     var isUntitled: Bool {
@@ -184,7 +186,8 @@ public final class DocumentModel: Identifiable {
     }
 
     func shows(_ url: URL) -> Bool {
-        guard mergedURLs.isEmpty, let shownURL = loading?.url ?? fileURL else { return false }
+        guard mergedURLs.isEmpty, let shownURL = loading?.url ?? fileURL ?? webURL else { return false }
+        guard url.isFileURL, shownURL.isFileURL else { return shownURL == url }
         if shownURL.standardizedFileURL == url.standardizedFileURL { return true }
         guard let identifier = Self.identifier(of: url) else { return false }
         return Self.identifier(of: shownURL)?.isEqual(identifier) == true
@@ -198,6 +201,8 @@ public final class DocumentModel: Identifiable {
         comparison?.releaseInBackground()
         comparison = nil
         fileURL = nil
+        webURL = nil
+        webName = nil
         mergedURLs = []
         rawText.replace(with: "")
         apply(ParsedContent(text: ""))
@@ -226,15 +231,28 @@ public final class DocumentModel: Identifiable {
             isCompressed = file.isCompressed
             isExactText = file.isExactText
             stamp = file.stamp
-            fileURL = url
+            fileURL = url.isFileURL ? url : nil
+            webURL = url.isFileURL ? nil : url
+            webName = url.isFileURL ? nil : file.name
             mergedURLs = []
             fileError = nil
             apply(file.content)
-            recentFiles?.add(url)
+            if url.isFileURL { recentFiles?.add(url) }
         } catch {
-            if !FileManager.default.fileExists(atPath: url.path) { recentFiles?.remove(url) }
-            fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
+            if url.isFileURL, !FileManager.default.fileExists(atPath: url.path) { recentFiles?.remove(url) }
+            fileError = "\(url.isFileURL ? url.lastPathComponent : url.absoluteString): \(error.localizedDescription)"
         }
+    }
+
+    public var canReload: Bool {
+        (fileURL ?? webURL) != nil && mergedURLs.isEmpty && loading == nil && !isEdited
+    }
+
+    public func reload() async {
+        guard canReload, let url = fileURL ?? webURL else { return }
+        let settings = log?.settings
+        await open(url)
+        if let settings { log?.settings = settings }
     }
 
     public var canSave: Bool {
@@ -251,6 +269,9 @@ public final class DocumentModel: Identifiable {
 
     var suggestedFileName: String {
         guard let name = fileURL?.lastPathComponent else {
+            if let webName, mergedURLs.isEmpty {
+                return isCompressed ? GzipDecoder.contentName(for: webName) : webName
+            }
             return mergedURLs.isEmpty ? "Untitled.\(log == nil ? "json" : "log")" : "merged.log"
         }
         return isCompressed ? GzipDecoder.contentName(for: name) : name
@@ -275,6 +296,8 @@ public final class DocumentModel: Identifiable {
             isExactText = true
             isChangedOnDisk = false
             fileURL = url
+            webURL = nil
+            webName = nil
             mergedURLs = []
             saveError = nil
             recentFiles?.add(url)
