@@ -212,6 +212,43 @@ final class OpeningPerformanceTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(stalls.max()), .seconds(Self.longestStall))
     }
 
+    func testSamplesFirstComparison() async throws {
+        let url = try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies))
+        let other = try file("other.log", Array(repeating: edited(LargeInput.lines), count: Self.copies))
+        for round in 0..<6 {
+            let model = DocumentModel()
+            await model.open(url)
+            let window = showWindow(model)
+            try await Task.sleep(for: .milliseconds(500))
+            let report = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt")
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+            process.arguments = ["\(ProcessInfo.processInfo.processIdentifier)", "8", "1", "-file", report.path]
+            process.standardOutput = FileHandle.nullDevice
+            if round % 2 == 0 { try process.run() }
+            try await Task.sleep(for: .milliseconds(1_500))
+            let monitor = StallMonitor()
+            await model.compare(with: other)
+            try await Task.sleep(for: .milliseconds(500))
+            let stall = await monitor.stop()
+            print("[sample] round \(round) stall \(stall) \(monitor.stalls)")
+            if round % 2 == 0 {
+                await Task.detached { process.waitUntilExit() }.value
+                let lines = ((try? String(contentsOf: report, encoding: .utf8)) ?? "no report").split(separator: "\n")
+                var isMain = false
+                var printed = 0
+                for line in lines where printed < 400 {
+                    if line.contains("Thread_") { isMain = line.contains("com.apple.main-thread") }
+                    let digits = line.drop { !$0.isNumber }.prefix { $0.isNumber }
+                    guard isMain, let count = Int(digits), count >= 12 else { continue }
+                    print("[sample] \(line.prefix(260))")
+                    printed += 1
+                }
+            }
+            window.close()
+        }
+    }
+
     func testCancelStopsQuickly() async throws {
         let model = DocumentModel(text: "[1]")
         let url = try documentFile()
