@@ -41,6 +41,7 @@ struct LogFieldValuesView: View {
     }
 
     let log: LogModel
+    @Environment(\.textSize) private var textSize
     @State private var field: LogField?
     @State private var values: LogFieldValues?
 
@@ -109,7 +110,7 @@ struct LogFieldValuesView: View {
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
-        .font(.system(size: 12, design: .monospaced))
+        .font(.system(size: textSize, design: .monospaced))
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
         .background(alignment: .leading) {

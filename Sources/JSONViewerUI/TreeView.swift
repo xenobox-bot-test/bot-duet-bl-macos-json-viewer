@@ -40,7 +40,6 @@ struct TreeTableView: NSViewRepresentable {
         tableView.addTableColumn(column)
         tableView.headerView = nil
         tableView.style = .fullWidth
-        tableView.rowHeight = 20
         tableView.intercellSpacing = .zero
         tableView.allowsMultipleSelection = false
         tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
@@ -53,6 +52,7 @@ struct TreeTableView: NSViewRepresentable {
         tableView.dataSource = coordinator
         tableView.delegate = coordinator
         coordinator.tableView = tableView
+        coordinator.prepare(tableView, textSize: context.environment.textSize)
         let scrollView = PlaceKeepingScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
@@ -61,7 +61,7 @@ struct TreeTableView: NSViewRepresentable {
             model.showsSelectionInCenter = false
             scrollView.center(row: row)
         } else if let place = model.scrollPlace, place.isValid(revision: model.outlineRevision, selection: model.selection) {
-            scrollView.restore(place)
+            scrollView.restore(place, textSize: context.environment.textSize)
         }
         return scrollView
     }
@@ -71,6 +71,7 @@ struct TreeTableView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.display(model)
     }
 
@@ -98,8 +99,9 @@ struct TreeTableView: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, TextSizedTable {
         weak var tableView: NSTableView?
+        var textSize = TextSize.standard
         private var model: TreeModel
         private var displayedRevision = -1
         private var displayedMatches: [TreePath] = []
@@ -131,6 +133,7 @@ struct TreeTableView: NSViewRepresentable {
         func keepPlace(of scrollView: NSScrollView) {
             model.scrollPlace = ScrollPlace(
                 origin: scrollView.contentView.bounds.origin,
+                textSize: textSize,
                 revision: displayedRevision,
                 selection: model.selection
             )
@@ -144,7 +147,7 @@ struct TreeTableView: NSViewRepresentable {
             guard let treeRow = treeRow(at: row) else { return nil }
             let cell = tableView.makeView(withIdentifier: TreeCellView.reuseIdentifier, owner: self) as? TreeCellView
                 ?? TreeCellView(target: self, action: #selector(toggleRow))
-            cell.show(treeRow, query: model.highlightedText)
+            cell.show(treeRow, query: model.highlightedText, textSize: textSize)
             return cell
         }
 
@@ -226,7 +229,6 @@ struct TreeTableView: NSViewRepresentable {
 final class TreeCellView: NSTableCellView {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("Tree")
     private static let indentation: CGFloat = 14
-    private static let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
 
     private let disclosure = NSButton()
     private var leading: NSLayoutConstraint?
@@ -265,7 +267,11 @@ final class TreeCellView: NSTableCellView {
         fatalError("TreeCellView is not created from a nib")
     }
 
-    func show(_ row: TreeRow, query: String) {
+    func show(_ row: TreeRow, query: String, textSize: CGFloat) {
+        let font = NSFont.monospacedSystemFont(ofSize: textSize, weight: .regular)
+        func styled(_ text: String, _ color: NSColor, matching query: String = "") -> NSAttributedString {
+            HighlightedText.attributed(text, matching: query, font: font, color: color)
+        }
         leading?.constant = 6 + CGFloat(row.depth) * Self.indentation
         disclosure.isHidden = !row.isExpandable
         disclosure.state = row.isExpanded ? .on : .off
@@ -273,18 +279,14 @@ final class TreeCellView: NSTableCellView {
         let text = NSMutableAttributedString()
         switch row.label {
         case .root:
-            text.append(TreeCellView.styled("$", .secondaryLabelColor))
+            text.append(styled("$", .secondaryLabelColor))
         case .index(let index):
-            text.append(TreeCellView.styled("\(index):", .secondaryLabelColor))
+            text.append(styled("\(index):", .secondaryLabelColor))
         case .key(let key):
-            text.append(TreeCellView.styled("\(key):", SyntaxPalette.keyColor, matching: query))
+            text.append(styled("\(key):", SyntaxPalette.keyColor, matching: query))
         }
-        text.append(TreeCellView.styled(" ", .labelColor))
-        text.append(TreeCellView.styled(row.text, SyntaxPalette.color(for: row.kind), matching: query))
+        text.append(styled(" ", .labelColor))
+        text.append(styled(row.text, SyntaxPalette.color(for: row.kind), matching: query))
         textField?.attributedStringValue = text
-    }
-
-    private static func styled(_ text: String, _ color: NSColor, matching query: String = "") -> NSAttributedString {
-        HighlightedText.attributed(text, matching: query, font: font, color: color)
     }
 }

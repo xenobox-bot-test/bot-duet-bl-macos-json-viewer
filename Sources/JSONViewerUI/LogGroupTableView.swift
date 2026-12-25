@@ -36,7 +36,6 @@ struct LogGroupTableView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let tableView = NSTableView()
         tableView.style = .fullWidth
-        tableView.rowHeight = 20
         tableView.allowsMultipleSelection = false
         tableView.usesAlternatingRowBackgroundColors = true
         tableView.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
@@ -56,6 +55,7 @@ struct LogGroupTableView: NSViewRepresentable {
         tableView.delegate = context.coordinator
         tableView.toolTip = "Double-click a group to see its lines"
         context.coordinator.tableView = tableView
+        context.coordinator.prepare(tableView, textSize: context.environment.textSize)
         let scrollView = NSScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
@@ -65,12 +65,14 @@ struct LogGroupTableView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.display(log)
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, TextSizedTable {
         weak var tableView: NSTableView?
+        var textSize = TextSize.standard
         private var log: LogModel
         private var displayedRevision = -1
         private var selectedID: LogGroup.ID?
@@ -174,13 +176,13 @@ struct LogGroupTableView: NSViewRepresentable {
         private func font(for column: Column) -> NSFont {
             switch column {
             case .count:
-                return .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+                return .monospacedDigitSystemFont(ofSize: textSize, weight: .semibold)
             case .level:
-                return .systemFont(ofSize: 10, weight: .semibold)
+                return .systemFont(ofSize: textSize - 2, weight: .semibold)
             case .first, .last:
-                return .systemFont(ofSize: 12)
+                return .systemFont(ofSize: textSize)
             case .message:
-                return .monospacedSystemFont(ofSize: 12, weight: .regular)
+                return .monospacedSystemFont(ofSize: textSize, weight: .regular)
             }
         }
 

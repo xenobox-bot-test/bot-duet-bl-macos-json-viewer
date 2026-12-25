@@ -2,6 +2,7 @@ import AppKit
 
 struct ScrollPlace {
     let origin: NSPoint
+    let textSize: CGFloat
     let revision: Int
     let selection: AnyHashable?
 
@@ -14,8 +15,9 @@ final class PlaceKeepingScrollView: NSScrollView {
     private var origin: NSPoint?
     private var centeredRow: Int?
 
-    func restore(_ place: ScrollPlace) {
-        origin = place.origin
+    func restore(_ place: ScrollPlace, textSize: CGFloat) {
+        let growth = place.origin.y > 0 ? textSize / place.textSize : 1
+        origin = NSPoint(x: place.origin.x, y: place.origin.y * growth)
         needsLayout = true
     }
 

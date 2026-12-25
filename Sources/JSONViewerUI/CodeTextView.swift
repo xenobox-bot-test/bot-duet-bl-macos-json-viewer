@@ -90,6 +90,7 @@ struct CodeTextView: NSViewRepresentable {
         guard let textView = view.scrollView.documentView as? FileDroppingTextView else { return }
         textView.onFileDrop = onFileDrop
         textView.onFileDropTargeted = onFileDropTargeted
+        context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.display(buffer)
         context.coordinator.mark(errorRange.map { NSRange($0) }, focusRequest: errorFocusRequest)
         context.coordinator.scheduleHighlight()
@@ -165,6 +166,8 @@ struct CodeTextView: NSViewRepresentable {
             if let storage = textView.textStorage { lineTracker.follow(storage) }
             let view = NumberedTextView(scrollView: scrollView, textView: textView, tracker: lineTracker)
             lineNumbers = view.lineNumbers
+            scrollView.minMagnification = 0.5
+            scrollView.maxMagnification = 4
             scrollView.contentView.postsBoundsChangedNotifications = true
             scrollView.contentView.postsFrameChangedNotifications = true
             for name in [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification] {
@@ -176,6 +179,16 @@ struct CodeTextView: NSViewRepresentable {
                 )
             }
             return view
+        }
+
+        func resizeText(to textSize: CGFloat) {
+            let magnification = textSize / TextSize.standard
+            guard let textView, let scrollView = textView.enclosingScrollView,
+                  scrollView.magnification != magnification else { return }
+            let origin = textView.visibleRect.origin
+            scrollView.magnification = magnification
+            textView.scroll(origin)
+            lineNumbers?.textScale = magnification
         }
 
         func textDidChange(_ notification: Notification) {

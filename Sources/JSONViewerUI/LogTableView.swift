@@ -19,7 +19,6 @@ struct LogTableView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let tableView = CopyingTableView()
         tableView.style = .fullWidth
-        tableView.rowHeight = 20
         tableView.allowsMultipleSelection = true
         tableView.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         for column in Column.allCases where column != .file {
@@ -32,13 +31,14 @@ struct LogTableView: NSViewRepresentable {
         tableView.dataSource = context.coordinator
         tableView.delegate = context.coordinator
         context.coordinator.tableView = tableView
+        context.coordinator.prepare(tableView, textSize: context.environment.textSize)
         let scrollView = PlaceKeepingScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
         if let place = log.scrollPlace, place.isValid(revision: log.listRevision, selection: log.selection) {
-            scrollView.restore(place)
+            scrollView.restore(place, textSize: context.environment.textSize)
         }
         return scrollView
     }
@@ -48,6 +48,7 @@ struct LogTableView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.display(log, keyword: keyword, columns: columns, isFollowing: isFollowing)
     }
 
@@ -96,12 +97,13 @@ struct LogTableView: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, TextSizedTable {
         static let maximumMessageLength = 500
         static let immediateCopyLimit = 10_000
         static let fieldWidth: CGFloat = 120
 
         weak var tableView: NSTableView?
+        var textSize = TextSize.standard
         private var log: LogModel
         private var keyword = ""
         private var fields: [NSUserInterfaceItemIdentifier: LogField] = [:]
@@ -175,6 +177,7 @@ struct LogTableView: NSViewRepresentable {
         func keepPlace(of scrollView: NSScrollView) {
             log.scrollPlace = ScrollPlace(
                 origin: scrollView.contentView.bounds.origin,
+                textSize: textSize,
                 revision: displayedRevision,
                 selection: log.selection
             )
@@ -186,7 +189,9 @@ struct LogTableView: NSViewRepresentable {
             if let shownColumn {
                 tableView.removeTableColumn(shownColumn)
             } else {
-                tableView.addTableColumn(Column.file.makeTableColumn())
+                let fileColumn = Column.file.makeTableColumn()
+                fileColumn.width *= textScale
+                tableView.addTableColumn(fileColumn)
                 let line = tableView.column(withIdentifier: Column.line.identifier)
                 tableView.moveColumn(tableView.numberOfColumns - 1, toColumn: line + 1)
             }
@@ -206,7 +211,7 @@ struct LogTableView: NSViewRepresentable {
             for (identifier, field) in identified where fields[identifier] == nil {
                 let tableColumn = NSTableColumn(identifier: identifier)
                 tableColumn.title = field.name
-                tableColumn.width = Self.fieldWidth
+                tableColumn.width = Self.fieldWidth * textScale
                 tableColumn.minWidth = 40
                 tableView.addTableColumn(tableColumn)
                 let message = tableView.column(withIdentifier: Column.message.identifier)
@@ -323,28 +328,28 @@ struct LogTableView: NSViewRepresentable {
                 let isMarked = log.marks.contains(entry.id)
                 return styled(
                     isMarked ? "★ \(entry.id)" : "\(entry.id)",
-                    .monospacedDigitSystemFont(ofSize: 12, weight: isMarked ? .semibold : .regular),
+                    .monospacedDigitSystemFont(ofSize: textSize, weight: isMarked ? .semibold : .regular),
                     isMarked ? .systemOrange : .secondaryLabelColor
                 )
             case .file:
                 let names = log.sourceNames
                 let name = names.indices.contains(entry.source) ? names[entry.source] : ""
-                return styled(name, .systemFont(ofSize: 12), .secondaryLabelColor)
+                return styled(name, .systemFont(ofSize: textSize), .secondaryLabelColor)
             case .level:
                 return styled(
                     entry.isContinuation ? "" : entry.level?.rawValue.uppercased() ?? "",
-                    .systemFont(ofSize: 10, weight: .semibold),
+                    .systemFont(ofSize: textSize - 2, weight: .semibold),
                     entry.level?.nsColor ?? .secondaryLabelColor
                 )
             case .time:
-                return styled(entry.timestamp ?? "", .systemFont(ofSize: 12), .secondaryLabelColor)
+                return styled(entry.timestamp ?? "", .systemFont(ofSize: textSize), .secondaryLabelColor)
             case .message:
                 return highlighted(entry.message)
             }
         }
 
         private func highlighted(_ text: String) -> NSAttributedString {
-            let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+            let font = NSFont.monospacedSystemFont(ofSize: textSize, weight: .regular)
             let shown = String(text.prefix(Self.maximumMessageLength))
             return HighlightedText.attributed(shown, matching: keyword, font: font, color: .labelColor)
         }

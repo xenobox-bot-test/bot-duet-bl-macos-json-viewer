@@ -74,7 +74,6 @@ struct ArrayTableView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let tableView = LogTableView.CopyingTableView()
         tableView.style = .fullWidth
-        tableView.rowHeight = 20
         tableView.allowsMultipleSelection = true
         tableView.usesAlternatingRowBackgroundColors = true
         tableView.columnAutoresizingStyle = .noColumnAutoresizing
@@ -88,6 +87,7 @@ struct ArrayTableView: NSViewRepresentable {
         tableView.dataSource = context.coordinator
         tableView.delegate = context.coordinator
         context.coordinator.tableView = tableView
+        context.coordinator.prepare(tableView, textSize: context.environment.textSize)
         let scrollView = NSScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
@@ -98,11 +98,12 @@ struct ArrayTableView: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.onShowInTree = onShowInTree
+        context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.display(model)
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, TextSizedTable {
         private static let measuredRows = 50
         private static let widths: ClosedRange<CGFloat> = 60...320
         private static let characterWidth: CGFloat = 7.5
@@ -110,6 +111,7 @@ struct ArrayTableView: NSViewRepresentable {
 
         var onShowInTree: (TreePath) -> Void = { _ in }
         weak var tableView: NSTableView?
+        var textSize = TextSize.standard
         private var model: TableModel
         private var displayedRevision = -1
         private var columns: [NSUserInterfaceItemIdentifier: JSONTable.Column] = [:]
@@ -141,7 +143,7 @@ struct ArrayTableView: NSViewRepresentable {
             columns = [:]
             let index = NSTableColumn(identifier: ArrayTableView.indexIdentifier)
             index.title = "#"
-            index.width = Self.widths.lowerBound
+            index.width = Self.widths.lowerBound * textScale
             index.sortDescriptorPrototype = NSSortDescriptor(key: index.identifier.rawValue, ascending: true)
             tableView.addTableColumn(index)
             for (position, column) in table.columns.enumerated() {
@@ -163,7 +165,8 @@ struct ArrayTableView: NSViewRepresentable {
                 table.text(row: row, column: column).prefix(Self.maximumLength).count
             }
             let length = max(column.name.count + 2, lengths.max() ?? 0)
-            return min(max(CGFloat(length) * Self.characterWidth + 12, Self.widths.lowerBound), Self.widths.upperBound)
+            let width = CGFloat(length) * Self.characterWidth + 12
+            return min(max(width, Self.widths.lowerBound), Self.widths.upperBound) * textScale
         }
 
         func numberOfRows(in tableView: NSTableView) -> Int {
@@ -176,7 +179,7 @@ struct ArrayTableView: NSViewRepresentable {
             let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView
                 ?? NSTableCellView.label(identifier: identifier)
             guard let field = cell.textField else { return cell }
-            field.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+            field.font = .monospacedSystemFont(ofSize: textSize, weight: .regular)
             field.alignment = .natural
             guard let column = columns[identifier] else {
                 field.stringValue = "\(element)"

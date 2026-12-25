@@ -60,12 +60,19 @@ final class LineNumberView: NSView {
 
     private static let padding: CGFloat = 6
     private static let minimumDigits = 3
-    private static let font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
-    private static let digitWidth = ("0" as NSString).size(withAttributes: [.font: font]).width
+    private static let fontSize: CGFloat = 10
 
     private(set) var thickness: CGFloat = 0
     private let tracker: LineTracker
     private weak var textView: NSTextView?
+    private var font = NSFont.monospacedDigitSystemFont(ofSize: LineNumberView.fontSize, weight: .regular)
+
+    var textScale: CGFloat = 1 {
+        didSet {
+            font = .monospacedDigitSystemFont(ofSize: Self.fontSize * textScale, weight: .regular)
+            refresh()
+        }
+    }
 
     init(textView: NSTextView, tracker: LineTracker) {
         self.tracker = tracker
@@ -86,7 +93,8 @@ final class LineNumberView: NSView {
 
     func refresh() {
         let digits = max(String(tracker.index.lineCount).count, Self.minimumDigits)
-        let newThickness = (CGFloat(digits) * Self.digitWidth + Self.padding * 2).rounded(.up)
+        let digitWidth = ("0" as NSString).size(withAttributes: [.font: font]).width
+        let newThickness = (CGFloat(digits) * digitWidth + Self.padding * 2).rounded(.up)
         if newThickness != thickness {
             thickness = newThickness
             superview?.needsLayout = true
@@ -101,8 +109,8 @@ final class LineNumberView: NSView {
         let visible = textView.visibleRect.offsetBy(dx: -origin.x, dy: -origin.y)
         var labels: [Label] = []
         func add(_ line: Int, _ rect: NSRect) {
-            let top = convert(NSPoint(x: 0, y: rect.minY + origin.y), from: textView).y
-            labels.append(Label(line: line, top: top, height: rect.height))
+            let area = convert(NSRect(x: 0, y: rect.minY + origin.y, width: 1, height: rect.height), from: textView)
+            labels.append(Label(line: line, top: area.minY, height: area.height))
         }
         let glyphs = layoutManager.glyphRange(forBoundingRect: visible, in: container)
         var line = 0
@@ -131,7 +139,7 @@ final class LineNumberView: NSView {
         NSColor.separatorColor.setFill()
         NSRect(x: bounds.maxX - 1, y: bounds.minY, width: 1, height: bounds.height).fill()
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: Self.font,
+            .font: font,
             .foregroundColor: NSColor.secondaryLabelColor
         ]
         for label in visibleLabels() {
