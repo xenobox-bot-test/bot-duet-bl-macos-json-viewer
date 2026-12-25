@@ -4,12 +4,13 @@ import SwiftUI
 
 struct LogBrowserView: View {
     @Bindable var log: LogModel
+    let savedFilters: SavedFilters
     let isFollowing: Bool
     let onExport: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            LogFilterBar(log: log, onExport: onExport)
+            LogFilterBar(log: log, savedFilters: savedFilters, onExport: onExport)
             Divider()
             VSplitView {
                 LogTableView(
@@ -40,12 +41,13 @@ struct LogBrowserView: View {
 
 struct LogFilterBar: View {
     @Bindable var log: LogModel
+    let savedFilters: SavedFilters
     let onExport: () -> Void
 
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 8) {
-                ForEach(LogLevel.allCases.filter { log.levelCounts[$0] != nil }) { level in
+                ForEach(LogLevel.allCases.filter { log.levelCounts[$0] != nil || log.levels.contains($0) }) { level in
                     Toggle(isOn: Binding(
                         get: { log.levels.contains(level) },
                         set: { _ in log.toggle(level) }
@@ -58,6 +60,7 @@ struct LogFilterBar: View {
                 TextField("Keyword", text: $log.keyword)
                     .textFieldStyle(.roundedBorder)
                     .frame(minWidth: 100)
+                SavedFilterMenu(log: log, savedFilters: savedFilters)
             }
             HStack(spacing: 8) {
                 timeField("From 10:05", text: $log.startTime, label: "Start time")

@@ -7,12 +7,14 @@ public struct ContentView: View {
     private static let readableTypes: [UTType] = [.json, .log, .text, .data]
 
     @Bindable private var model: DocumentModel
+    private let savedFilters: SavedFilters
     @State private var isChoosingFile = false
     @State private var isChoosingComparison = false
     @State private var isDropTarget = false
 
-    public init(model: DocumentModel) {
+    public init(model: DocumentModel, savedFilters: SavedFilters? = nil) {
         self.model = model
+        self.savedFilters = savedFilters ?? .shared
     }
 
     public var body: some View {
@@ -176,7 +178,12 @@ public struct ContentView: View {
                 )
             }
         } else if let log = model.log {
-            LogBrowserView(log: log, isFollowing: model.isFollowing, onExport: chooseExportFile)
+            LogBrowserView(
+                log: log,
+                savedFilters: savedFilters,
+                isFollowing: model.isFollowing,
+                onExport: chooseExportFile
+            )
         } else if let tree = model.tree {
             TreeView(model: tree)
         } else if let error = model.error {
