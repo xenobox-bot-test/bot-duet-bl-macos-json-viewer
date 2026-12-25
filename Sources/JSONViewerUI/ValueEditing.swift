@@ -79,6 +79,19 @@ extension DocumentModel {
         }
     }
 
+    func applyFormat(undoManager: UndoManager?) async {
+        let formatter = formatter
+        await change("Format Text", undoManager: undoManager) { text in
+            guard let value = try? JSONParser().parse(text) else { return nil }
+            let ending = text.utf8.last == Self.lineFeed ? "\n" : ""
+            return SourceEdit(range: 0..<text.utf8.count, source: formatter.string(from: value) + ending)
+        }
+    }
+
+    private nonisolated static var lineFeed: UInt8 {
+        10
+    }
+
     private func hasKey(_ key: String, besideItemAt path: TreePath) -> Bool {
         guard case .object(let members)? = jsonValue?.value(at: Array(path.dropLast())) else { return false }
         return members.contains { $0.key == key }
