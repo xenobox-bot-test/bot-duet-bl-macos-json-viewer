@@ -187,7 +187,11 @@ public final class DocumentModel {
         defer { if self.loading === loading { self.loading = nil } }
         do {
             let file = try await loading.file()
-            return self.loading === loading ? file : nil
+            guard self.loading === loading else {
+                ReplacedContent(file.content).releaseInBackground()
+                return nil
+            }
+            return file
         } catch {
             guard self.loading === loading, !(error is CancellationError) else { return nil }
             throw error
@@ -261,6 +265,7 @@ public final class DocumentModel {
         guard hasDocument else { return }
         do {
             guard let content = try await load(url)?.content else { return }
+            defer { ReplacedContent(content).releaseInBackground() }
             guard let source = comparisonSource else { return }
             let (other, diff) = try await Task.detached {
                 guard let other = content.comparisonSource?.root else {

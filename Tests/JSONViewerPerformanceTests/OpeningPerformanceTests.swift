@@ -211,19 +211,29 @@ private final class StallMonitor {
     private(set) var longest = Duration.zero
     private(set) var stalls: [String] = []
     private let start = ContinuousClock.now
+    private let control = ControlThread()
+    private let usualFixedWork = StallMonitor.timeFixedWork()
     private var task: Task<Void, Never>?
 
     init() {
         task = Task { [weak self] in
             var last = ContinuousClock.now
+            var lastWork = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(1))
                 let now = ContinuousClock.now
+                let work = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
                 guard let self else { return }
                 let gap = last.duration(to: now)
                 longest = max(longest, gap)
-                if gap > .milliseconds(30) { stalls.append("\(gap) at \(start.duration(to: last))") }
-                last = now
+                if gap > .milliseconds(30) {
+                    stalls.append(
+                        "\(gap) at \(start.duration(to: last)), working \((work - lastWork) / 1_000_000) ms, "
+                            + "fixed work \(StallMonitor.timeFixedWork()) then, \(usualFixedWork) before"
+                    )
+                }
+                last = .now
+                lastWork = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             }
         }
     }
@@ -231,6 +241,48 @@ private final class StallMonitor {
     func stop() async -> Duration {
         task?.cancel()
         await task?.value
+        for gap in control.stop() { stalls.append("other thread waited \(gap)") }
         return longest
+    }
+
+    private static func timeFixedWork() -> Duration {
+        let start = ContinuousClock.now
+        var value = UInt64(getpid())
+        for _ in 0..<200_000 { value = value &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407 }
+        return value == 0 ? .zero : start.duration(to: .now)
+    }
+}
+
+private final class ControlThread: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isStopped = false
+    private var gaps: [String] = []
+
+    init() {
+        let thread = Thread { [weak self] in
+            let start = ContinuousClock.now
+            var last = start
+            while true {
+                usleep(1_000)
+                let now = ContinuousClock.now
+                guard let self else { return }
+                let gap = last.duration(to: now)
+                lock.lock()
+                if gap > .milliseconds(15) { gaps.append("\(gap) at \(start.duration(to: last))") }
+                let isDone = isStopped
+                lock.unlock()
+                if isDone { return }
+                last = now
+            }
+        }
+        thread.qualityOfService = .userInteractive
+        thread.start()
+    }
+
+    func stop() -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        isStopped = true
+        return gaps
     }
 }
