@@ -236,12 +236,14 @@ public final class DocumentModel: Identifiable {
             isCompressed = file.isCompressed
             isExactText = file.isExactText
             stamp = file.stamp
+            let isAnotherDocument = url != fileURL && url != webURL
             fileURL = url.isFileURL ? url : nil
             webURL = url.isFileURL ? nil : url
             webName = url.isFileURL ? nil : file.name
             mergedURLs = []
             fileError = nil
             apply(file.content)
+            if format == .csv, isAnotherDocument, mode == .tree { mode = .table }
             if url.isFileURL { recentFiles?.add(url) }
         } catch {
             if url.isFileURL, !FileManager.default.fileExists(atPath: url.path) { recentFiles?.remove(url) }

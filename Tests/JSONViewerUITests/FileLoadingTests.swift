@@ -1,4 +1,5 @@
 import AppKit
+import JSONViewerCore
 import SwiftUI
 import XCTest
 @testable import JSONViewerUI
@@ -35,6 +36,18 @@ final class FileLoadingTests: XCTestCase {
         XCTAssertEqual(values.last, 1)
         XCTAssertTrue(values.contains { $0 > 0.2 && $0 < 0.95 })
         XCTAssertEqual(file.content.value?.childCount, 200_000)
+    }
+
+    func testOpensCommaSeparatedFileAsTable() async throws {
+        let model = DocumentModel()
+        let url = try temporaryFile("users.csv", "name,age\nKim,31\nLee,27\n")
+        await model.open(url)
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.mode, .table)
+        XCTAssertEqual(model.jsonValue?[1]?["age"], .number(JSONNumber(literal: "27")))
+        model.mode = .tree
+        await model.open(url)
+        XCTAssertEqual(model.mode, .tree)
     }
 
     func testShowsProgressOfTheModel() async throws {

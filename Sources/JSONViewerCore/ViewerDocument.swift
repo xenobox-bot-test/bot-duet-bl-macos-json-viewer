@@ -6,6 +6,7 @@ public enum ViewerDocument: Hashable, Sendable {
         case json
         case lines
         case text
+        case csv
 
         public init(fileExtension: String) {
             switch fileExtension.lowercased() {
@@ -13,6 +14,8 @@ public enum ViewerDocument: Hashable, Sendable {
                 self = .lines
             case "", "txt", "text":
                 self = .text
+            case "csv", "tsv", "tab":
+                self = .csv
             default:
                 self = .automatic
             }
@@ -41,6 +44,8 @@ public enum ViewerDocument: Hashable, Sendable {
             self = .json(try parser.parse(data, onProgress: onProgress))
         case .lines:
             self = .lines(try NDJSONParser(parser: parser).parse(data, onProgress: onProgress))
+        case .csv:
+            self = .json(try CSVParser().parse(data, onProgress: onProgress))
         case .automatic, .text:
             do {
                 self = .json(try parser.parse(data, onProgress: onProgress))
