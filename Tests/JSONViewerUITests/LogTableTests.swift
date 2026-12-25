@@ -117,6 +117,24 @@ final class LogTableTests: XCTestCase {
         XCTAssertEqual(table.numberOfColumns, 4)
     }
 
+    func testShowsTimeSincePreviousLine() async throws {
+        let model = DocumentModel(text: "10:00:01 INFO one\n10:00:01.250 WARN two\n10:00:04 INFO three\n")
+        let log = try XCTUnwrap(model.log)
+        let table = try showTable(model)
+        XCTAssertTrue(log.hasTimes)
+        log.showsGaps = true
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(table.tableColumns.map(\.title), ["Line", "Level", "Time", "Gap", "Message"])
+        XCTAssertEqual(cells(table).map { $0[3] }, ["", "+250 ms", "+2.75 s"])
+        log.keyword = "INFO"
+        await log.waitForFilter()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(cells(table).map { $0[3] }, ["", "+3.00 s"])
+        log.hideAllColumns()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(table.numberOfColumns, 4)
+    }
+
     func testRightClickLimitsTheTimeRange() async throws {
         try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post mouse events")
         let model = DocumentModel(text: """

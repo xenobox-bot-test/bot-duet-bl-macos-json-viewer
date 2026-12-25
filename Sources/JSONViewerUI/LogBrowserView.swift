@@ -34,6 +34,7 @@ struct LogBrowserView: View {
                 selection: log.selection,
                 keyword: log.keyword,
                 columns: log.columns,
+                showsGaps: log.showsGaps,
                 marks: log.marks,
                 revealRequest: log.revealRequest,
                 isFollowing: isFollowing
@@ -138,8 +139,13 @@ struct LogFilterBar: View {
 
     @ViewBuilder private var columnMenu: some View {
         let choices = log.columnChoices
-        if !choices.isEmpty {
+        let hasTimes = log.hasTimes
+        if !choices.isEmpty || hasTimes {
             Menu("Columns", systemImage: "tablecells") {
+                if hasTimes {
+                    Toggle("Time Since Previous Line", isOn: Binding(get: { log.showsGaps }, set: { log.showsGaps = $0 }))
+                    Divider()
+                }
                 ForEach(choices) { field in
                     Toggle(field.name, isOn: Binding(
                         get: { log.columns.contains(field) },
@@ -148,10 +154,10 @@ struct LogFilterBar: View {
                 }
                 Divider()
                 Button("Hide All", action: log.hideAllColumns)
-                    .disabled(log.columns.isEmpty)
+                    .disabled(log.columns.isEmpty && !log.showsGaps)
             }
             .fixedSize()
-            .help("Show fields as columns")
+            .help("Show fields or the time since the previous line as columns")
         }
     }
 

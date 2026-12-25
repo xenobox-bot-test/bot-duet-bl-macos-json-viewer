@@ -9,6 +9,7 @@ struct LogSettings {
     let endTime: String
     let pattern: LogPattern?
     let columns: [LogField]
+    let showsGaps: Bool
 }
 
 @MainActor
@@ -31,6 +32,7 @@ public final class LogModel {
     public internal(set) var sourceNames: [String] = []
     public private(set) var marks: Set<LogEntry.ID> = []
     private(set) var revealRequest = 0
+    public var showsGaps = false
 
     public var showsTimeline = false {
         didSet {
@@ -186,6 +188,10 @@ public final class LogModel {
         entries.lastIndex { $0.id < line }.map { $0 + 1 } ?? 0
     }
 
+    public var hasTimes: Bool {
+        entries.prefix(LogField.sampleSize).contains { $0.time != nil }
+    }
+
     public var columnChoices: [LogField] {
         let selected = selection.flatMap(visibleRow(of:)).map { LogField.fields(of: visibleEntries[$0]) } ?? []
         return (columns + selected).reduce(into: fields) { choices, field in
@@ -200,13 +206,14 @@ public final class LogModel {
 
     public func hideAllColumns() {
         columns = []
+        showsGaps = false
     }
 
     var settings: LogSettings {
         get {
             LogSettings(
                 levels: levels, keyword: keyword, conditionText: conditionText, startTime: startTime,
-                endTime: endTime, pattern: pattern, columns: columns
+                endTime: endTime, pattern: pattern, columns: columns, showsGaps: showsGaps
             )
         }
         set {
@@ -217,6 +224,7 @@ public final class LogModel {
             endTime = newValue.endTime
             pattern = newValue.pattern
             columns = newValue.columns
+            showsGaps = newValue.showsGaps
         }
     }
 
