@@ -53,6 +53,15 @@ final class JSONDiffTests: XCTestCase {
         ])
     }
 
+    func testRemembersWhereValuesWereOnTheLeft() throws {
+        let parser = JSONParser()
+        let left = try parser.parse(#"[{"id":1,"a":[1]},{"id":2,"a":[1,2]},{"id":3}]"#)
+        let right = try parser.parse(#"[{"id":2,"a":[1,5]},{"id":4},{"id":1,"a":[7]}]"#)
+        let changes = JSONDiff(left: left, right: right, matchesByID: true).changes
+        XCTAssertEqual(changes.map(\.location.description), ["$[2].a[0]", "$[0].a[1]", "$[2]", "$[1]"])
+        XCTAssertEqual(changes.map { $0.leftLocation?.description }, ["$[0].a[0]", "$[1].a[1]", "$[2]", nil])
+    }
+
     func testComparesByPositionWithoutDistinctIDs() throws {
         let left = #"[{"id":1,"a":1},{"id":1,"a":2}]"#
         let right = #"[{"id":1,"a":1},{"id":1,"a":3}]"#

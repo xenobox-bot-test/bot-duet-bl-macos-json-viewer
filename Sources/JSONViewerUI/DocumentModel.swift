@@ -616,6 +616,11 @@ public final class DocumentModel: Identifiable {
         mode = .tree
     }
 
+    func showInTree(at location: JSONLocation) {
+        guard let path = jsonValue.flatMap(location.path(in:)) else { return }
+        showInTree(path)
+    }
+
     public var modes: [ViewMode] {
         ViewMode.allCases.filter { $0 != .table || log == nil }
     }
