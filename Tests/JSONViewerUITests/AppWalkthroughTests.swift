@@ -165,6 +165,14 @@ final class AppWalkthroughTests: XCTestCase {
         try wait("removed mark") { app.element([kAXStaticTextRole], named: "★ 2") == nil }
     }
 
+    private var selectedText: String? {
+        app.element([kAXTextAreaRole]) { _ in true }.flatMap { app.text(kAXSelectedTextAttribute, of: $0) }
+    }
+
+    private func printSelection(_ moment: String) {
+        print("[walkthrough] selected \(moment): \(selectedText ?? "nothing")")
+    }
+
     func testFindsInLogAndText() throws {
         try openLogFromEmptyWindow()
         Keyboard.press(Keyboard.fKey, with: .maskCommand)
@@ -176,10 +184,17 @@ final class AppWalkthroughTests: XCTestCase {
         _ = try find([kAXButtonRole, kAXCheckBoxRole], "Done")
         EventPump.run(for: 0.3)
         Keyboard.type("done")
+        _ = try find([kAXStaticTextRole], "1")
+        printSelection("after typing")
         Keyboard.press(Keyboard.returnKey)
-        try wait("found text") {
-            app.element([kAXTextAreaRole]) { app.attribute(kAXSelectedTextAttribute, of: $0) as? String == "done" } != nil
-        }
+        EventPump.run(for: 0.5)
+        printSelection("after Return")
+        Keyboard.press(Keyboard.gKey, with: .maskCommand)
+        EventPump.run(for: 0.5)
+        printSelection("after ⌘G")
+        try press([kAXButtonRole], "Done")
+        printSelection("after Done")
+        try wait("found text") { selectedText == "done" }
     }
 
     func testOpensFilesSentByFinderInTabs() throws {
