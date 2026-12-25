@@ -13,6 +13,8 @@ public final class TextBuffer {
     struct Place {
         let contentID: Int
         let origin: CGPoint
+        let location: Int
+        let lineOffset: CGFloat
     }
 
     private var content: Uncompared<String>

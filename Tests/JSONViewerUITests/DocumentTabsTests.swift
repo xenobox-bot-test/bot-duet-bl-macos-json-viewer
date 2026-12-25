@@ -205,7 +205,8 @@ final class DocumentTabsTests: XCTestCase {
     private func firstVisibleLine(of view: NSTextView) throws -> String {
         let index = view.characterIndexForInsertion(at: NSPoint(x: 10, y: view.visibleRect.minY + 5))
         let text = view.string as NSString
-        return text.substring(with: text.lineRange(for: NSRange(location: index, length: 0)))
+        let line = text.lineRange(for: NSRange(location: index, length: 0))
+        return text.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func checkPlaceInText(mode: ViewMode, lines: Int) async throws {
