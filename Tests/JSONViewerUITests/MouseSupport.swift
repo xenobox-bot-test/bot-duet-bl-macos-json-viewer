@@ -100,3 +100,25 @@ struct Keyboard: Sendable {
         }
     }
 }
+
+struct DoubleClick: Sendable {
+    let at: CGPoint
+
+    func start() {
+        Thread.detachNewThread { run() }
+    }
+
+    private func run() {
+        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: at, mouseButton: .left)?
+            .post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.1)
+        for click in 1...2 {
+            for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+                let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .left)
+                event?.setIntegerValueField(.mouseEventClickState, value: Int64(click))
+                event?.post(tap: .cghidEventTap)
+                Thread.sleep(forTimeInterval: 0.04)
+            }
+        }
+    }
+}

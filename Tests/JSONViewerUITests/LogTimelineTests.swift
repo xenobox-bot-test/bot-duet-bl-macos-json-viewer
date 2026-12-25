@@ -12,7 +12,7 @@ final class LogTimelineTests: XCTestCase {
         let log = try XCTUnwrap(DocumentModel(text: text).log)
         XCTAssertNil(log.timeline)
         log.showsTimeline = true
-        await log.waitForTimeline()
+        await log.waitForSummaries()
         return log
     }
 
@@ -27,23 +27,23 @@ final class LogTimelineTests: XCTestCase {
         XCTAssertEqual([log.startTime, log.endTime], ["20:00:02", "20:00:04"])
         XCTAssertTrue(log.hasTimeLimit)
         await log.waitForFilter()
-        await log.waitForTimeline()
+        await log.waitForSummaries()
         XCTAssertEqual(log.visibleEntries.map(\.id), [3, 4, 5])
         XCTAssertEqual(lines(log), [1, 1, 1])
         XCTAssertEqual(log.timeline?.bars.map(\.errors), [0, 1, 0])
         log.clearTimes()
         XCTAssertFalse(log.hasTimeLimit)
         await log.waitForFilter()
-        await log.waitForTimeline()
+        await log.waitForSummaries()
         XCTAssertEqual(lines(log)?.count, 10)
         log.levels = [.fatal]
         await log.waitForFilter()
-        await log.waitForTimeline()
+        await log.waitForSummaries()
         XCTAssertNil(log.timeline)
         log.showsTimeline = false
         log.levels = []
         await log.waitForFilter()
-        await log.waitForTimeline()
+        await log.waitForSummaries()
         XCTAssertNil(log.timeline)
     }
 
@@ -54,7 +54,7 @@ final class LogTimelineTests: XCTestCase {
         XCTAssertEqual(lines(log), Array(repeating: 1, count: 10) + [0, 1])
         XCTAssertEqual(log.timeline?.bars[9].warnings, 1)
         log.replaceEntries(from: 1, with: LogEntry.entries(from: NDJSONParser().parse("21:00:00 INFO new")))
-        await log.waitForTimeline()
+        await log.waitForSummaries()
         XCTAssertEqual(lines(log), [1])
         XCTAssertEqual(log.timeline?.times(of: 0...0).start, "21:00:00")
     }
@@ -67,7 +67,7 @@ final class LogTimelineTests: XCTestCase {
         let log = try XCTUnwrap(model.log)
         XCTAssertEqual(log.entries.count, 2)
         XCTAssertTrue(log.showsTimeline)
-        await log.waitForTimeline()
+        await log.waitForSummaries()
         XCTAssertEqual(lines(log), [1, 1])
     }
 

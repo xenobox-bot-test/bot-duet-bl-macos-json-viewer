@@ -464,8 +464,10 @@ public final class DocumentModel {
         error = content.error
         tree = content.outline.map(TreeModel.init(outline:))
         let showsTimeline = log?.showsTimeline ?? false
+        let showsGroups = log?.showsGroups ?? false
         log = content.entries.map { LogModel(entries: $0, levelCounts: content.levelCounts) }
         log?.showsTimeline = showsTimeline
+        log?.showsGroups = showsGroups
         isFormattedTextStale = true
         refreshFormattedText()
         refreshComparison()
