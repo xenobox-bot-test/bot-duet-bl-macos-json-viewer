@@ -11,6 +11,11 @@ final class AppWalkthroughTests: XCTestCase {
     private var folder = URL(fileURLWithPath: "/")
     private var process = Process()
 
+    override class func setUp() {
+        super.setUp()
+        HangWatch.start()
+    }
+
     override func setUp() async throws {
         try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post key events")
         try XCTSkipUnless(AXIsProcessTrusted(), "This Mac does not allow tests to look inside app windows")
@@ -37,6 +42,7 @@ final class AppWalkthroughTests: XCTestCase {
         process.executableURL = executable
         process.arguments = [
             "-recentFiles", "(\"\(log.path)\", \"\(otherLog.path)\")",
+            "-lastOpenFiles", "(\"\(log.path)\", \"\(otherLog.path)\")",
             "-ApplePersistenceIgnoreState", "YES"
         ]
         try process.run()
@@ -134,7 +140,7 @@ final class AppWalkthroughTests: XCTestCase {
         try waitForOnlyWindow(titled: "access.log")
         _ = try find([kAXButtonRole], "Close server.log")
         let menu = try find([kAXMenuBarItemRole], "File")
-        let closingItems = app.outline(of: menu).split(separator: "\n").filter { $0.contains("Close") }
+        let closingItems = app.outline(of: menu).split(separator: "\n").filter { $0.contains("AXMenuItem Close") }
         XCTAssertEqual(closingItems.count, 2, closingItems.joined(separator: "\n"))
         Keyboard.press(Keyboard.tabKey, with: .maskControl)
         try waitForOnlyWindow(titled: "server.log")
@@ -151,6 +157,17 @@ final class AppWalkthroughTests: XCTestCase {
         Keyboard.press(Keyboard.wKey, with: .maskCommand)
         try wait("end of the app") { !process.isRunning }
         XCTAssertEqual(process.terminationStatus, 0)
+    }
+
+    func testReopensFilesAndClosedTab() throws {
+        try press([kAXButtonRole], "Reopen 2 Files From Last Time")
+        try waitForOnlyWindow(titled: "access.log")
+        _ = try find([kAXButtonRole], "Close server.log")
+        Keyboard.press(Keyboard.wKey, with: .maskCommand)
+        try waitForOnlyWindow(titled: "server.log")
+        XCTAssertNil(app.element([kAXButtonRole], named: "Close server.log"))
+        Keyboard.press(Keyboard.tKey, with: [.maskCommand, .maskShift])
+        try waitForOnlyWindow(titled: "access.log")
     }
 
     func testMovesToErrorsAndMarksFromMenuBar() throws {

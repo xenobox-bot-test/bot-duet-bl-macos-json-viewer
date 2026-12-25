@@ -87,6 +87,43 @@ final class DocumentTabsTests: XCTestCase {
         XCTAssertEqual(titles(tabs), ["a.log"])
     }
 
+    func testReopensClosedTabsWithTheirFilters() async throws {
+        let tabs = DocumentTabs()
+        await tabs.open([try file("a.json", "[{\"a\":1}]"), try file("b.log", "INFO one\nERROR two\n"), try file("c.json", "[]")])
+        let (first, second) = (tabs.tabs[0], tabs.tabs[1])
+        XCTAssertFalse(tabs.canReopen)
+        first.mode = .table
+        second.log?.levels = [.error]
+        tabs.close(first)
+        tabs.close(second)
+        XCTAssertEqual(titles(tabs), ["c.json"])
+        await tabs.reopenLastClosed()
+        XCTAssertEqual(titles(tabs), ["c.json", "b.log"])
+        await tabs.selected.log?.waitForFilter()
+        XCTAssertEqual(tabs.selected.log?.visibleEntries.map(\.id), [2])
+        await tabs.reopenLastClosed()
+        XCTAssertEqual(titles(tabs), ["c.json", "b.log", "a.json"])
+        XCTAssertEqual(tabs.selected.mode, .table)
+        XCTAssertFalse(tabs.canReopen)
+    }
+
+    func testReopensFilesOfTheLastSession() async throws {
+        let name = "JSONViewerTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        let files = [try file("a.json", "[1]"), try file("b.json", "[2]"), try file("c.json", "[3]")]
+        let first = DocumentTabs(session: TabSession(defaults: defaults))
+        await first.open(files)
+        first.close(first.tabs[1])
+        let session = TabSession(defaults: defaults)
+        XCTAssertEqual(session.previousFiles.map(\.lastPathComponent), ["a.json", "c.json"])
+        try FileManager.default.removeItem(at: files[2])
+        let second = DocumentTabs(session: session)
+        await second.reopenPreviousFiles()
+        XCTAssertEqual(titles(second), ["a.json"])
+        XCTAssertTrue(session.previousFiles.isEmpty)
+    }
+
     func testMovesBetweenTabs() {
         let tabs = DocumentTabs()
         tabs.add()

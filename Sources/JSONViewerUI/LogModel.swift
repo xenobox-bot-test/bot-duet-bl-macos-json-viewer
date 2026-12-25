@@ -1,6 +1,16 @@
 import JSONViewerCore
 import Observation
 
+struct LogSettings {
+    let levels: Set<LogLevel>
+    let keyword: String
+    let conditionText: String
+    let startTime: String
+    let endTime: String
+    let pattern: LogPattern?
+    let columns: [LogField]
+}
+
 @MainActor
 @Observable
 public final class LogModel {
@@ -192,14 +202,22 @@ public final class LogModel {
         columns = []
     }
 
-    func takeSettings(from other: LogModel) {
-        levels = other.levels
-        keyword = other.keyword
-        conditionText = other.conditionText
-        startTime = other.startTime
-        endTime = other.endTime
-        pattern = other.pattern
-        columns = other.columns
+    var settings: LogSettings {
+        get {
+            LogSettings(
+                levels: levels, keyword: keyword, conditionText: conditionText, startTime: startTime,
+                endTime: endTime, pattern: pattern, columns: columns
+            )
+        }
+        set {
+            levels = newValue.levels
+            keyword = newValue.keyword
+            conditionText = newValue.conditionText
+            startTime = newValue.startTime
+            endTime = newValue.endTime
+            pattern = newValue.pattern
+            columns = newValue.columns
+        }
     }
 
     public func toggleMark(of id: LogEntry.ID) {

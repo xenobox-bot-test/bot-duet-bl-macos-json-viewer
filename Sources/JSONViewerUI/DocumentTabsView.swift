@@ -100,6 +100,12 @@ public struct TabCommands: Commands {
             Button("New Tab") { tabs?.add() }
                 .keyboardShortcut("t", modifiers: .command)
                 .disabled(tabs == nil)
+            Button("Reopen Closed Tab") {
+                guard let tabs else { return }
+                Task { await tabs.reopenLastClosed() }
+            }
+            .keyboardShortcut("t", modifiers: [.command, .shift])
+            .disabled(tabs?.canReopen != true)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Close Tab", action: closeTab)

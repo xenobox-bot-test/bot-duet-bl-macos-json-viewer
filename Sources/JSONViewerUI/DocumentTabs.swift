@@ -4,12 +4,23 @@ import Observation
 @MainActor
 @Observable
 public final class DocumentTabs {
+    private struct ClosedTab {
+        let url: URL
+        let mode: ViewMode
+        let settings: LogSettings?
+    }
+
+    private static let closedTabLimit = 20
+
     public private(set) var tabs: [DocumentModel]
     public private(set) var selected: DocumentModel
+    private var closedTabs: [ClosedTab] = []
     @ObservationIgnored private let recentFiles: RecentFiles?
+    @ObservationIgnored let session: TabSession?
 
-    public init(recentFiles: RecentFiles? = nil) {
+    public init(recentFiles: RecentFiles? = nil, session: TabSession? = nil) {
         self.recentFiles = recentFiles
+        self.session = session
         let model = DocumentModel(recentFiles: recentFiles)
         tabs = [model]
         selected = model
@@ -45,7 +56,34 @@ public final class DocumentTabs {
         guard tabs.count > 1, let index = tabs.firstIndex(where: { $0 === model }) else { return }
         tabs.remove(at: index)
         if selected === model { selected = tabs[min(index, tabs.count - 1)] }
+        if let url = model.fileURL {
+            closedTabs.append(ClosedTab(url: url, mode: model.mode, settings: model.log?.settings))
+            closedTabs.removeFirst(max(closedTabs.count - Self.closedTabLimit, 0))
+        }
         model.close()
+        saveSession()
+    }
+
+    public var canReopen: Bool {
+        !closedTabs.isEmpty
+    }
+
+    public func reopenLastClosed() async {
+        guard let closed = closedTabs.popLast() else { return }
+        let wasOpen = tabs.contains { $0.shows(closed.url) }
+        await open(closed.url)
+        guard !wasOpen, selected.shows(closed.url) else { return }
+        selected.mode = closed.mode == .diff ? .tree : closed.mode
+        if let settings = closed.settings { selected.log?.settings = settings }
+    }
+
+    public func reopenPreviousFiles() async {
+        guard let session else { return }
+        await open(session.takePreviousFiles())
+    }
+
+    private func saveSession() {
+        session?.save(tabs.compactMap(\.fileURL), of: ObjectIdentifier(self))
     }
 
     public func open(_ urls: [URL]) async {
@@ -60,6 +98,7 @@ public final class DocumentTabs {
         let previous = selected
         let target = previous.isBlank || previous.shows(url) ? previous : add()
         await target.open(url)
+        if target.fileURL != nil { saveSession() }
         guard target !== previous, target.isBlank else { return }
         let wasSelected = selected === target
         close(target, returningTo: previous)
