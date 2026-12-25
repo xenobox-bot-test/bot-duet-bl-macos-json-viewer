@@ -382,21 +382,37 @@ public final class DocumentModel: Identifiable {
         do {
             guard let content = try await load(url)?.content else { return }
             defer { ReplacedContent(content).releaseInBackground() }
-            guard let source = comparisonSource else { return }
-            let (other, diff) = try await Task.detached {
-                guard let other = content.comparisonSource?.root else {
-                    throw ComparisonError.unreadable(content.error)
-                }
-                return (other, JSONDiff(left: source.root, right: other))
-            }.value
-            comparison?.releaseInBackground()
-            comparison = Comparison(title: url.lastPathComponent, other: other, diff: diff)
-            isComparisonStale = false
-            mode = .diff
-            fileError = nil
+            await compare(with: content.comparisonSource, named: url.lastPathComponent, error: content.error)
         } catch {
             fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
         }
+    }
+
+    func compare(with model: DocumentModel) async {
+        await model.waitForParse()
+        await compare(with: model.comparisonSource, named: model.title, error: model.error)
+    }
+
+    func compare(withPasted text: String?) async {
+        let content = await Task.detached { ParsedContent(text: text ?? "") }.value
+        await compare(with: content.comparisonSource, named: "Clipboard", error: content.error)
+    }
+
+    private func compare(with other: ComparisonSource?, named title: String, error: JSONParseError?) async {
+        guard let source = comparisonSource else { return }
+        guard let other else {
+            fileError = "\(title): \(ComparisonError.unreadable(error).localizedDescription)"
+            return
+        }
+        let (root, diff) = await Task.detached {
+            let root = other.root
+            return (root, JSONDiff(left: source.root, right: root))
+        }.value
+        comparison?.releaseInBackground()
+        comparison = Comparison(title: title, other: root, diff: diff)
+        isComparisonStale = false
+        mode = .diff
+        fileError = nil
     }
 
     public func merge(with url: URL) async {

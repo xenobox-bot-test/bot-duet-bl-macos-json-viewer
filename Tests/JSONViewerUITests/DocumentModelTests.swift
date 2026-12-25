@@ -123,6 +123,27 @@ final class DocumentModelTests: XCTestCase {
         XCTAssertEqual(model.comparison?.diff.changes.count, 0)
     }
 
+    func testComparesWithOtherTabsAndClipboard() async throws {
+        let tabs = DocumentTabs()
+        await tabs.open([
+            try temporaryFile("old.json", Data(#"{"a":1}"#.utf8)),
+            try temporaryFile("new.json", Data(#"{"a":2}"#.utf8))
+        ])
+        let (old, new) = (tabs.tabs[0], tabs.tabs[1])
+        tabs.add()
+        XCTAssertEqual(tabs.comparable(with: old).map(\.title), ["new.json"])
+        await old.compare(with: new)
+        XCTAssertEqual(old.mode, .diff)
+        XCTAssertEqual(old.comparison?.title, "new.json")
+        XCTAssertEqual(old.comparison?.diff.changes.map(\.location.description), ["$.a"])
+        await old.compare(withPasted: #"{"a":1,"b":3}"#)
+        XCTAssertEqual(old.comparison?.title, "Clipboard")
+        XCTAssertEqual(old.comparison?.diff.changes.map(\.location.description), ["$.b"])
+        await old.compare(withPasted: nil)
+        XCTAssertEqual(old.fileError, "Clipboard: There is nothing in it to compare")
+        XCTAssertEqual(old.comparison?.diff.changes.count, 1)
+    }
+
     func testReportsUnreadableComparison() async throws {
         let model = DocumentModel(text: "[1]")
         await model.compare(with: try temporaryFile("broken.json", Data("[1,".utf8)))
@@ -130,7 +151,7 @@ final class DocumentModelTests: XCTestCase {
         XCTAssertEqual(model.mode, .tree)
         XCTAssertEqual(model.fileError, "broken.json: 1:4 Unexpected end of input")
         await model.compare(with: try temporaryFile("empty.json", Data()))
-        XCTAssertEqual(model.fileError, "empty.json: The file is empty")
+        XCTAssertEqual(model.fileError, "empty.json: There is nothing in it to compare")
     }
 
     func testDroppedFileReplacesDocumentOutsideDiff() async throws {

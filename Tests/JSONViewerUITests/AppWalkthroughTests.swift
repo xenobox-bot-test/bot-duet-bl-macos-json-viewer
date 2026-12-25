@@ -175,6 +175,24 @@ final class AppWalkthroughTests: XCTestCase {
         }
     }
 
+    func testComparesWithAnotherTab() throws {
+        try openLogFromEmptyWindow()
+        try press([kAXMenuBarItemRole], "File")
+        try press([kAXMenuItemRole], "Open Recent")
+        try press([kAXMenuItemRole], "access.log")
+        try wait("window of access.log") { app.windowTitles.contains("access.log") }
+        try press([kAXRadioButtonRole], "Diff")
+        let menu = try find([kAXMenuButtonRole, kAXPopUpButtonRole], "Compare With")
+        _ = app.press(menu)
+        var item: AXUIElement?
+        try wait("server.log in the menu") {
+            item = app.element([kAXMenuItemRole], named: "server.log", in: menu)
+            return item != nil
+        }
+        _ = app.press(try XCTUnwrap(item))
+        _ = try find([kAXStaticTextRole], "Compared with server.log")
+    }
+
     func testSavesEditedTextFromKeyboard() throws {
         try openLogFromEmptyWindow()
         try press([kAXRadioButtonRole], "Raw")

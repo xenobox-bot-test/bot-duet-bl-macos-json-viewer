@@ -82,7 +82,7 @@ enum ComparisonError: LocalizedError {
         case .unreadable(let error?):
             return error.localizedDescription
         case .unreadable(nil):
-            return "The file is empty"
+            return "There is nothing in it to compare"
         }
     }
 }
