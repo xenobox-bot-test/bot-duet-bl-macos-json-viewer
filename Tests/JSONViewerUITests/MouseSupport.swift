@@ -91,6 +91,7 @@ struct Keyboard: Sendable {
     static let oKey: CGKeyCode = 31
     static let rKey: CGKeyCode = 15
     static let gKey: CGKeyCode = 5
+    static let zKey: CGKeyCode = 6
     static let downArrowKey: CGKeyCode = 125
 
     static func press(_ key: CGKeyCode, with flags: CGEventFlags = []) {

@@ -222,6 +222,30 @@ final class AppWalkthroughTests: XCTestCase {
         _ = try find([kAXStaticTextRole], "name: \"second\"")
     }
 
+    func testEditsValueInTree() throws {
+        let file = folder.appendingPathComponent("user.json")
+        try Data("{\n  \"name\": \"first\", \"age\": 31\n}\n".utf8).write(to: file)
+        Keyboard.press(Keyboard.oKey, with: .maskCommand)
+        _ = try find([kAXButtonRole], "Cancel")
+        goTo(file)
+        Keyboard.press(Keyboard.returnKey)
+        try waitForOnlyWindow(titled: "user.json")
+        _ = try find([kAXStaticTextRole], "name: \"first\"")
+        let row = try XCTUnwrap(app.frame(ofItemNamed: "name: \"first\"", in: app.application))
+        DoubleClick(at: CGPoint(x: row.minX + 20, y: row.midY)).start()
+        _ = try find([kAXTextFieldRole], "\"first\"")
+        EventPump.run(for: 0.3)
+        Keyboard.press(0, with: .maskCommand)
+        Keyboard.type("second name")
+        Keyboard.press(Keyboard.returnKey)
+        _ = try find([kAXStaticTextRole], "name: \"second name\"")
+        Keyboard.press(Keyboard.sKey, with: .maskCommand)
+        try wait("saved file") { (try? String(contentsOf: file, encoding: .utf8))?.contains("second name") == true }
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "{\n  \"name\": \"second name\", \"age\": 31\n}\n")
+        Keyboard.press(Keyboard.zKey, with: .maskCommand)
+        _ = try find([kAXStaticTextRole], "name: \"first\"")
+    }
+
     func testOffersToReloadChangedFile() throws {
         try openLogFromEmptyWindow()
         let file = folder.appendingPathComponent("server.log")

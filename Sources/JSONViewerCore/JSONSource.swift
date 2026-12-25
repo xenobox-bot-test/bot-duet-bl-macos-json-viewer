@@ -1,4 +1,21 @@
+import Foundation
+
 public enum JSONSource {
+    public static func value(from input: String) -> String? {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if (try? JSONParser().parse(trimmed)) != nil { return trimmed }
+        guard let first = trimmed.first, !"{[\"".contains(first) else { return nil }
+        return JSONFormatter.quoted(trimmed)
+    }
+
+    public static func utf8Range(of path: TreePath, in text: String) -> Range<Int>? {
+        var text = text
+        return text.withUTF8 { bytes in
+            var scanner = SourceScanner(bytes: bytes)
+            return scanner.range(of: path)
+        }
+    }
+
     public static func utf16Range(of path: TreePath, in text: String) -> Range<Int>? {
         var text = text
         return text.withUTF8 { bytes in

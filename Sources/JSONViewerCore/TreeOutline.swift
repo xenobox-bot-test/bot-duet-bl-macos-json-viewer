@@ -26,6 +26,15 @@ public struct TreeRow: Identifiable, Hashable, Sendable {
         id.count
     }
 
+    public var isContainer: Bool {
+        switch kind {
+        case .array, .object:
+            return true
+        case .null, .bool, .number, .string:
+            return false
+        }
+    }
+
     public var isExpandable: Bool {
         switch kind {
         case .array(let count), .object(let count):

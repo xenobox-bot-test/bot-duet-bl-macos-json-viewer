@@ -30,6 +30,17 @@ final class JSONSourceTests: XCTestCase {
         }
     }
 
+    func testReadsTypedValues() {
+        XCTAssertEqual(JSONSource.value(from: " 1.50 "), "1.50")
+        XCTAssertEqual(JSONSource.value(from: "null"), "null")
+        XCTAssertEqual(JSONSource.value(from: "[1, 2]"), "[1, 2]")
+        XCTAssertEqual(JSONSource.value(from: "it's \"done\""), "\"it's \\\"done\\\"\"")
+        XCTAssertEqual(JSONSource.value(from: "007"), "\"007\"")
+        XCTAssertNil(JSONSource.value(from: "{\"a\":"))
+        XCTAssertNil(JSONSource.value(from: "\"open"))
+        XCTAssertNil(JSONSource.value(from: "  "))
+    }
+
     func testReportsMissingPlaces() {
         XCTAssertNil(source(of: [2], in: "[1,2]"))
         XCTAssertNil(source(of: [0], in: "[ ]"))
