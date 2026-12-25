@@ -6,12 +6,15 @@ struct TreeSearchBar: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            TextField("Search keys and values", text: $tree.searchText)
+            TextField("Search or $.path", text: $tree.searchText)
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 140, maxWidth: 240)
                 .focused($isFocused)
                 .onSubmit { tree.selectNextMatch() }
-            if !tree.searchText.isEmpty {
+                .help("Text finds keys and values. A JSONPath such as $.items[?(@.price > 10)] finds places.")
+            if let error = tree.searchError {
+                FilterErrorIcon(message: error.message, help: "\(error.message) at character \(error.position + 1)")
+            } else if !tree.searchText.isEmpty {
                 Text(tree.searchSummary)
                     .font(.callout)
                     .monospacedDigit()
@@ -24,6 +27,13 @@ struct TreeSearchBar: View {
             Button("Next Match", systemImage: "chevron.down", action: tree.selectNextMatch)
                 .keyboardShortcut("g", modifiers: .command)
                 .disabled(tree.matches.isEmpty)
+            if tree.isPathSearch {
+                Button("Copy Results", systemImage: "doc.on.doc") {
+                    Task { Clipboard.copy(await tree.matchesText()) }
+                }
+                .disabled(tree.matches.isEmpty)
+                .help("Copy the values found as a JSON list")
+            }
         }
         .labelStyle(.iconOnly)
         .background {

@@ -1,3 +1,4 @@
+import Foundation
 import JSONViewerCore
 import Observation
 
@@ -9,6 +10,7 @@ public final class TreeModel {
     public private(set) var outlineRevision = 0
     public private(set) var matches: [TreePath] = []
     public private(set) var currentMatch: Int?
+    public private(set) var searchError: JSONPathError?
 
     public var searchText = "" {
         didSet {
@@ -27,6 +29,22 @@ public final class TreeModel {
 
     public var selectedLocation: JSONLocation? {
         selection.flatMap { outline.location(of: $0) }
+    }
+
+    public var isPathSearch: Bool {
+        searchText.hasPrefix("$")
+    }
+
+    var highlightedText: String {
+        isPathSearch ? "" : searchText
+    }
+
+    public func matchesText() async -> String {
+        let root = outline.root
+        let paths = matches
+        return await Task.detached {
+            JSONFormatter().string(from: .array(paths.compactMap { root.value(at: $0) }))
+        }.value
     }
 
     public var searchSummary: String {
@@ -99,14 +117,35 @@ public final class TreeModel {
 
     private func scheduleSearch() {
         searchTask?.cancel()
-        let search = TreeSearch(query: searchText)
+        let find: @Sendable (JSONValue) -> [TreePath]
+        do {
+            if isPathSearch {
+                find = try TreeModel.pathSearch(searchText)
+            } else {
+                let search = TreeSearch(query: searchText)
+                find = { search.paths(in: $0) }
+            }
+            searchError = nil
+        } catch {
+            searchError = error as? JSONPathError
+            matches = []
+            currentMatch = nil
+            return
+        }
         let root = outline.root
         searchTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(80))
             guard !Task.isCancelled else { return }
-            let paths = await Task.detached { search.paths(in: root) }.value
+            let paths = await Task.detached { find(root) }.value
             guard !Task.isCancelled else { return }
             self?.show(paths)
+        }
+    }
+
+    private static func pathSearch(_ text: String) throws -> @Sendable (JSONValue) -> [TreePath] {
+        let query = try JSONPathQuery(text.trimmingCharacters(in: .whitespaces))
+        return { root in
+            query.evaluate(root, limit: TreeSearch.defaultLimit).compactMap { $0.location.path(in: root) }
         }
     }
 

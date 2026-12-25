@@ -28,12 +28,12 @@ public struct JSONPathQuery: Hashable, Sendable {
         segments = try parser.parseQuery()
     }
 
-    public func evaluate(_ root: JSONValue) -> [JSONMatch] {
-        PathEvaluator(root: root).matches(for: segments, from: JSONMatch(location: .root, value: root))
+    public func evaluate(_ root: JSONValue, limit: Int = .max) -> [JSONMatch] {
+        PathEvaluator(root: root).matches(for: segments, from: JSONMatch(location: .root, value: root), limit: limit)
     }
 
     public func hasMatch(in root: JSONValue) -> Bool {
-        !evaluate(root).isEmpty
+        !evaluate(root, limit: 1).isEmpty
     }
 }
 
