@@ -8,6 +8,7 @@ struct LogTableView: NSViewRepresentable {
     let selection: LogEntry.ID?
     let keyword: String
     let columns: [LogField]
+    let showsGaps: Bool
     let marks: Set<LogEntry.ID>
     let revealRequest: Int
     let isFollowing: Bool
@@ -21,7 +22,7 @@ struct LogTableView: NSViewRepresentable {
         tableView.style = .fullWidth
         tableView.allowsMultipleSelection = true
         tableView.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
-        for column in Column.allCases where column != .file {
+        for column in Column.allCases where !column.isOptional {
             tableView.addTableColumn(column.makeTableColumn())
         }
         let menu = NSMenu()
@@ -57,6 +58,7 @@ struct LogTableView: NSViewRepresentable {
         case file = "File"
         case level = "Level"
         case time = "Time"
+        case gap = "Gap"
         case message = "Message"
 
         var identifier: NSUserInterfaceItemIdentifier {
@@ -73,9 +75,15 @@ struct LogTableView: NSViewRepresentable {
                 return 76
             case .time:
                 return 180
+            case .gap:
+                return 80
             case .message:
                 return 480
             }
+        }
+
+        var isOptional: Bool {
+            self == .file || self == .gap
         }
 
         @MainActor
@@ -101,6 +109,7 @@ struct LogTableView: NSViewRepresentable {
         static let maximumMessageLength = 500
         static let immediateCopyLimit = 10_000
         static let fieldWidth: CGFloat = 120
+        static let longGapSeconds = 1.0
 
         weak var tableView: NSTableView?
         var textSize = TextSize.standard
@@ -134,8 +143,9 @@ struct LogTableView: NSViewRepresentable {
             defer { isUpdating = false }
             let rows = log.visibleEntries.count
             let changedColumns = showColumns(columns, in: tableView)
-            let changedFileColumn = showFileColumn(!log.sourceNames.isEmpty, in: tableView)
-            if needsReload || changedColumns || changedFileColumn {
+            let changedFileColumn = show(.file, !log.sourceNames.isEmpty, after: .line, in: tableView)
+            let changedGapColumn = show(.gap, log.showsGaps, after: .time, in: tableView)
+            if needsReload || changedColumns || changedFileColumn || changedGapColumn {
                 tableView.reloadData()
             } else if !isCurrent, let changedRow = log.changedRow {
                 let replaced = changedRow..<max(changedRow, min(displayedRows, rows))
@@ -186,17 +196,17 @@ struct LogTableView: NSViewRepresentable {
             )
         }
 
-        private func showFileColumn(_ isShown: Bool, in tableView: NSTableView) -> Bool {
-            let shownColumn = tableView.tableColumn(withIdentifier: Column.file.identifier)
+        private func show(_ column: Column, _ isShown: Bool, after previous: Column, in tableView: NSTableView) -> Bool {
+            let shownColumn = tableView.tableColumn(withIdentifier: column.identifier)
             guard isShown != (shownColumn != nil) else { return false }
             if let shownColumn {
                 tableView.removeTableColumn(shownColumn)
             } else {
-                let fileColumn = Column.file.makeTableColumn()
-                fileColumn.width *= textScale
-                tableView.addTableColumn(fileColumn)
-                let line = tableView.column(withIdentifier: Column.line.identifier)
-                tableView.moveColumn(tableView.numberOfColumns - 1, toColumn: line + 1)
+                let tableColumn = column.makeTableColumn()
+                tableColumn.width *= textScale
+                tableView.addTableColumn(tableColumn)
+                let position = tableView.column(withIdentifier: previous.identifier)
+                tableView.moveColumn(tableView.numberOfColumns - 1, toColumn: position + 1)
             }
             return true
         }
@@ -242,7 +252,7 @@ struct LogTableView: NSViewRepresentable {
             let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView
                 ?? NSTableCellView.label(identifier: identifier)
             if let column = Column(rawValue: identifier.rawValue) {
-                cell.textField?.attributedStringValue = text(for: column, of: entry)
+                cell.textField?.attributedStringValue = text(for: column, of: entry, at: row)
             } else {
                 cell.textField?.attributedStringValue = highlighted(fields[identifier]?.text(in: entry) ?? "")
             }
@@ -334,7 +344,7 @@ struct LogTableView: NSViewRepresentable {
             }
         }
 
-        private func text(for column: Column, of entry: LogEntry) -> NSAttributedString {
+        private func text(for column: Column, of entry: LogEntry, at row: Int) -> NSAttributedString {
             switch column {
             case .line:
                 let isMarked = log.marks.contains(entry.id)
@@ -355,6 +365,13 @@ struct LogTableView: NSViewRepresentable {
                 )
             case .time:
                 return styled(entry.timestamp ?? "", .systemFont(ofSize: textSize), .secondaryLabelColor)
+            case .gap:
+                let gap = self.entry(at: row - 1).flatMap { LogGap(from: $0, to: entry) }
+                return styled(
+                    gap?.description ?? "",
+                    .monospacedDigitSystemFont(ofSize: textSize, weight: .regular),
+                    (gap?.seconds ?? 0) >= Self.longGapSeconds ? .systemOrange : .secondaryLabelColor
+                )
             case .message:
                 return highlighted(entry.message)
             }
