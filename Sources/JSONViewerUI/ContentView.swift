@@ -10,6 +10,7 @@ public struct ContentView: View {
     private let savedFilters: SavedFilters
     @State private var isChoosingFile = false
     @State private var isChoosingComparison = false
+    @State private var isChoosingMerge = false
     @State private var isDropTarget = false
 
     public init(model: DocumentModel, savedFilters: SavedFilters? = nil) {
@@ -71,7 +72,7 @@ public struct ContentView: View {
 
     private func chooseExportFile() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = LogExport.fileName(for: model.fileURL?.lastPathComponent)
+        panel.nameFieldStringValue = model.exportName
         panel.canCreateDirectories = true
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
@@ -123,6 +124,18 @@ public struct ContentView: View {
                 .toggleStyle(.button)
                 .keyboardShortcut("l", modifiers: .command)
                 .help("Show new lines as they are written to the file")
+            }
+            if model.log != nil {
+                Button("Merge With…", systemImage: "arrow.triangle.merge") { isChoosingMerge = true }
+                    .labelStyle(.iconOnly)
+                    .help("Add the lines of another log in order of time")
+                    .fileImporter(
+                        isPresented: $isChoosingMerge,
+                        allowedContentTypes: Self.readableTypes
+                    ) { result in
+                        guard case .success(let url) = result else { return }
+                        Task { await model.merge(with: url) }
+                    }
             }
             Button("Expand All", systemImage: "arrow.up.left.and.arrow.down.right", action: { model.activeTree?.expandAll() })
                 .disabled(model.activeTree == nil)

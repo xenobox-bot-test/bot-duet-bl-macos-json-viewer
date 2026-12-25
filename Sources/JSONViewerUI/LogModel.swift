@@ -14,6 +14,7 @@ public final class LogModel {
     public private(set) var timeError: LogTimeRange.Failure?
     public private(set) var tree: TreeModel?
     public private(set) var timeline: LogTimeline?
+    public internal(set) var sourceNames: [String] = []
 
     public var showsTimeline = false {
         didSet {
@@ -163,6 +164,15 @@ public final class LogModel {
 
     public func hideAllColumns() {
         columns = []
+    }
+
+    func takeSettings(from other: LogModel) {
+        levels = other.levels
+        keyword = other.keyword
+        conditionText = other.conditionText
+        startTime = other.startTime
+        endTime = other.endTime
+        columns = other.columns
     }
 
     public func toggle(_ level: LogLevel) {

@@ -90,6 +90,12 @@ final class EnginePerformanceTests: XCTestCase {
         }
         XCTAssertEqual(timeline?.bars.map(\.lines), [LargeInput.recordCount / 10 * 9])
         XCTAssertLessThan(timelineSeconds, 0.1)
+        let (merged, mergeSeconds) = try Measurement.seconds("merge two plain text logs") {
+            try LogMerge(entries, with: entries, source: 1).entries
+        }
+        XCTAssertEqual(merged.count, 2 * LargeInput.recordCount)
+        XCTAssertEqual(merged.reduce(0) { $0 + $1.source }, LargeInput.recordCount)
+        XCTAssertLessThan(mergeSeconds, 0.3)
         let expected = (0..<LargeInput.recordCount).filter { String($0 % 1_000).hasPrefix("1") }.count
         for (from, to) in [("20:00:00.1", "20:00:00.1"), ("2026-12-24 20:00:00.1", "20:00:00.1")] {
             let range = try LogTimeRange(from: from, to: to)
