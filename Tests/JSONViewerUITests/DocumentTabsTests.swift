@@ -202,6 +202,12 @@ final class DocumentTabsTests: XCTestCase {
         return view?.subviews.lazy.compactMap { self.textView(in: $0) }.first
     }
 
+    private func firstVisibleLine(of view: NSTextView) throws -> String {
+        let index = view.characterIndexForInsertion(at: NSPoint(x: 10, y: view.visibleRect.minY + 5))
+        let text = view.string as NSString
+        return text.substring(with: text.lineRange(for: NSRange(location: index, length: 0)))
+    }
+
     private func checkPlaceInText(mode: ViewMode, lines: Int) async throws {
         let tabs = DocumentTabs()
         let text = "[\n" + (1...lines).map { "\($0)" }.joined(separator: ",\n") + "\n]"
@@ -214,15 +220,18 @@ final class DocumentTabsTests: XCTestCase {
         EventPump.run(for: 5) { firstView.string.hasSuffix("]") }
         firstView.scroll(NSPoint(x: 0, y: 3_000))
         EventPump.run(for: 0.3)
-        XCTAssertEqual(firstView.visibleRect.minY, 3_000, accuracy: 1)
+        let place = firstView.visibleRect.minY
+        let line = try firstVisibleLine(of: firstView)
+        XCTAssertGreaterThan(place, 1_000)
         tabs.selectNext()
         EventPump.run(for: 0.3)
         XCTAssertEqual(try XCTUnwrap(textView(in: window.contentView)).visibleRect.minY, 0, accuracy: 1)
         tabs.selectNext()
         let secondView = { self.textView(in: window.contentView) }
-        EventPump.run(for: 5) { (secondView()?.visibleRect.minY ?? 0) > 2_999 }
+        EventPump.run(for: 5) { (secondView()?.visibleRect.minY ?? 0) > 1_000 }
+        EventPump.run(for: 0.3)
         XCTAssertFalse(secondView() === firstView)
-        XCTAssertEqual(try XCTUnwrap(secondView()).visibleRect.minY, 3_000, accuracy: 1)
+        XCTAssertEqual(try firstVisibleLine(of: try XCTUnwrap(secondView())), line, "place \(place)")
     }
 
     func testKeepsPlaceInText() async throws {
