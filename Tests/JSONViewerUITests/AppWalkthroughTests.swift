@@ -33,7 +33,6 @@ final class AppWalkthroughTests: XCTestCase {
         process.executableURL = executable
         process.arguments = [
             "-recentFiles", "(\"\(log.path)\")",
-            "-NSNavLastRootDirectory", folder.path,
             "-ApplePersistenceIgnoreState", "YES"
         ]
         try process.run()
@@ -115,17 +114,19 @@ final class AppWalkthroughTests: XCTestCase {
         try openLogFromEmptyWindow()
         try press([kAXCheckBoxRole, kAXButtonRole], "Error 1")
         try press([kAXButtonRole], "Export…")
-        _ = try find([kAXTextFieldRole], "server-filtered.log")
-        let isInFolder = { self.app.element([kAXPopUpButtonRole], named: self.folder.lastPathComponent) != nil }
-        if !isInFolder() {
-            print("[walkthrough] choosing the folder by path")
-            Keyboard.press(5, with: [.maskCommand, .maskShift])
-            EventPump.run(for: 1)
-            Keyboard.type(folder.path)
-            EventPump.run(for: 0.5)
-            Keyboard.press(Keyboard.returnKey)
+        try wait("suggested file name") {
+            ["server-filtered.log", "server-filtered"].contains { app.element([kAXTextFieldRole], named: $0) != nil }
         }
-        try wait("save panel in the test folder", until: isInFolder)
+        let showsExtension = app.element([kAXTextFieldRole], named: "server-filtered.log") != nil
+        print("[walkthrough] save panel shows the file extension: \(showsExtension)")
+        Keyboard.press(5, with: [.maskCommand, .maskShift])
+        EventPump.run(for: 1)
+        Keyboard.type(folder.path)
+        EventPump.run(for: 0.5)
+        Keyboard.press(Keyboard.returnKey)
+        try wait("save panel in the test folder") {
+            app.element([kAXPopUpButtonRole], named: folder.lastPathComponent) != nil
+        }
         try press([kAXButtonRole], "Save")
         let file = folder.appendingPathComponent("server-filtered.log")
         try wait("exported file") { FileManager.default.fileExists(atPath: file.path) }

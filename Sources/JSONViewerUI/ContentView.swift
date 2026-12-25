@@ -73,6 +73,7 @@ public struct ContentView: View {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = LogExport.fileName(for: model.fileURL?.lastPathComponent)
         panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
             Task { await model.exportLog(to: url) }
