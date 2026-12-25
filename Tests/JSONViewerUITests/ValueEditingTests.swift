@@ -50,6 +50,39 @@ final class ValueEditingTests: XCTestCase {
         XCTAssertFalse(model.isEdited)
     }
 
+    func testRenamesKeys() async throws {
+        let model = DocumentModel(text: "{\"a\\n\": 1, \"b\" : [2]}")
+        let undoManager = UndoManager()
+        let found = await model.draft(at: [0], part: .key)
+        var draft = try XCTUnwrap(found)
+        XCTAssertEqual(draft.source, "a\n")
+        draft.source = "b"
+        await model.apply(draft, undoManager: undoManager)
+        XCTAssertEqual(model.fileError, "\(draft.place): the object already has the key \"b\"")
+        XCTAssertFalse(undoManager.canUndo)
+        draft.source = "the \"name\""
+        await model.apply(draft, undoManager: undoManager)
+        await model.waitForParse()
+        XCTAssertEqual(model.text, "{\"the \\\"name\\\"\": 1, \"b\" : [2]}")
+        XCTAssertEqual(undoManager.undoActionName, "Rename Key")
+        let index = await model.draft(at: [1, 0], part: .key)
+        XCTAssertNil(index)
+    }
+
+    func testRemovesAndDuplicatesItems() async throws {
+        let text = "{\n  \"list\": [1, {\"a\": 2}],\n  \"last\": null\n}"
+        let model = DocumentModel(text: text)
+        let undoManager = UndoManager()
+        await model.duplicateItem(at: [0, 1], undoManager: undoManager)
+        XCTAssertEqual(model.text, "{\n  \"list\": [1, {\"a\": 2}, {\"a\": 2}],\n  \"last\": null\n}")
+        await model.waitForParse()
+        await model.removeItem(at: [1], undoManager: undoManager)
+        XCTAssertEqual(model.text, "{\n  \"list\": [1, {\"a\": 2}, {\"a\": 2}]\n}")
+        await model.waitForParse()
+        XCTAssertEqual(model.jsonValue?.childCount, 1)
+        XCTAssertEqual(undoManager.undoActionName, "Delete Item")
+    }
+
     func testOffersEditingOnlyForJSON() async {
         let log = DocumentModel(text: "20:00:01 INFO one\n20:00:02 INFO two\n")
         XCTAssertFalse(log.canShowInRaw)

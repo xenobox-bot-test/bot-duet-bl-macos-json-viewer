@@ -41,6 +41,30 @@ final class JSONSourceTests: XCTestCase {
         XCTAssertNil(JSONSource.value(from: "  "))
     }
 
+    private func removing(_ path: TreePath, from text: String) -> String? {
+        JSONSource.item(at: path, in: text).map { item in
+            JSONSource.text(in: 0..<item.removal.lowerBound, of: text)
+                + JSONSource.text(in: item.removal.upperBound..<text.utf8.count, of: text)
+        }
+    }
+
+    func testFindsItemsWithTheirSeparators() throws {
+        XCTAssertEqual(removing([0], from: "[1, 2, 3]"), "[2, 3]")
+        XCTAssertEqual(removing([1], from: "[1, 2, 3]"), "[1, 3]")
+        XCTAssertEqual(removing([2], from: "[1, 2 , 3 ]"), "[1, 2 ]")
+        XCTAssertEqual(removing([0], from: "[ 1 ]"), "[  ]")
+        XCTAssertEqual(removing([1, 0], from: "{\"가\":1,\n \"나\" : {\"b\":[], \"c\":2}}"), "{\"가\":1,\n \"나\" : {\"c\":2}}")
+        XCTAssertNil(removing([], from: "[1]"))
+        XCTAssertNil(removing([3], from: "[1]"))
+        let text = "{\"a\": 1,\n  \"b\" : 2}"
+        let first = try XCTUnwrap(JSONSource.item(at: [0], in: text))
+        XCTAssertEqual(JSONSource.text(in: first.separator, of: text), "\n  ")
+        XCTAssertEqual(JSONSource.text(in: first.whole, of: text), "\"a\": 1")
+        let second = try XCTUnwrap(JSONSource.item(at: [1], in: text))
+        XCTAssertEqual(second.key.map { JSONSource.text(in: $0, of: text) }, "\"b\"")
+        XCTAssertEqual(JSONSource.text(in: second.whole, of: text), "\"b\" : 2")
+    }
+
     func testReportsMissingPlaces() {
         XCTAssertNil(source(of: [2], in: "[1,2]"))
         XCTAssertNil(source(of: [0], in: "[ ]"))
