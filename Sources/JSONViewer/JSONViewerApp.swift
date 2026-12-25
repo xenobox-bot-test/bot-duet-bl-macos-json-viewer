@@ -3,6 +3,10 @@ import JSONViewerUI
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSWindow.allowsAutomaticWindowTabbing = false
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
@@ -23,15 +27,17 @@ struct JSONViewerApp: App {
                 .frame(minWidth: 640, minHeight: 420)
         }
         .commands {
+            TabCommands()
             RecentFileCommands(recentFiles: .shared)
         }
     }
 }
 
 struct DocumentWindow: View {
-    @State private var model = DocumentModel(recentFiles: .shared)
+    @State private var tabs = DocumentTabs(recentFiles: .shared)
 
     var body: some View {
-        ContentView(model: model)
+        DocumentTabsView(tabs: tabs)
+            .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
     }
 }

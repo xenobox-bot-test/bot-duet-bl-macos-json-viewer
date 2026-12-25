@@ -47,11 +47,18 @@ struct TreeTableView: NSViewRepresentable {
         tableView.dataSource = coordinator
         tableView.delegate = coordinator
         coordinator.tableView = tableView
-        let scrollView = NSScrollView()
+        let scrollView = PlaceKeepingScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
+        if let place = model.scrollPlace, place.isValid(revision: model.outlineRevision, selection: model.selection) {
+            scrollView.restore(place)
+        }
         return scrollView
+    }
+
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.keepPlace(of: scrollView)
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
@@ -110,6 +117,14 @@ struct TreeTableView: NSViewRepresentable {
             displayedMatches = model.matches
             displayedMatch = model.currentMatch
             showSelection(in: tableView, isCentered: isNewMatch && model.currentMatch != nil)
+        }
+
+        func keepPlace(of scrollView: NSScrollView) {
+            model.scrollPlace = ScrollPlace(
+                origin: scrollView.contentView.bounds.origin,
+                revision: displayedRevision,
+                selection: model.selection
+            )
         }
 
         func numberOfRows(in tableView: NSTableView) -> Int {

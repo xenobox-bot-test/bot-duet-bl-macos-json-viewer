@@ -9,6 +9,7 @@ final class AppWalkthroughTests: XCTestCase {
 
     private var app = AppInspector(processIdentifier: 0)
     private var folder = URL(fileURLWithPath: "/")
+    private var process = Process()
 
     override func setUp() async throws {
         try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post key events")
@@ -25,14 +26,17 @@ final class AppWalkthroughTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let log = folder.appendingPathComponent("server.log")
         try Data(Self.logText.utf8).write(to: log)
+        let otherLog = folder.appendingPathComponent("access.log")
+        try Data("20:00:01 INFO GET /\n".utf8).write(to: otherLog)
 
         let executable = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("JSONViewer")
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: executable.path), executable.path)
         let settings = UserDefaults.standard.persistentDomain(forName: Self.defaultsDomain)
-        let process = Process()
+        process = Process()
+        let process = process
         process.executableURL = executable
         process.arguments = [
-            "-recentFiles", "(\"\(log.path)\")",
+            "-recentFiles", "(\"\(log.path)\", \"\(otherLog.path)\")",
             "-ApplePersistenceIgnoreState", "YES"
         ]
         try process.run()
@@ -54,6 +58,8 @@ final class AppWalkthroughTests: XCTestCase {
     private func wait(_ name: String, for seconds: Double = 10, until isDone: () -> Bool) throws {
         EventPump.run(for: seconds, until: isDone)
         guard !isDone() else { return }
+        let end = process.isRunning ? "running" : "ended with \(process.terminationReason.rawValue) \(process.terminationStatus)"
+        print("[walkthrough] app is \(end)")
         print("[walkthrough] no \(name) in:\n\(app.outline(of: app.application))")
         throw Missing(name: name)
     }
@@ -110,6 +116,59 @@ final class AppWalkthroughTests: XCTestCase {
         try press([kAXMenuItemRole], "Open Recent")
         try press([kAXMenuItemRole], "server.log")
         try wait("window of server.log") { app.windowTitles.contains("server.log") }
+    }
+
+    private func waitForOnlyWindow(titled title: String) throws {
+        try wait("only window \(title)") { app.windowTitles == [title] }
+    }
+
+    func testMovesBetweenTabsWithKeys() throws {
+        try openLogFromEmptyWindow()
+        try press([kAXMenuBarItemRole], "File")
+        try press([kAXMenuItemRole], "Open Recent")
+        try press([kAXMenuItemRole], "access.log")
+        try waitForOnlyWindow(titled: "access.log")
+        _ = try find([kAXButtonRole], "Close server.log")
+        let menu = try find([kAXMenuBarItemRole], "File")
+        let closingItems = app.outline(of: menu).split(separator: "\n").filter { $0.contains("Close") }
+        XCTAssertEqual(closingItems.count, 2, closingItems.joined(separator: "\n"))
+        Keyboard.press(Keyboard.tabKey, with: .maskControl)
+        try waitForOnlyWindow(titled: "server.log")
+        Keyboard.press(Keyboard.wKey, with: .maskCommand)
+        try waitForOnlyWindow(titled: "access.log")
+        XCTAssertNil(app.element([kAXButtonRole], named: "Close access.log"))
+        Keyboard.press(Keyboard.tKey, with: .maskCommand)
+        try waitForOnlyWindow(titled: "JSON Viewer")
+        try press([kAXButtonRole], "access.log")
+        try waitForOnlyWindow(titled: "access.log")
+        Keyboard.press(Keyboard.wKey, with: .maskCommand)
+        try wait("last tab") { app.element([kAXButtonRole], named: "Close New Tab") == nil }
+        try waitForOnlyWindow(titled: "JSON Viewer")
+        Keyboard.press(Keyboard.wKey, with: .maskCommand)
+        try wait("end of the app") { !process.isRunning }
+        XCTAssertEqual(process.terminationStatus, 0)
+    }
+
+    func testOpensFilesSentByFinderInTabs() throws {
+        try openLogFromEmptyWindow()
+        let files = NSAppleEventDescriptor.list()
+        files.insert(NSAppleEventDescriptor(fileURL: folder.appendingPathComponent("access.log")), at: 1)
+        let event = NSAppleEventDescriptor(
+            eventClass: AEEventClass(kCoreEventClass),
+            eventID: AEEventID(kAEOpenDocuments),
+            targetDescriptor: NSAppleEventDescriptor(processIdentifier: process.processIdentifier),
+            returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID)
+        )
+        event.setParam(files, forKeyword: AEKeyword(keyDirectObject))
+        do {
+            _ = try event.sendEvent(options: [.waitForReply], timeout: 10)
+        } catch {
+            print("[walkthrough] open event failed: \(error)")
+            throw XCTSkip("This Mac does not allow tests to send files to the app")
+        }
+        try waitForOnlyWindow(titled: "access.log")
+        _ = try find([kAXButtonRole], "Close server.log")
     }
 
     func testNamesAndReusesFilter() throws {

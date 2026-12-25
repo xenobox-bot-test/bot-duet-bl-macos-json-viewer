@@ -1,0 +1,166 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import JSONViewerUI
+
+@MainActor
+final class DocumentTabsTests: XCTestCase {
+    private var window: NSWindow?
+
+    override func tearDown() async throws {
+        window?.close()
+    }
+
+    private func file(_ name: String, _ text: String, in folderName: String = "logs") throws -> URL {
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let folder = parent.appendingPathComponent(folderName)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: parent) }
+        let url = folder.appendingPathComponent(name)
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+
+    private func titles(_ tabs: DocumentTabs) -> [String] {
+        tabs.tabs.map { tabs.title(of: $0) }
+    }
+
+    func testOpensFilesInTheirOwnTabs() async throws {
+        let tabs = DocumentTabs()
+        XCTAssertEqual(titles(tabs), ["New Tab"])
+        let first = try file("a.json", "[1]")
+        let second = try file("b.log", "INFO ready\n")
+        await tabs.open([first, second])
+        XCTAssertEqual(titles(tabs), ["a.json", "b.log"])
+        XCTAssertEqual(tabs.selected.fileURL, second)
+        await tabs.open(first)
+        XCTAssertEqual(tabs.tabs.count, 2)
+        XCTAssertEqual(tabs.selected.fileURL, first)
+        try Data("[1,2]".utf8).write(to: first)
+        await tabs.open(first)
+        XCTAssertEqual(tabs.tabs.count, 2)
+        XCTAssertEqual(tabs.selected.text, "[1,2]")
+    }
+
+    func testKeepsPastedTextInItsTab() async throws {
+        let tabs = DocumentTabs()
+        tabs.selected.text = "[1]"
+        await tabs.open(try file("a.json", "[2]"))
+        XCTAssertEqual(titles(tabs), ["Untitled", "a.json"])
+        XCTAssertEqual(tabs.tabs.first?.text, "[1]")
+    }
+
+    func testNamesFoldersOfFilesWithTheSameName() async throws {
+        let tabs = DocumentTabs()
+        await tabs.open([
+            try file("server.log", "INFO a\n", in: "api"), try file("server.log", "INFO b\n", in: "web"),
+            try file("c.json", "[]")
+        ])
+        XCTAssertEqual(titles(tabs), ["api/server.log", "web/server.log", "c.json"])
+    }
+
+    func testReturnsToTheTabWhenOpeningFails() async throws {
+        let tabs = DocumentTabs()
+        let first = try file("a.json", "[1]")
+        await tabs.open(first)
+        await tabs.open(first.deletingLastPathComponent().appendingPathComponent("missing.json"))
+        XCTAssertEqual(titles(tabs), ["a.json"])
+        XCTAssertEqual(tabs.selected.fileURL, first)
+        XCTAssertEqual(tabs.selected.fileError?.hasPrefix("missing.json:"), true)
+    }
+
+    func testClosesTabs() async throws {
+        let tabs = DocumentTabs()
+        await tabs.open([
+            try file("a.log", "INFO a\n"), try file("b.log", "INFO b\n"), try file("c.log", "INFO c\n")
+        ])
+        let models = tabs.tabs
+        models[1].startFollowing()
+        tabs.select(models[1])
+        tabs.close(models[1])
+        XCTAssertFalse(models[1].isFollowing)
+        XCTAssertTrue(models[1].isBlank)
+        XCTAssertTrue(tabs.selected === models[2])
+        tabs.close(models[2])
+        XCTAssertTrue(tabs.selected === models[0])
+        tabs.close(models[0])
+        XCTAssertEqual(titles(tabs), ["a.log"])
+    }
+
+    func testMovesBetweenTabs() {
+        let tabs = DocumentTabs()
+        tabs.add()
+        tabs.add()
+        tabs.selectNext()
+        XCTAssertTrue(tabs.selected === tabs.tabs[0])
+        tabs.selectPrevious()
+        XCTAssertTrue(tabs.selected === tabs.tabs[2])
+        tabs.selectPrevious()
+        XCTAssertTrue(tabs.selected === tabs.tabs[1])
+    }
+
+    func testDropsCompareInDiffAndOpenElsewhere() async throws {
+        let tabs = DocumentTabs()
+        let files = [try file("a.json", "[1]"), try file("b.json", "[2]")]
+        await tabs.openDropped(files)
+        XCTAssertEqual(titles(tabs), ["a.json", "b.json"])
+        tabs.selected.mode = .diff
+        await tabs.openDropped([files[0]])
+        XCTAssertEqual(tabs.tabs.count, 2)
+        XCTAssertEqual(tabs.selected.comparison?.diff.changes.count, 1)
+    }
+
+    private func table(in view: NSView?) -> NSTableView? {
+        if let table = view as? NSTableView { return table }
+        return view?.subviews.lazy.compactMap { self.table(in: $0) }.first
+    }
+
+    private func show(_ tabs: DocumentTabs) -> NSWindow {
+        _ = NSApplication.shared
+        let size = NSSize(width: 820, height: 420)
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: 100, y: 120), size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(
+            rootView: DocumentTabsView(tabs: tabs).frame(width: size.width, height: size.height)
+        )
+        self.window = window
+        window.orderFrontRegardless()
+        EventPump.run(for: 0.4)
+        return window
+    }
+
+    private func checkPlace(_ name: String, _ text: String) async throws {
+        let tabs = DocumentTabs()
+        await tabs.open([try file(name, text), try file("other.json", "[1,2,3]")])
+        tabs.select(tabs.tabs[0])
+        let window = show(tabs)
+        let rows = 500
+        let firstTable = try XCTUnwrap(table(in: window.contentView))
+        XCTAssertGreaterThanOrEqual(firstTable.numberOfRows, rows)
+        firstTable.scroll(firstTable.rect(ofRow: 300).origin)
+        EventPump.run(for: 0.2)
+        let place = firstTable.rows(in: firstTable.visibleRect)
+        XCTAssertGreaterThan(place.location, 250)
+        tabs.selectNext()
+        EventPump.run(for: 0.3)
+        XCTAssertLessThan(try XCTUnwrap(table(in: window.contentView)).numberOfRows, 10)
+        tabs.selectNext()
+        EventPump.run(for: 0.3)
+        let secondTable = try XCTUnwrap(table(in: window.contentView))
+        XCTAssertFalse(secondTable === firstTable)
+        XCTAssertEqual(secondTable.rows(in: secondTable.visibleRect), place)
+    }
+
+    func testKeepsPlaceInLog() async throws {
+        try await checkPlace("a.log", (1...500).map { "INFO line \($0)\n" }.joined())
+    }
+
+    func testKeepsPlaceInTree() async throws {
+        try await checkPlace("a.json", "[" + (1...500).map(String.init).joined(separator: ",") + "]")
+    }
+}

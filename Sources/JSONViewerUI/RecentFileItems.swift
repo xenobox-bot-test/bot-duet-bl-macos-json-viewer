@@ -38,7 +38,7 @@ struct RecentFileList: View {
 
 public struct RecentFileCommands: Commands {
     private let recentFiles: RecentFiles
-    @FocusedValue(DocumentModel.self) private var model: DocumentModel?
+    @FocusedValue(DocumentTabs.self) private var tabs: DocumentTabs?
 
     public init(recentFiles: RecentFiles) {
         self.recentFiles = recentFiles
@@ -48,11 +48,11 @@ public struct RecentFileCommands: Commands {
         CommandGroup(after: .newItem) {
             Menu("Open Recent") {
                 RecentFileItems(recentFiles: recentFiles) { url in
-                    guard let model else { return }
-                    Task { await model.open(url) }
+                    guard let tabs else { return }
+                    Task { await tabs.open(url) }
                 }
             }
-            .disabled(model == nil || recentFiles.urls.isEmpty)
+            .disabled(tabs == nil || recentFiles.urls.isEmpty)
         }
     }
 }

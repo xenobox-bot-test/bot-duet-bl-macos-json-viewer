@@ -178,6 +178,15 @@ final class SnapshotTests: XCTestCase {
         try render(ContentView(model: model), name: "log-group-lines")
     }
 
+    func testRendersTabs() throws {
+        let tabs = DocumentTabs()
+        tabs.selected.text = sample
+        tabs.add().text = "20:00:01 INFO ready"
+        tabs.add()
+        tabs.selectPrevious()
+        try render(DocumentTabsView(tabs: tabs), name: "tabs")
+    }
+
     func testRendersMergedLogs() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

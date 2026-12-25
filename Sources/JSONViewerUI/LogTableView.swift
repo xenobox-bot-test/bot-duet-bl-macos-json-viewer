@@ -30,12 +30,19 @@ struct LogTableView: NSViewRepresentable {
         tableView.dataSource = context.coordinator
         tableView.delegate = context.coordinator
         context.coordinator.tableView = tableView
-        let scrollView = NSScrollView()
+        let scrollView = PlaceKeepingScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
+        if let place = log.scrollPlace, place.isValid(revision: log.listRevision, selection: log.selection) {
+            scrollView.restore(place)
+        }
         return scrollView
+    }
+
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.keepPlace(of: scrollView)
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
@@ -137,6 +144,14 @@ struct LogTableView: NSViewRepresentable {
             if isFollowing, log.selection == nil, rows > 0, startsFollowing || !isCurrent {
                 tableView.scrollRowToVisible(rows - 1)
             }
+        }
+
+        func keepPlace(of scrollView: NSScrollView) {
+            log.scrollPlace = ScrollPlace(
+                origin: scrollView.contentView.bounds.origin,
+                revision: displayedRevision,
+                selection: log.selection
+            )
         }
 
         private func showFileColumn(_ isShown: Bool, in tableView: NSTableView) -> Bool {

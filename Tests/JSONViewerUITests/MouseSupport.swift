@@ -77,6 +77,9 @@ struct RightClick: Sendable {
 struct Keyboard: Sendable {
     static let returnKey: CGKeyCode = 36
     static let escapeKey: CGKeyCode = 53
+    static let tabKey: CGKeyCode = 48
+    static let wKey: CGKeyCode = 13
+    static let tKey: CGKeyCode = 17
 
     static func press(_ key: CGKeyCode, with flags: CGEventFlags = []) {
         for isDown in [true, false] {

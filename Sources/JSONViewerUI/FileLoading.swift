@@ -59,7 +59,7 @@ public final class FileLoading {
     public let name: String
     public internal(set) var fraction = 0.0
 
-    @ObservationIgnored private let url: URL
+    @ObservationIgnored let url: URL
     @ObservationIgnored private var isCancelled = false
     @ObservationIgnored private var task: Task<LoadedFile, Error>?
 

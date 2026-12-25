@@ -31,6 +31,10 @@ final class OpeningPerformanceTests: XCTestCase {
     }
 
     private func showWindow(_ model: DocumentModel) -> NSWindow {
+        showWindow(ContentView(model: model))
+    }
+
+    private func showWindow(_ view: some View) -> NSWindow {
         _ = NSApplication.shared
         let size = NSSize(width: 900, height: 600)
         let window = NSWindow(
@@ -41,7 +45,7 @@ final class OpeningPerformanceTests: XCTestCase {
         )
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(
-            rootView: ContentView(model: model).frame(width: size.width, height: size.height)
+            rootView: view.frame(width: size.width, height: size.height)
         )
         window.orderFrontRegardless()
         return window
@@ -209,6 +213,30 @@ final class OpeningPerformanceTests: XCTestCase {
             try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies)),
             with: try file("other.log", Array(repeating: edited(LargeInput.lines), count: Self.copies))
         )
+    }
+
+    func testMovesBetweenHugeTabsWithoutStalling() async throws {
+        let tabs = DocumentTabs()
+        await tabs.open([
+            try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies)), try documentFile()
+        ])
+        XCTAssertEqual(tabs.tabs.count, 2)
+        let window = showWindow(DocumentTabsView(tabs: tabs))
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(500))
+        let moving = StallMonitor()
+        for _ in 0..<4 {
+            tabs.selectNext()
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        let movingStall = await moving.stop()
+        let closing = StallMonitor()
+        tabs.close(tabs.selected)
+        try await Task.sleep(for: .milliseconds(1_500))
+        let closingStall = await closing.stop()
+        Measurement.report("move between huge tabs", "longest stall \(movingStall), when closing \(closingStall)")
+        XCTAssertLessThan(movingStall, .seconds(Self.longestStall))
+        XCTAssertLessThan(closingStall, .seconds(Self.longestStall))
     }
 
     func testCancelStopsQuickly() async throws {
