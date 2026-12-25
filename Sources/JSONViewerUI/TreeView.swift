@@ -6,13 +6,19 @@ struct TreeView: View {
     let model: TreeModel
 
     var body: some View {
-        TreeTableView(
-            model: model,
-            revision: model.outlineRevision,
-            selection: model.selection,
-            matches: model.matches,
-            currentMatch: model.currentMatch
-        )
+        VStack(spacing: 0) {
+            TreeTableView(
+                model: model,
+                revision: model.outlineRevision,
+                selection: model.selection,
+                matches: model.matches,
+                currentMatch: model.currentMatch
+            )
+            if let decoded = model.selectedValue.flatMap({ DecodedValue($0) }) {
+                Divider()
+                DecodedValueView(decoded: decoded)
+            }
+        }
     }
 }
 
