@@ -116,6 +116,35 @@ final class ArrayTableTests: XCTestCase {
         XCTAssertGreaterThan(NSMaxRange(rows) - tree.selectedRow, 3)
     }
 
+    func testKeepsSortingAndFilterWhenTheTextChanges() async throws {
+        let model = DocumentModel(text: text)
+        let table = try await show(model)
+        table.sortDescriptors = [try XCTUnwrap(table.tableColumns[2].sortDescriptorPrototype)]
+        await model.table?.waitForTable()
+        model.table?.filterText = "0"
+        await model.table?.waitForTable()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(column(2, of: table), ["30", "100"])
+        model.text = text.replacingOccurrences(of: "\"age\":7", with: "\"age\":20")
+        await model.waitForParse()
+        await model.table?.waitForTable()
+        EventPump.run(for: 0.4)
+        let reloaded = try XCTUnwrap(self.table(in: window?.contentView))
+        XCTAssertEqual(column(2, of: reloaded), ["20", "30", "100"])
+        XCTAssertEqual(reloaded.sortDescriptors.first?.key, reloaded.tableColumns[2].identifier.rawValue)
+        XCTAssertEqual(model.table?.filterText, "0")
+        XCTAssertEqual(model.table?.columnSummary?.numbers.sum, 150)
+        model.text = "{"
+        await model.waitForParse()
+        XCTAssertNil(model.table)
+        model.text = "{\"users\":[{\"name\":\"a0\"},{\"name\":\"b\"}]}"
+        await model.waitForParse()
+        await model.table?.waitForTable()
+        XCTAssertEqual(model.table?.filterText, "0")
+        XCTAssertNil(model.table?.sorting)
+        XCTAssertEqual(model.table?.rowCount, 1)
+    }
+
     func testFollowsTheDocument() async throws {
         let model = DocumentModel(text: "{\"a\":1}")
         XCTAssertNil(model.table)

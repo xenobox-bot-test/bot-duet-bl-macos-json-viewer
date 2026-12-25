@@ -154,10 +154,20 @@ struct ArrayTableView: NSViewRepresentable {
             isUpdating = true
             defer { isUpdating = false }
             if table.columns != displayedColumns { showColumns(of: table, in: tableView) }
-            if model.sorting == nil { tableView.sortDescriptors = [] }
+            showSorting(in: tableView)
             tableView.deselectAll(nil)
             tableView.reloadData()
             tableView.scrollRowToVisible(0)
+        }
+
+        private func showSorting(in tableView: NSTableView) {
+            guard let sorting = model.sorting else {
+                tableView.sortDescriptors = []
+                return
+            }
+            guard let key = columns.first(where: { $0.value == sorting.column })?.key.rawValue,
+                  tableView.sortDescriptors.first?.key != key else { return }
+            tableView.sortDescriptors = [NSSortDescriptor(key: key, ascending: sorting.ascending)]
         }
 
         private func showColumns(of table: JSONTable, in tableView: NSTableView) {
