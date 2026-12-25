@@ -134,11 +134,16 @@ public final class DocumentModel: Identifiable {
     public private(set) var isEdited = false
     public private(set) var isCompressed = false
     public private(set) var isChangedOnDisk = false
+    public private(set) var isOutdated = false
     public private(set) var saveError: String?
 
     private var mergedURLs: [URL?] = []
     private var isExactText = true
-    @ObservationIgnored private var stamp: FileStamp?
+    @ObservationIgnored private var stamp: FileStamp? {
+        didSet { isOutdated = false }
+    }
+    @ObservationIgnored private var newerStamp: FileStamp?
+    @ObservationIgnored private var dismissedStamp: FileStamp?
 
     @ObservationIgnored private var followTask: Task<Void, Never>?
     @ObservationIgnored private var format = ViewerDocument.Format.automatic
@@ -244,6 +249,19 @@ public final class DocumentModel: Identifiable {
         }
     }
 
+    func checkFile() async {
+        guard let fileURL, loading == nil, !isFollowing, let stamp else { return }
+        let current = await Task.detached { FileStamp(fileURL) }.value
+        guard fileURL == self.fileURL, stamp == self.stamp, loading == nil, !isFollowing else { return }
+        newerStamp = current
+        isOutdated = current != nil && current != stamp && current != dismissedStamp
+    }
+
+    func dismissOutdated() {
+        dismissedStamp = newerStamp
+        isOutdated = false
+    }
+
     public var canReload: Bool {
         (fileURL ?? webURL) != nil && mergedURLs.isEmpty && loading == nil && !isEdited
     }
@@ -344,6 +362,7 @@ public final class DocumentModel: Identifiable {
     public func startFollowing(interval: Duration = .milliseconds(500)) {
         guard canFollow, !isFollowing, let fileURL else { return }
         isFollowing = true
+        isOutdated = false
         followTask = Task { [weak self] in
             var follower = LogFollower(url: fileURL)
             while !Task.isCancelled {
@@ -371,6 +390,7 @@ public final class DocumentModel: Identifiable {
         isFollowing = false
         followTask?.cancel()
         followTask = nil
+        stamp = fileURL.flatMap(FileStamp.init)
     }
 
     func show(_ update: LogUpdate) {
