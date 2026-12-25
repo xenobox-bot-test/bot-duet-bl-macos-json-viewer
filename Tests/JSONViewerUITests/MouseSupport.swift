@@ -73,3 +73,30 @@ struct RightClick: Sendable {
         }
     }
 }
+
+struct Keyboard: Sendable {
+    static let returnKey: CGKeyCode = 36
+    static let escapeKey: CGKeyCode = 53
+
+    static func press(_ key: CGKeyCode, with flags: CGEventFlags = []) {
+        for isDown in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: isDown)
+            event?.flags = flags
+            event?.post(tap: .cghidEventTap)
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+    }
+
+    static func type(_ text: String) {
+        for character in text {
+            let units = Array(String(character).utf16)
+            for isDown in [true, false] {
+                let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: isDown)
+                event?.flags = []
+                event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+                event?.post(tap: .cghidEventTap)
+            }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+    }
+}
