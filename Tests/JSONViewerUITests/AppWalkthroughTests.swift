@@ -222,6 +222,15 @@ final class AppWalkthroughTests: XCTestCase {
         _ = try find([kAXStaticTextRole], "name: \"second\"")
     }
 
+    func testOffersToReloadChangedFile() throws {
+        try openLogFromEmptyWindow()
+        let file = folder.appendingPathComponent("server.log")
+        try Data((Self.logText + "20:00:04 WARN late\n").utf8).write(to: file)
+        try press([kAXButtonRole], "Reload")
+        _ = try find([kAXStaticTextRole], "WARN late")
+        XCTAssertNil(app.element([kAXButtonRole], named: "Reload"))
+    }
+
     func testSavesEditedTextFromKeyboard() throws {
         try openLogFromEmptyWindow()
         try press([kAXRadioButtonRole], "Raw")

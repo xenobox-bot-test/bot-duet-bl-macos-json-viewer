@@ -113,6 +113,55 @@ final class SavingTests: XCTestCase {
         XCTAssertTrue(UnsavedChanges.models.isEmpty)
     }
 
+    func testNoticesFileChangedByAnotherProgram() async throws {
+        let url = try file("a.json", Data("[1]".utf8))
+        let model = DocumentModel()
+        await model.open(url)
+        await model.checkFile()
+        XCTAssertFalse(model.isOutdated)
+        try Data("[1, 2]".utf8).write(to: url)
+        await model.checkFile()
+        XCTAssertTrue(model.isOutdated)
+        await model.reload()
+        XCTAssertFalse(model.isOutdated)
+        XCTAssertEqual(model.text, "[1, 2]")
+        try Data("[1, 2, 3]".utf8).write(to: url)
+        await model.checkFile()
+        model.dismissOutdated()
+        await model.checkFile()
+        XCTAssertFalse(model.isOutdated)
+        try Data("[1, 2, 3, 4]".utf8).write(to: url)
+        await model.checkFile()
+        XCTAssertTrue(model.isOutdated)
+        model.text = "[5]"
+        XCTAssertFalse(model.canReload)
+        await model.save(to: url)
+        await model.checkFile()
+        XCTAssertFalse(model.isOutdated)
+        try FileManager.default.removeItem(at: url)
+        await model.checkFile()
+        XCTAssertFalse(model.isOutdated)
+    }
+
+    func testSavesTextEditedAfterFollowing() async throws {
+        let url = try file("a.log", Data("20:00:01 INFO a\n".utf8))
+        let model = DocumentModel()
+        await model.open(url)
+        model.startFollowing(interval: .milliseconds(20))
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("20:00:02 INFO b\n".utf8))
+        try handle.close()
+        for _ in 0..<200 where model.log?.entries.count != 2 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(model.log?.entries.count, 2)
+        await model.checkFile()
+        XCTAssertFalse(model.isOutdated)
+        model.text += "20:00:03 INFO c\n"
+        await model.save()
+        XCTAssertFalse(model.isChangedOnDisk)
+        XCTAssertEqual(try text(of: url), model.text)
+    }
+
     func testReportsFailure() async throws {
         let model = DocumentModel(text: "[1]")
         await model.save(to: URL(fileURLWithPath: "/missing-folder/a.json"))

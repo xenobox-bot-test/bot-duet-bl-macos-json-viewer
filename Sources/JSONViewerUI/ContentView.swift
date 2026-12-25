@@ -4,6 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 public struct ContentView: View {
+    private static let fileCheckInterval = Duration.seconds(2)
     private static let readableTypes: [UTType] = [.json, .log, .text, .data]
 
     @Bindable private var model: DocumentModel
@@ -26,6 +27,10 @@ public struct ContentView: View {
         VStack(spacing: 0) {
             header
             Divider()
+            if model.isOutdated {
+                OutdatedBanner(model: model)
+                Divider()
+            }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
@@ -48,6 +53,12 @@ public struct ContentView: View {
         .navigationTitle(model.title)
         .navigationSubtitle(model.isEdited ? "Edited" : "")
         .modifier(SavingAlerts(model: model, tabs: tabs))
+        .task(id: model.fileURL) {
+            while !Task.isCancelled {
+                await model.checkFile()
+                try? await Task.sleep(for: Self.fileCheckInterval)
+            }
+        }
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             openDropped(files)
