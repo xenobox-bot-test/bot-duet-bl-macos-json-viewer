@@ -56,8 +56,12 @@ final class AppWalkthroughTests: XCTestCase {
     }
 
     private func wait(_ name: String, for seconds: Double = 10, until isDone: () -> Bool) throws {
-        EventPump.run(for: seconds, until: isDone)
-        guard !isDone() else { return }
+        var hasSeen = false
+        EventPump.run(for: seconds) {
+            hasSeen = hasSeen || isDone()
+            return hasSeen
+        }
+        guard !hasSeen else { return }
         let end = process.isRunning ? "running" : "ended with \(process.terminationReason.rawValue) \(process.terminationStatus)"
         print("[walkthrough] app is \(end)")
         print("[walkthrough] no \(name) in:\n\(app.outline(of: app.application))")
