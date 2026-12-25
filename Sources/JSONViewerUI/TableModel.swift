@@ -41,6 +41,10 @@ final class TableModel {
         order?.count ?? table?.elements.count ?? 0
     }
 
+    var isEmpty: Bool {
+        revision < 1 || rowCount == 0
+    }
+
     var summary: String {
         guard let table else { return "" }
         let shown = revision >= 0 && rowCount < table.elements.count ? "\(rowCount) of " : ""
@@ -110,9 +114,13 @@ final class TableModel {
     }
 
     func csv(rows: [Int]? = nil) async -> String {
+        await text(as: .csv, rows: rows)
+    }
+
+    func text(as format: JSONTable.TextFormat, rows: [Int]? = nil) async -> String {
         guard let table else { return "" }
         let elements = rows.map { $0.compactMap(element(at:)) } ?? order ?? Array(table.elements.indices)
-        return await Task.detached { table.csv(rows: elements) }.value
+        return await Task.detached { table.text(rows: elements, as: format) }.value
     }
 
     func path(ofRow row: Int) -> TreePath? {

@@ -77,7 +77,7 @@ public struct ContentView: View {
             Text(model.fileError ?? "")
         }
         .alert(
-            "Cannot export the log",
+            "Cannot export",
             isPresented: Binding(get: { model.exportError != nil }, set: { _ in model.dismissExportError() })
         ) {
             Button("OK", role: .cancel) {}
@@ -91,14 +91,22 @@ public struct ContentView: View {
         return { model.showInTree(at: $0) }
     }
 
-    private func chooseExportFile() {
+    private func chooseLogExportFile() {
+        chooseExportFile(named: model.exportName) { await model.exportLog(to: $0) }
+    }
+
+    private func chooseTableExportFile() {
+        chooseExportFile(named: model.tableExportName) { await model.exportTable(to: $0) }
+    }
+
+    private func chooseExportFile(named name: String, export: @escaping @MainActor (URL) async -> Void) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = model.exportName
+        panel.nameFieldStringValue = name
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
-            Task { await model.exportLog(to: url) }
+            Task { await export(url) }
         }
     }
 
@@ -257,10 +265,10 @@ public struct ContentView: View {
                 log: log,
                 savedFilters: savedFilters,
                 isFollowing: model.isFollowing,
-                onExport: chooseExportFile
+                onExport: chooseLogExportFile
             )
         } else if model.mode == .table, let table = model.table {
-            ArrayTablePane(model: table, onShowInTree: model.showInTree)
+            ArrayTablePane(model: table, onShowInTree: model.showInTree, onExport: chooseTableExportFile)
         } else if let tree = model.tree {
             TreeView(model: tree)
         } else if let error = model.error {

@@ -48,6 +48,26 @@ final class LogExportTests: XCTestCase {
         }
     }
 
+    func testSavesTheRowsShownInTheTable() async throws {
+        let folder = try makeFolder()
+        let source = folder.appendingPathComponent("users.csv")
+        try Data("name,age\n민수,31\n지우,27\n서연,40\n".utf8).write(to: source)
+        let model = DocumentModel()
+        await model.open(source)
+        let table = try XCTUnwrap(model.table)
+        await table.waitForTable()
+        XCTAssertEqual(model.tableExportName, "users-table.csv")
+        table.sort(TableModel.Sorting(column: try XCTUnwrap(table.table?.columns.last), ascending: true))
+        table.filterText = "3"
+        await table.waitForTable()
+        let target = folder.appendingPathComponent(model.tableExportName)
+        await model.exportTable(to: target)
+        XCTAssertNil(model.exportError)
+        XCTAssertEqual(try Data(contentsOf: target), Data("\u{FEFF}name,age\r\n민수,31\r\n".utf8))
+        await model.exportTable(to: source)
+        XCTAssertNotNil(model.exportError)
+    }
+
     func testReportsWhenTheFileCannotBeWritten() async throws {
         let folder = try makeFolder()
         let (model, _) = try await openLog(in: folder)

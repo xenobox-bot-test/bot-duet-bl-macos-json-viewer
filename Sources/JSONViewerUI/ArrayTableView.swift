@@ -5,6 +5,7 @@ import SwiftUI
 struct ArrayTablePane: View {
     @Bindable var model: TableModel
     let onShowInTree: (TreePath) -> Void
+    let onExport: () -> Void
     @FocusState private var isFilterFocused: Bool
 
     var body: some View {
@@ -61,10 +62,21 @@ struct ArrayTablePane: View {
                         .opacity(0)
                         .accessibilityHidden(true)
                 }
-            Button("Copy as CSV", systemImage: "doc.on.doc") {
-                Task { Clipboard.copy(await model.csv()) }
+            Menu("Copy Rows", systemImage: "doc.on.doc") {
+                ForEach(JSONTable.TextFormat.allCases) { format in
+                    Button("Copy as \(format.rawValue)") {
+                        Task { Clipboard.copy(await model.text(as: format)) }
+                    }
+                }
             }
-            .help("Copy the rows shown as comma-separated values")
+            .fixedSize()
+            .disabled(model.isEmpty)
+            .help("Copy the rows shown")
+            Button("Export as CSV…", systemImage: "square.and.arrow.up", action: onExport)
+                .labelStyle(.iconOnly)
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(model.isEmpty)
+                .help("Save the rows shown to a CSV file")
         }
         .controlSize(.small)
         .padding(8)
