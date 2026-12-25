@@ -9,7 +9,7 @@ final class AppWalkthroughTests: XCTestCase {
 
     private var app = AppInspector(processIdentifier: 0)
     private var folder = URL(fileURLWithPath: "/")
-    private var processIdentifier: pid_t = 0
+    private var process = Process()
 
     override func setUp() async throws {
         try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post key events")
@@ -32,7 +32,8 @@ final class AppWalkthroughTests: XCTestCase {
         let executable = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("JSONViewer")
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: executable.path), executable.path)
         let settings = UserDefaults.standard.persistentDomain(forName: Self.defaultsDomain)
-        let process = Process()
+        process = Process()
+        let process = process
         process.executableURL = executable
         process.arguments = [
             "-recentFiles", "(\"\(log.path)\", \"\(otherLog.path)\")",
@@ -49,7 +50,6 @@ final class AppWalkthroughTests: XCTestCase {
             }
         }
         app = AppInspector(processIdentifier: process.processIdentifier)
-        processIdentifier = process.processIdentifier
         try wait("window") { !app.windowTitles.isEmpty }
         app.bringToFront()
         EventPump.run(for: 0.5)
@@ -58,6 +58,8 @@ final class AppWalkthroughTests: XCTestCase {
     private func wait(_ name: String, for seconds: Double = 10, until isDone: () -> Bool) throws {
         EventPump.run(for: seconds, until: isDone)
         guard !isDone() else { return }
+        let end = process.isRunning ? "running" : "ended with \(process.terminationReason.rawValue) \(process.terminationStatus)"
+        print("[walkthrough] app is \(end)")
         print("[walkthrough] no \(name) in:\n\(app.outline(of: app.application))")
         throw Missing(name: name)
     }
@@ -127,6 +129,9 @@ final class AppWalkthroughTests: XCTestCase {
         try press([kAXMenuItemRole], "access.log")
         try waitForOnlyWindow(titled: "access.log")
         _ = try find([kAXButtonRole], "Close server.log")
+        let menu = try find([kAXMenuBarItemRole], "File")
+        let closingItems = app.outline(of: menu).split(separator: "\n").filter { $0.contains("Close") }
+        XCTAssertEqual(closingItems.count, 2, closingItems.joined(separator: "\n"))
         Keyboard.press(Keyboard.tabKey, with: .maskControl)
         try waitForOnlyWindow(titled: "server.log")
         Keyboard.press(Keyboard.wKey, with: .maskCommand)
@@ -136,6 +141,12 @@ final class AppWalkthroughTests: XCTestCase {
         try waitForOnlyWindow(titled: "JSON Viewer")
         try press([kAXButtonRole], "access.log")
         try waitForOnlyWindow(titled: "access.log")
+        Keyboard.press(Keyboard.wKey, with: .maskCommand)
+        try wait("last tab") { app.element([kAXButtonRole], named: "Close New Tab") == nil }
+        try waitForOnlyWindow(titled: "JSON Viewer")
+        Keyboard.press(Keyboard.wKey, with: .maskCommand)
+        try wait("end of the app") { !process.isRunning }
+        XCTAssertEqual(process.terminationStatus, 0)
     }
 
     func testOpensFilesSentByFinderInTabs() throws {
@@ -145,7 +156,7 @@ final class AppWalkthroughTests: XCTestCase {
         let event = NSAppleEventDescriptor(
             eventClass: AEEventClass(kCoreEventClass),
             eventID: AEEventID(kAEOpenDocuments),
-            targetDescriptor: NSAppleEventDescriptor(processIdentifier: processIdentifier),
+            targetDescriptor: NSAppleEventDescriptor(processIdentifier: process.processIdentifier),
             returnID: AEReturnID(kAutoGenerateReturnID),
             transactionID: AETransactionID(kAnyTransactionID)
         )

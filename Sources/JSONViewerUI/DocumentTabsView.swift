@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 public struct DocumentTabsView: View {
@@ -72,7 +73,6 @@ struct DocumentTabItem: View {
                 .labelStyle(.iconOnly)
                 .imageScale(.small)
                 .foregroundStyle(.secondary)
-                .keyboardShortcut(isSelected ? KeyboardShortcut("w") : nil)
                 .help("Close Tab")
         }
         .buttonStyle(.plain)
@@ -101,6 +101,12 @@ public struct TabCommands: Commands {
                 .keyboardShortcut("t", modifiers: .command)
                 .disabled(tabs == nil)
         }
+        CommandGroup(replacing: .saveItem) {
+            Button("Close Tab", action: closeTab)
+                .keyboardShortcut("w", modifiers: .command)
+            Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+        }
         CommandGroup(before: .windowList) {
             Button("Show Previous Tab") { tabs?.selectPrevious() }
                 .keyboardShortcut(.tab, modifiers: [.control, .shift])
@@ -109,6 +115,14 @@ public struct TabCommands: Commands {
                 .keyboardShortcut(.tab, modifiers: .control)
                 .disabled(tabs == nil)
             Divider()
+        }
+    }
+
+    private func closeTab() {
+        if let tabs, tabs.tabs.count > 1 {
+            tabs.close(tabs.selected)
+        } else {
+            NSApp.keyWindow?.performClose(nil)
         }
     }
 }
