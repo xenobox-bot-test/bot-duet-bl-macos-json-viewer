@@ -157,6 +157,27 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 2)
     }
 
+    func testRendersLogGroups() async throws {
+        let lines = (0..<40).map { index -> String in
+            let kinds = [
+                "2026-12-24 20:00:\(10 + index) INFO GET /v1/items/\(index) 200 in \(index * 3)ms",
+                "2026-12-24 20:00:\(10 + index) ERROR payment \(index * 7) failed after \(index)ms",
+                "2026-12-24 20:00:\(10 + index) INFO GET /v1/orders/\(index) 200 in \(index * 5)ms"
+            ]
+            return kinds[index % 3]
+        }
+        let model = DocumentModel(text: lines.joined(separator: "\n"))
+        let log = try XCTUnwrap(model.log)
+        log.showsGroups = true
+        await log.waitForSummaries()
+        let view = try render(ContentView(model: model), name: "log-groups")
+        let table = try XCTUnwrap(descendant(NSTableView.self, of: view))
+        XCTAssertEqual(table.numberOfRows, 3)
+        log.showLines(of: try XCTUnwrap(log.groups.first))
+        await log.waitForFilter()
+        try render(ContentView(model: model), name: "log-group-lines")
+    }
+
     func testRendersMergedLogs() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -183,7 +204,7 @@ final class SnapshotTests: XCTestCase {
         let model = DocumentModel(text: lines.joined(separator: "\n"))
         let log = try XCTUnwrap(model.log)
         log.showsTimeline = true
-        await log.waitForTimeline()
+        await log.waitForSummaries()
         XCTAssertGreaterThan(log.timeline?.bars.count ?? 0, 16)
         try render(ContentView(model: model), name: "log-timeline")
     }

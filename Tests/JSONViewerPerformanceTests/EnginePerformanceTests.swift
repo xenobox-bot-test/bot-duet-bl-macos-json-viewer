@@ -90,6 +90,12 @@ final class EnginePerformanceTests: XCTestCase {
         }
         XCTAssertEqual(timeline?.bars.map(\.lines), [LargeInput.recordCount / 10 * 9])
         XCTAssertLessThan(timelineSeconds, 0.1)
+        let (grouping, groupSeconds) = Measurement.seconds("group plain text log") {
+            LogGrouping(entries: entries)
+        }
+        XCTAssertEqual(grouping.ranked.map(\.lines.count).reduce(0, +), LargeInput.recordCount / 10 * 9)
+        XCTAssertLessThan(grouping.count, 10)
+        XCTAssertLessThan(groupSeconds, 0.4)
         let (merged, mergeSeconds) = try Measurement.seconds("merge two plain text logs") {
             try LogMerge(entries, with: entries, source: 1).entries
         }

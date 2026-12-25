@@ -4,6 +4,8 @@ import Observation
 @MainActor
 @Observable
 public final class LogModel {
+    static let immediateGroupLimit = 2_000
+
     public private(set) var entries: [LogEntry] = []
     public private(set) var levelCounts: [LogLevel: Int] = [:]
     public private(set) var listRevision = 0
@@ -14,16 +16,36 @@ public final class LogModel {
     public private(set) var timeError: LogTimeRange.Failure?
     public private(set) var tree: TreeModel?
     public private(set) var timeline: LogTimeline?
+    public private(set) var groups: [LogGroup] = []
+    public private(set) var groupsRevision = 0
     public internal(set) var sourceNames: [String] = []
 
     public var showsTimeline = false {
         didSet {
             guard showsTimeline != oldValue else { return }
             if showsTimeline {
-                refreshTimeline()
+                refreshSummaries()
             } else {
                 timeline = nil
             }
+        }
+    }
+
+    public var showsGroups = false {
+        didSet {
+            guard showsGroups != oldValue else { return }
+            if showsGroups {
+                refreshSummaries()
+            } else {
+                show(LogGrouping())
+            }
+        }
+    }
+
+    public var pattern: LogPattern? {
+        didSet {
+            guard pattern != oldValue else { return }
+            scheduleFilter()
         }
     }
 
@@ -55,8 +77,9 @@ public final class LogModel {
     }
 
     @ObservationIgnored private var filterTask: Task<Void, Never>?
-    @ObservationIgnored private var timelineTask: Task<Void, Never>?
-    @ObservationIgnored private var isTimelineStale = false
+    @ObservationIgnored private var summaryTask: Task<Void, Never>?
+    @ObservationIgnored private var areSummariesStale = false
+    @ObservationIgnored private var grouping = LogGrouping()
     @ObservationIgnored private var changedLineDuringFilter: Int?
     @ObservationIgnored private(set) var changedRow: Int?
     @ObservationIgnored private var appliedFilter = LogFilter()
@@ -96,8 +119,9 @@ public final class LogModel {
         }
         let keptVisible = filteredEntries.map { LogModel.count(of: $0, before: firstLine) }
         let addedVisible = filteredEntries == nil ? newEntries : appliedFilter.apply(to: newEntries)
-        let updatesTimeline = showsTimeline && timelineTask == nil && kept > 0
-        let removedVisible = updatesTimeline ? Array(visibleEntries[(keptVisible ?? kept)...]) : []
+        let updatesSummaries = (showsTimeline || showsGroups) && summaryTask == nil && kept > 0
+            && grouping.count <= LogModel.immediateGroupLimit
+        let removedVisible = updatesSummaries ? Array(visibleEntries[(keptVisible ?? kept)...]) : []
         entries.removeSubrange(kept...)
         entries += newEntries
         if kept < LogField.sampleSize { fields = LogField.fields(in: entries) }
@@ -105,12 +129,10 @@ public final class LogModel {
             filteredEntries?.removeSubrange(keptVisible...)
             filteredEntries?.append(contentsOf: addedVisible)
         }
-        if !updatesTimeline {
-            refreshTimeline()
-        } else if timeline == nil {
-            timeline = LogTimeline(entries: addedVisible)
+        if updatesSummaries {
+            updateSummaries(removing: removedVisible, adding: addedVisible)
         } else {
-            timeline?.replace(removedVisible, with: addedVisible)
+            refreshSummaries()
         }
         changedLineDuringFilter = min(changedLineDuringFilter ?? firstLine, firstLine)
         changedRow = keptVisible ?? kept
@@ -172,6 +194,7 @@ public final class LogModel {
         conditionText = other.conditionText
         startTime = other.startTime
         endTime = other.endTime
+        pattern = other.pattern
         columns = other.columns
     }
 
@@ -206,25 +229,58 @@ public final class LogModel {
         endTime = ""
     }
 
-    public func waitForTimeline() async {
-        while let timelineTask {
-            await timelineTask.value
+    public func showLines(of group: LogGroup) {
+        pattern = group.pattern
+        showsGroups = false
+    }
+
+    public func waitForSummaries() async {
+        while let summaryTask {
+            await summaryTask.value
         }
     }
 
-    private func refreshTimeline() {
-        guard showsTimeline else { return }
-        isTimelineStale = true
-        guard timelineTask == nil else { return }
-        isTimelineStale = false
+    private func refreshSummaries() {
+        guard showsTimeline || showsGroups else { return }
+        areSummariesStale = true
+        guard summaryTask == nil else { return }
+        areSummariesStale = false
         let entries = visibleEntries
-        timelineTask = Task { [weak self] in
-            let timeline = await Task.detached { LogTimeline(entries: entries) }.value
+        let countsTime = showsTimeline
+        let countsGroups = showsGroups
+        summaryTask = Task { [weak self] in
+            let (timeline, grouping, ranked) = await Task.detached {
+                let timeline = countsTime ? LogTimeline(entries: entries) : nil
+                let grouping = LogGrouping(entries: countsGroups ? entries : [])
+                return (timeline, grouping, grouping.ranked)
+            }.value
             guard let self else { return }
-            timelineTask = nil
-            if showsTimeline { self.timeline = timeline }
-            if isTimelineStale { refreshTimeline() }
+            summaryTask = nil
+            if showsTimeline, countsTime { self.timeline = timeline }
+            if showsGroups, countsGroups { show(grouping, ranked: ranked) }
+            if areSummariesStale { refreshSummaries() }
         }
+    }
+
+    private func updateSummaries(removing removed: [LogEntry], adding added: [LogEntry]) {
+        if showsTimeline {
+            if timeline == nil {
+                timeline = LogTimeline(entries: added)
+            } else {
+                timeline?.replace(removed, with: added)
+            }
+        }
+        if showsGroups {
+            grouping.remove(removed)
+            grouping.add(added)
+            show(grouping)
+        }
+    }
+
+    private func show(_ grouping: LogGrouping, ranked: [LogGroup]? = nil) {
+        self.grouping = grouping
+        groups = ranked ?? grouping.ranked
+        groupsRevision += 1
     }
 
     public func waitForFilter() async {
@@ -233,7 +289,7 @@ public final class LogModel {
 
     private func scheduleFilter() {
         filterTask?.cancel()
-        var filter = LogFilter(levels: levels, keyword: keyword)
+        var filter = LogFilter(levels: levels, keyword: keyword, pattern: pattern)
         do {
             filter.condition = try LogFilter.Condition(conditionText)
             conditionError = nil
@@ -270,7 +326,7 @@ public final class LogModel {
         }
         changedRow = nil
         listRevision += 1
-        refreshTimeline()
+        refreshSummaries()
         if let selection, visibleRow(of: selection) == nil {
             self.selection = nil
         }

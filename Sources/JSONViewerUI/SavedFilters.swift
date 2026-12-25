@@ -100,5 +100,6 @@ extension LogModel {
         levels = []
         keyword = ""
         conditionText = ""
+        pattern = nil
     }
 }

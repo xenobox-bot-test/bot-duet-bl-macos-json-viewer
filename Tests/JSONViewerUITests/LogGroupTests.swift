@@ -1,0 +1,114 @@
+import AppKit
+import JSONViewerCore
+import SwiftUI
+import XCTest
+@testable import JSONViewerUI
+
+@MainActor
+final class LogGroupTests: XCTestCase {
+    private var window: NSWindow?
+
+    private let text = """
+    20:00:01 INFO ready
+    20:00:02 ERROR order 1 failed
+    20:00:03 ERROR order 22 failed
+    20:00:04 INFO done
+
+    """
+
+    override func tearDown() async throws {
+        window?.close()
+    }
+
+    private func makeModel() async throws -> (DocumentModel, LogModel) {
+        let model = DocumentModel(text: text)
+        let log = try XCTUnwrap(model.log)
+        XCTAssertTrue(log.groups.isEmpty)
+        log.showsGroups = true
+        await log.waitForSummaries()
+        return (model, log)
+    }
+
+    private func table(in view: NSView?) -> NSTableView? {
+        if let table = view as? NSTableView { return table }
+        return view?.subviews.lazy.compactMap { self.table(in: $0) }.first
+    }
+
+    private func showTable(_ model: DocumentModel) throws -> NSTableView {
+        NSApplication.shared.setActivationPolicy(.regular)
+        let size = NSSize(width: 820, height: 420)
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: 100, y: 120), size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(
+            rootView: ContentView(model: model).frame(width: size.width, height: size.height)
+        )
+        self.window = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        EventPump.run(for: 0.5)
+        return try XCTUnwrap(table(in: window.contentView))
+    }
+
+    private func text(_ table: NSTableView, row: Int) -> [String] {
+        (0..<table.numberOfColumns).map { column in
+            (table.view(atColumn: column, row: row, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue ?? ""
+        }
+    }
+
+    func testShowsGroupsAndTheirLatestLine() async throws {
+        let (model, log) = try await makeModel()
+        let table = try showTable(model)
+        XCTAssertEqual(table.tableColumns.map(\.title), ["Count", "Level", "First", "Last", "Message"])
+        XCTAssertEqual(table.numberOfRows, 3)
+        XCTAssertEqual(text(table, row: 0), ["2", "ERROR", "20:00:02", "20:00:03", "ERROR order # failed"])
+        table.selectRowIndexes([0], byExtendingSelection: false)
+        XCTAssertEqual(log.selection, 3)
+        XCTAssertNotNil(log.tree)
+    }
+
+    func testDoubleClickShowsLinesOfTheGroup() async throws {
+        try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post mouse events")
+        let (model, log) = try await makeModel()
+        let table = try showTable(model)
+        let area = table.rect(ofRow: 0)
+        let place = table.convert(NSPoint(x: area.minX + 300, y: area.midY), to: nil)
+        let screenPlace = try EventPump.screenPoint(try XCTUnwrap(window).convertPoint(toScreen: place))
+        for _ in 0..<2 where log.showsGroups {
+            DoubleClick(at: screenPlace).start()
+            EventPump.run(for: 2) { !log.showsGroups }
+        }
+        XCTAssertFalse(log.showsGroups)
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [2, 3])
+        log.pattern = nil
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.count, 4)
+    }
+
+    func testFollowsFilterAndNewLines() async throws {
+        let (_, log) = try await makeModel()
+        let added = LogEntry.entries(from: NDJSONParser().parse(Data("20:00:05 INFO ready".utf8), firstLine: 5))
+        log.replaceEntries(from: 5, with: added)
+        XCTAssertEqual(log.groups.map(\.lines), [[1, 5], [2, 3], [4]])
+        log.levels = [.error]
+        await log.waitForFilter()
+        await log.waitForSummaries()
+        XCTAssertEqual(log.groups.map(\.lines), [[2, 3]])
+        log.showsGroups = false
+        XCTAssertTrue(log.groups.isEmpty)
+    }
+
+    func testStaysOpenForTheNextLog() async throws {
+        let (model, _) = try await makeModel()
+        model.text = "20:00:01 WARN slow 1\n20:00:02 WARN slow 2\n"
+        await model.waitForParse()
+        let log = try XCTUnwrap(model.log)
+        await log.waitForSummaries()
+        XCTAssertEqual(log.groups.map(\.pattern.text), ["WARN slow #"])
+    }
+}

@@ -91,9 +91,11 @@ final class FollowPerformanceTests: XCTestCase {
             var follower = initial
             let log = try XCTUnwrap(model.log)
             log.showsTimeline = true
-            await log.waitForTimeline()
+            log.showsGroups = true
+            await log.waitForSummaries()
             let session = try await follow(model, &follower, startingAt: 80_000, batches: 60, linesPerBatch: 50)
             XCTAssertEqual(log.timeline?.total(of: 0...0).lines, 83_000)
+            XCTAssertEqual(log.groups.map(\.lines.count).reduce(0, +), 83_000)
             session.report("follow 80000 lines as \(mode.rawValue)")
             XCTAssertEqual(model.log?.entries.count, 83_000)
             XCTAssertLessThan(session.averageRead, 0.002)
@@ -157,7 +159,7 @@ final class FollowPerformanceTests: XCTestCase {
             window.contentView = hosting
             window.orderFrontRegardless()
             model.log?.showsTimeline = true
-            await model.log?.waitForTimeline()
+            await model.log?.waitForSummaries()
             draw(window)
             let session = try await follow(model, &follower, startingAt: 80_000, batches: 30, linesPerBatch: 50) {
                 self.draw(window)

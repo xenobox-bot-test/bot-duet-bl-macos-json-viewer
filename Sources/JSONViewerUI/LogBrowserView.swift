@@ -16,18 +16,26 @@ struct LogBrowserView: View {
             }
             Divider()
             VSplitView {
-                LogTableView(
-                    log: log,
-                    revision: log.listRevision,
-                    selection: log.selection,
-                    keyword: log.keyword,
-                    columns: log.columns,
-                    isFollowing: isFollowing
-                )
-                .frame(minHeight: 140)
+                lines
+                    .frame(maxWidth: .infinity, minHeight: 140)
                 detail
                     .frame(maxWidth: .infinity, minHeight: 90, idealHeight: 160)
             }
+        }
+    }
+
+    @ViewBuilder private var lines: some View {
+        if log.showsGroups {
+            LogGroupTableView(log: log, revision: log.groupsRevision)
+        } else {
+            LogTableView(
+                log: log,
+                revision: log.listRevision,
+                selection: log.selection,
+                keyword: log.keyword,
+                columns: log.columns,
+                isFollowing: isFollowing
+            )
         }
     }
 
@@ -85,11 +93,30 @@ struct LogFilterBar: View {
                     .toggleStyle(.button)
                     .labelStyle(.iconOnly)
                     .help("Show how many lines were written over time")
+                Toggle("Group Similar Lines", systemImage: "square.stack.3d.up", isOn: $log.showsGroups)
+                    .toggleStyle(.button)
+                    .labelStyle(.iconOnly)
+                    .help("Group lines that differ only in numbers and identifiers")
                 columnMenu
                 Button("Export…", systemImage: "square.and.arrow.up", action: onExport)
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                     .disabled(log.visibleEntries.isEmpty)
                     .help("Save the lines shown to a file")
+            }
+            if let pattern = log.pattern {
+                HStack(spacing: 6) {
+                    Text("Only lines like")
+                        .foregroundStyle(.secondary)
+                    Text(pattern.text)
+                        .font(.system(.body, design: .monospaced))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Button("Show All Lines", systemImage: "xmark.circle.fill") { log.pattern = nil }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.plain)
+                        .help("Show all lines")
+                    Spacer()
+                }
             }
         }
         .controlSize(.small)
