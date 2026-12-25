@@ -180,6 +180,15 @@ extension LogLevel {
         Color(nsColor: nsColor)
     }
 
+    var rowColor: NSColor? {
+        switch self {
+        case .trace, .debug, .info:
+            return nil
+        case .warning, .error, .fatal:
+            return nsColor.withAlphaComponent(0.1)
+        }
+    }
+
     var nsColor: NSColor {
         switch self {
         case .trace, .debug:
