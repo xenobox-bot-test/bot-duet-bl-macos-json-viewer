@@ -80,6 +80,28 @@ final class AppWalkthroughTests: XCTestCase {
         try wait("window of server.log") { app.windowTitles.contains("server.log") }
     }
 
+    private func goTo(_ url: URL) {
+        Keyboard.press(5, with: [.maskCommand, .maskShift])
+        EventPump.run(for: 1)
+        Keyboard.type(url.path)
+        EventPump.run(for: 0.5)
+        Keyboard.press(Keyboard.returnKey)
+        EventPump.run(for: 1)
+    }
+
+    func testMergesLogChosenInOpenPanel() throws {
+        let worker = folder.appendingPathComponent("worker.log")
+        try Data("20:00:02 WARN slow job\n".utf8).write(to: worker)
+        try openLogFromEmptyWindow()
+        try press([kAXButtonRole], "Merge With…")
+        _ = try find([kAXButtonRole], "Cancel")
+        goTo(worker)
+        Keyboard.press(Keyboard.returnKey)
+        try wait("merged window") { app.windowTitles.contains("server.log + worker.log") }
+        _ = try find([kAXStaticTextRole], "WARN slow job")
+        _ = try find([kAXStaticTextRole], "worker.log")
+    }
+
     func testOpensRecentFileFromMenuBar() throws {
         XCTAssertFalse(app.windowTitles.contains("server.log"))
         try press([kAXMenuBarItemRole], "File")
@@ -119,11 +141,7 @@ final class AppWalkthroughTests: XCTestCase {
         }
         let showsExtension = app.element([kAXTextFieldRole], named: "server-filtered.log") != nil
         print("[walkthrough] save panel shows the file extension: \(showsExtension)")
-        Keyboard.press(5, with: [.maskCommand, .maskShift])
-        EventPump.run(for: 1)
-        Keyboard.type(folder.path)
-        EventPump.run(for: 0.5)
-        Keyboard.press(Keyboard.returnKey)
+        goTo(folder)
         try wait("save panel in the test folder") {
             app.element([kAXPopUpButtonRole], named: folder.lastPathComponent) != nil
         }
