@@ -15,8 +15,10 @@ public struct JSONChange: Identifiable, Hashable, Sendable {
 public struct JSONDiff: Hashable, Sendable {
     public private(set) var changes: [JSONChange] = []
     private var counts: [JSONChange.Kind: Int] = [:]
+    private let matchesByID: Bool
 
-    public init(left: JSONValue, right: JSONValue) {
+    public init(left: JSONValue, right: JSONValue, matchesByID: Bool = false) {
+        self.matchesByID = matchesByID
         compare(left, right, at: .root)
     }
 
@@ -69,6 +71,10 @@ public struct JSONDiff: Hashable, Sendable {
     }
 
     private mutating func compare(_ left: [JSONValue], _ right: [JSONValue], at location: JSONLocation) {
+        if matchesByID, let identified = IdentifiedElements(left, right) {
+            compare(left, right, identified, at: location)
+            return
+        }
         var leftStart = 0
         var rightStart = 0
         for (leftAnchor, rightAnchor) in JSONDiff.anchors(left, right) + [(left.count, right.count)] {
@@ -88,11 +94,60 @@ public struct JSONDiff: Hashable, Sendable {
         }
     }
 
+    private mutating func compare(
+        _ left: [JSONValue],
+        _ right: [JSONValue],
+        _ identified: IdentifiedElements,
+        at location: JSONLocation
+    ) {
+        var positions = identified.rightPositions
+        for (index, element) in left.enumerated() {
+            if let position = positions.removeValue(forKey: identified.leftIDs[index]) {
+                compare(element, right[position], at: location.appending(.index(position)))
+            } else {
+                record(.removed, at: location.appending(.index(index)), left: element, right: nil)
+            }
+        }
+        for position in positions.values.sorted() {
+            record(.added, at: location.appending(.index(position)), left: nil, right: right[position])
+        }
+    }
+
     private static func anchors(_ left: [JSONValue], _ right: [JSONValue]) -> [(Int, Int)] {
         SequenceAligner(left: left.map(\.hashValue), right: right.map(\.hashValue))
             .pairs()
             .filter { left[$0.left] == right[$0.right] }
             .map { ($0.left, $0.right) }
+    }
+}
+
+private struct IdentifiedElements {
+    private static let keys = ["id", "_id", "ID", "Id", "uuid", "guid", "key", "name"]
+
+    let leftIDs: [JSONValue]
+    let rightPositions: [JSONValue: Int]
+
+    init?(_ left: [JSONValue], _ right: [JSONValue]) {
+        guard !left.isEmpty, !right.isEmpty else { return nil }
+        let pairs = IdentifiedElements.keys.lazy.compactMap { key in
+            IdentifiedElements.distinctIDs(key, in: left).flatMap { leftIDs in
+                IdentifiedElements.distinctIDs(key, in: right).map { (left: leftIDs, right: $0) }
+            }
+        }
+        guard let ids = pairs.first else { return nil }
+        leftIDs = ids.left
+        rightPositions = Dictionary(uniqueKeysWithValues: zip(ids.right, ids.right.indices))
+    }
+
+    private static func distinctIDs(_ key: String, in elements: [JSONValue]) -> [JSONValue]? {
+        var seen: Set<JSONValue> = []
+        var ids: [JSONValue] = []
+        for element in elements {
+            guard case .object = element, let id = element[key], !id.isContainer, id != .null,
+                  seen.insert(id).inserted else { return nil }
+            ids.append(id)
+        }
+        return ids
     }
 }
 

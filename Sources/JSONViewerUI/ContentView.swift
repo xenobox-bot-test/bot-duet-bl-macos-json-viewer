@@ -235,7 +235,7 @@ public struct ContentView: View {
             )
         } else if model.hasDocument, model.mode == .diff {
             if let comparison = model.comparison {
-                DiffView(comparison: comparison)
+                DiffView(comparison: comparison, matchByID: model.matchComparedItemsByID)
             } else {
                 ContentUnavailableView(
                     "Nothing to compare yet",

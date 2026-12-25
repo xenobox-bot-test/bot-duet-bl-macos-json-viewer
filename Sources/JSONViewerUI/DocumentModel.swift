@@ -449,12 +449,13 @@ public final class DocumentModel: Identifiable {
             fileError = "\(title): \(ComparisonError.unreadable(error).localizedDescription)"
             return
         }
+        let matchesByID = comparison?.matchesByID ?? false
         let (root, diff) = await Task.detached {
             let root = other.root
-            return (root, JSONDiff(left: source.root, right: root))
+            return (root, JSONDiff(left: source.root, right: root, matchesByID: matchesByID))
         }.value
         comparison?.releaseInBackground()
-        comparison = Comparison(title: title, other: root, diff: diff)
+        comparison = Comparison(title: title, other: root, diff: diff, matchesByID: matchesByID)
         isComparisonStale = false
         mode = .diff
         fileError = nil
@@ -545,6 +546,12 @@ public final class DocumentModel: Identifiable {
         log.map { ComparisonSource.entries($0.entries) } ?? jsonValue.map(ComparisonSource.value)
     }
 
+    func matchComparedItemsByID(_ matchesByID: Bool) {
+        guard let comparison, comparison.matchesByID != matchesByID else { return }
+        comparison.matchesByID = matchesByID
+        refreshComparison()
+    }
+
     private func refreshComparison() {
         isComparisonStale = true
         runComparison()
@@ -555,8 +562,10 @@ public final class DocumentModel: Identifiable {
         guard let comparison, let source = comparisonSource else { return }
         isComparisonStale = false
         comparisonTask = Task { [weak self] in
-            let other = comparison.other
-            let diff = await Task.detached { JSONDiff(left: source.root, right: other) }.value
+            let (other, matchesByID) = (comparison.other, comparison.matchesByID)
+            let diff = await Task.detached {
+                JSONDiff(left: source.root, right: other, matchesByID: matchesByID)
+            }.value
             guard let self else { return }
             comparisonTask = nil
             if self.comparison === comparison, !isComparisonStale {
