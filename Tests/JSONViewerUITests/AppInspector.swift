@@ -57,6 +57,12 @@ struct AppInspector {
         }
     }
 
+    func element(_ roles: [String], where matches: (AXUIElement) -> Bool) -> AXUIElement? {
+        element(in: application, depth: 0) { element in
+            text(kAXRoleAttribute, of: element).map(roles.contains) == true && matches(element)
+        }
+    }
+
     private func element(in root: AXUIElement, depth: Int, where matches: (AXUIElement) -> Bool) -> AXUIElement? {
         if matches(root) { return root }
         guard depth < AppInspector.maximumDepth else { return nil }

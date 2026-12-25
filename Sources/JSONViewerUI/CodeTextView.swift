@@ -65,11 +65,12 @@ struct CodeTextView: NSViewRepresentable {
     var onEdit: ((String) -> Void)?
     var errorRange: Range<Int>?
     var errorFocusRequest = 0
+    var findRequest = FindRequest()
     var onFileDrop: (URL) -> Void = { _ in }
     var onFileDropTargeted: (Bool) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator()
+        Coordinator(findRequest: findRequest)
     }
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -92,6 +93,7 @@ struct CodeTextView: NSViewRepresentable {
         context.coordinator.display(buffer)
         context.coordinator.mark(errorRange.map { NSRange($0) }, focusRequest: errorFocusRequest)
         context.coordinator.scheduleHighlight()
+        context.coordinator.find(findRequest)
     }
 
     private static func makeTextView() -> NSTextView {
@@ -141,6 +143,11 @@ struct CodeTextView: NSViewRepresentable {
         private weak var textView: NSTextView?
         private var isHighlightScheduled = false
         private var handledFocusRequest = 0
+        private var handledFindRequest: FindRequest
+
+        init(findRequest: FindRequest = FindRequest()) {
+            handledFindRequest = findRequest
+        }
 
         func attach(to scrollView: NSScrollView, textView: NSTextView) {
             self.textView = textView
@@ -185,6 +192,9 @@ struct CodeTextView: NSViewRepresentable {
         private func showBeginning(of text: String, in textView: NSTextView) {
             let wasLoading = shownLength != nil
             let beginning = chunk(of: text, from: 0)
+            if textView.enclosingScrollView?.isFindBarVisible == true {
+                performFinderAction(.hideFindInterface, in: textView)
+            }
             detachLongText(from: textView)
             textView.string = beginning
             let isComplete = beginning.utf8.count == text.utf8.count
@@ -282,6 +292,24 @@ struct CodeTextView: NSViewRepresentable {
                     textView.window?.makeFirstResponder(textView)
                 }
             }
+        }
+
+        func find(_ request: FindRequest) {
+            guard request != handledFindRequest else { return }
+            handledFindRequest = request
+            RunLoop.main.perform(inModes: [.common]) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, let textView = self.textView else { return }
+                    if request.action == .showFindInterface { textView.window?.makeFirstResponder(textView) }
+                    self.performFinderAction(request.action, in: textView)
+                }
+            }
+        }
+
+        private func performFinderAction(_ action: NSTextFinder.Action, in textView: NSTextView) {
+            let sender = NSMenuItem()
+            sender.tag = action.rawValue
+            textView.performTextFinderAction(sender)
         }
 
         @objc private func visibleAreaDidChange() {
