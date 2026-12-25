@@ -26,7 +26,32 @@ final class LineTracker: NSObject, NSTextStorageDelegate {
     }
 }
 
-final class LineNumberRuler: NSRulerView {
+final class NumberedTextView: NSView {
+    let scrollView: NSScrollView
+    let lineNumbers: LineNumberView
+
+    init(scrollView: NSScrollView, textView: NSTextView, tracker: LineTracker) {
+        self.scrollView = scrollView
+        lineNumbers = LineNumberView(textView: textView, tracker: tracker)
+        super.init(frame: .zero)
+        addSubview(scrollView)
+        addSubview(lineNumbers)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    override func layout() {
+        super.layout()
+        let (numbers, text) = bounds.divided(atDistance: min(lineNumbers.thickness, bounds.width), from: .minXEdge)
+        lineNumbers.frame = numbers
+        scrollView.frame = text
+    }
+}
+
+final class LineNumberView: NSView {
     struct Label: Equatable {
         let line: Int
         let top: CGFloat
@@ -38,35 +63,35 @@ final class LineNumberRuler: NSRulerView {
     private static let font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
     private static let digitWidth = ("0" as NSString).size(withAttributes: [.font: font]).width
 
+    private(set) var thickness: CGFloat = 0
     private let tracker: LineTracker
     private weak var textView: NSTextView?
 
-    init(scrollView: NSScrollView, textView: NSTextView, tracker: LineTracker) {
+    init(textView: NSTextView, tracker: LineTracker) {
         self.tracker = tracker
         self.textView = textView
-        super.init(scrollView: scrollView, orientation: .verticalRuler)
-        clientView = textView
+        super.init(frame: .zero)
         clipsToBounds = true
-        reservedThicknessForMarkers = 0
-        reservedThicknessForAccessoryView = 0
-        setAccessibilityElement(false)
-        updateThickness()
+        refresh()
     }
 
     @available(*, unavailable)
-    required init(coder: NSCoder) {
-        fatalError("init(coder:) is not used")
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    override var isFlipped: Bool {
+        true
     }
 
     func refresh() {
-        updateThickness()
-        needsDisplay = true
-    }
-
-    private func updateThickness() {
         let digits = max(String(tracker.index.lineCount).count, Self.minimumDigits)
-        let thickness = (CGFloat(digits) * Self.digitWidth + Self.padding * 2).rounded(.up)
-        if ruleThickness != thickness { ruleThickness = thickness }
+        let newThickness = (CGFloat(digits) * Self.digitWidth + Self.padding * 2).rounded(.up)
+        if newThickness != thickness {
+            thickness = newThickness
+            superview?.needsLayout = true
+        }
+        needsDisplay = true
     }
 
     func visibleLabels() -> [Label] {

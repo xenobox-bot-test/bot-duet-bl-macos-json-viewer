@@ -12,7 +12,7 @@ final class LineNumberTests: XCTestCase {
         windows = []
     }
 
-    private func show(_ view: some View) throws -> (window: NSWindow, textView: NSTextView, ruler: LineNumberRuler) {
+    private func show(_ view: some View) throws -> (window: NSWindow, textView: NSTextView, ruler: LineNumberView) {
         _ = NSApplication.shared
         let size = NSSize(width: 620, height: 320)
         let window = NSWindow(
@@ -30,7 +30,7 @@ final class LineNumberTests: XCTestCase {
         return (
             window,
             try XCTUnwrap(scrollView.documentView as? NSTextView),
-            try XCTUnwrap(scrollView.verticalRulerView as? LineNumberRuler)
+            try XCTUnwrap((scrollView.superview as? NumberedTextView)?.lineNumbers)
         )
     }
 
@@ -43,7 +43,7 @@ final class LineNumberTests: XCTestCase {
         CodeTextView(buffer: buffer, revision: buffer.revision, onEdit: onEdit)
     }
 
-    private func line(under label: LineNumberRuler.Label, ruler: LineNumberRuler, in textView: NSTextView) -> String {
+    private func line(under label: LineNumberView.Label, ruler: LineNumberView, in textView: NSTextView) -> String {
         let point = textView.convert(NSPoint(x: 0, y: label.top + label.height / 2), from: ruler)
         let index = textView.characterIndexForInsertion(at: NSPoint(x: 7, y: point.y))
         let content = textView.string as NSString
@@ -65,7 +65,8 @@ final class LineNumberTests: XCTestCase {
             }
         }
         XCTAssertEqual(ruler.visibleLabels().last?.line, 3_000)
-        XCTAssertLessThanOrEqual(ruler.frame.maxX, textView.enclosingScrollView?.contentView.frame.minX ?? 0)
+        XCTAssertGreaterThan(ruler.frame.width, 20)
+        XCTAssertEqual(ruler.frame.maxX, textView.enclosingScrollView?.frame.minX)
     }
 
     func testNumbersFollowEditsAndUndo() throws {

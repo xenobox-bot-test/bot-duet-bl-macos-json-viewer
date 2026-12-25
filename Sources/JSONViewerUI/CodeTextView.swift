@@ -74,7 +74,7 @@ struct CodeTextView: NSViewRepresentable {
         Coordinator(findRequest: findRequest, lineRequest: lineRequest)
     }
 
-    func makeNSView(context: Context) -> NSScrollView {
+    func makeNSView(context: Context) -> NumberedTextView {
         let textView = CodeTextView.makeTextView()
         textView.delegate = context.coordinator
         let scrollView = NSScrollView()
@@ -82,13 +82,12 @@ struct CodeTextView: NSViewRepresentable {
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
-        context.coordinator.attach(to: scrollView, textView: textView)
-        return scrollView
+        return context.coordinator.attach(to: scrollView, textView: textView)
     }
 
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+    func updateNSView(_ view: NumberedTextView, context: Context) {
         context.coordinator.onEdit = onEdit
-        guard let textView = scrollView.documentView as? FileDroppingTextView else { return }
+        guard let textView = view.scrollView.documentView as? FileDroppingTextView else { return }
         textView.onFileDrop = onFileDrop
         textView.onFileDropTargeted = onFileDropTargeted
         context.coordinator.display(buffer)
@@ -98,7 +97,7 @@ struct CodeTextView: NSViewRepresentable {
         context.coordinator.goTo(lineRequest)
     }
 
-    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+    static func dismantleNSView(_ view: NumberedTextView, coordinator: Coordinator) {
         coordinator.keepPlace()
     }
 
@@ -117,7 +116,6 @@ struct CodeTextView: NSViewRepresentable {
         textView.backgroundColor = .textBackgroundColor
         textView.isRichText = false
         textView.usesFindBar = true
-        textView.usesRuler = false
         textView.isIncrementalSearchingEnabled = true
         textView.allowsUndo = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -155,22 +153,18 @@ struct CodeTextView: NSViewRepresentable {
         private var handledFindRequest: FindRequest
         private var handledLineRequest: LineRequest
         private let lineTracker = LineTracker()
-        private weak var lineNumbers: LineNumberRuler?
+        private weak var lineNumbers: LineNumberView?
 
         init(findRequest: FindRequest = FindRequest(), lineRequest: LineRequest = LineRequest()) {
             handledFindRequest = findRequest
             handledLineRequest = lineRequest
         }
 
-        func attach(to scrollView: NSScrollView, textView: NSTextView) {
+        func attach(to scrollView: NSScrollView, textView: NSTextView) -> NumberedTextView {
             self.textView = textView
             if let storage = textView.textStorage { lineTracker.follow(storage) }
-            let lineNumbers = LineNumberRuler(scrollView: scrollView, textView: textView, tracker: lineTracker)
-            self.lineNumbers = lineNumbers
-            scrollView.verticalRulerView = lineNumbers
-            scrollView.hasHorizontalRuler = false
-            scrollView.hasVerticalRuler = true
-            scrollView.rulersVisible = true
+            let view = NumberedTextView(scrollView: scrollView, textView: textView, tracker: lineTracker)
+            lineNumbers = view.lineNumbers
             scrollView.contentView.postsBoundsChangedNotifications = true
             scrollView.contentView.postsFrameChangedNotifications = true
             for name in [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification] {
@@ -181,6 +175,7 @@ struct CodeTextView: NSViewRepresentable {
                     object: scrollView.contentView
                 )
             }
+            return view
         }
 
         func textDidChange(_ notification: Notification) {
