@@ -22,6 +22,7 @@ public final class TextBuffer {
     @ObservationIgnored private(set) var contentID = 0
     @ObservationIgnored private(set) var lastEdit: TailEdit?
     @ObservationIgnored var place: Place?
+    @ObservationIgnored var requestedRange: Range<Int>?
 
     public init(_ text: String = "") {
         content = Uncompared(value: text)

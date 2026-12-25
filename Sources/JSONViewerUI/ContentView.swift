@@ -86,6 +86,13 @@ public struct ContentView: View {
         }
     }
 
+    private var showValueInRaw: ((TreePath) -> Void)? {
+        guard model.canShowInRaw else { return nil }
+        return { path in
+            Task { await model.showInRaw(path) }
+        }
+    }
+
     private var showDifferenceInTree: ((JSONLocation) -> Void)? {
         guard model.tree != nil else { return nil }
         return { model.showInTree(at: $0) }
@@ -270,7 +277,7 @@ public struct ContentView: View {
         } else if model.mode == .table, let table = model.table {
             ArrayTablePane(model: table, onShowInTree: model.showInTree, onExport: chooseTableExportFile)
         } else if let tree = model.tree {
-            TreeView(model: tree)
+            TreeView(model: tree, onShowInRaw: showValueInRaw)
         } else if let error = model.error {
             ParseErrorView(error: error, text: model.text, onReveal: model.revealError)
         } else {

@@ -42,6 +42,8 @@ public struct TreeOutline: Sendable {
     public let root: JSONValue
     public private(set) var rows: [TreeRow] = []
     private var expandedPaths: Set<TreePath> = []
+    private var filter: TreeFilter?
+    private var unfiltered: (rows: [TreeRow], expandedPaths: Set<TreePath>)?
 
     public init(root: JSONValue, expandedDepth: Int = 1) {
         self.root = root
@@ -123,6 +125,25 @@ public struct TreeOutline: Sendable {
         }
     }
 
+    public var isFiltered: Bool {
+        filter != nil
+    }
+
+    public mutating func showOnly(_ matches: [TreePath]) {
+        if unfiltered == nil { unfiltered = (rows, expandedPaths) }
+        let filter = TreeFilter(matches: matches)
+        self.filter = filter
+        expandedPaths = Set(filter.shownPositions.keys).union([[]])
+        rebuildRows()
+    }
+
+    public mutating func showEverything() {
+        guard let unfiltered else { return }
+        filter = nil
+        (rows, expandedPaths) = unfiltered
+        self.unfiltered = nil
+    }
+
     public func value(at path: TreePath) -> JSONValue? {
         root.value(at: path)
     }
@@ -172,6 +193,13 @@ public struct TreeOutline: Sendable {
             isExpanded: expanded
         ))
         guard expanded else { return }
+        if let positions = filter?.shownPositions[path] {
+            for position in positions {
+                let label = value.childLabel(at: position)
+                appendRows(for: value.child(at: position), label: label, at: path + [position], into: &output)
+            }
+            return
+        }
         switch value {
         case .array(let elements):
             for (position, element) in elements.enumerated() {
@@ -184,6 +212,22 @@ public struct TreeOutline: Sendable {
         case .null, .bool, .number, .string:
             return
         }
+    }
+}
+
+private struct TreeFilter: Sendable {
+    private(set) var shownPositions: [TreePath: [Int]] = [[]: []]
+
+    init(matches: [TreePath]) {
+        let matched = Set(matches)
+        for match in matches.sorted(by: { $0.lexicographicallyPrecedes($1) }) {
+            let ancestors = (0..<match.count).map { Array(match.prefix($0)) }
+            guard !ancestors.contains(where: matched.contains) else { continue }
+            for (ancestor, position) in zip(ancestors, match) where shownPositions[ancestor]?.last != position {
+                shownPositions[ancestor, default: []].append(position)
+            }
+        }
+        if matched.contains([]) { shownPositions[[]] = nil }
     }
 }
 
@@ -208,6 +252,11 @@ extension JSONValue {
         case .null, .bool, .number, .string:
             preconditionFailure("Scalars have no children")
         }
+    }
+
+    func childLabel(at position: Int) -> TreeRow.Label {
+        guard case .object(let members) = self else { return .index(position) }
+        return .key(members[position].key)
     }
 
     var rowKind: TreeRow.Kind {

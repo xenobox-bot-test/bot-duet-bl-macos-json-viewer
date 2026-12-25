@@ -27,6 +27,9 @@ struct TreeSearchBar: View {
             Button("Next Match", systemImage: "chevron.down", action: tree.selectNextMatch)
                 .keyboardShortcut("g", modifiers: .command)
                 .disabled(tree.matches.isEmpty)
+            Toggle("Show Only Matches", systemImage: "line.3.horizontal.decrease.circle", isOn: $tree.showsOnlyMatches)
+                .toggleStyle(.button)
+                .help("Hide everything in the tree but the matches and what contains them")
             if tree.isPathSearch {
                 Button("Copy Results", systemImage: "doc.on.doc") {
                     Task { Clipboard.copy(await tree.matchesText()) }
