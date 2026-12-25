@@ -1,0 +1,45 @@
+import XCTest
+@testable import JSONViewerCore
+
+final class LogFieldValuesTests: XCTestCase {
+    private func entries(_ lines: [String]) -> [LogEntry] {
+        LogEntry.entries(from: NDJSONParser().parse(Data(lines.joined(separator: "\n").utf8)))
+    }
+
+    func testCountsValuesFromMostToLeast() {
+        let log = entries([
+            #"{"http":{"status":200}}"#, #"{"http":{"status":500}}"#, #"{"http":{"status":404}}"#,
+            #"{"http":{"status":500}}"#, #"{"http":{"status":"500"}}"#, #"{"http":{}}"#, #"{"http":{"status":[1]}}"#,
+            #"{"http":{"status":null}}"#
+        ])
+        let values = LogFieldValues(of: LogField(path: ["http", "status"]), in: log)
+        XCTAssertEqual(values.items.map(\.count), [2, 1, 1, 1, 1])
+        XCTAssertEqual(values.items.compactMap(\.value.scalarText), ["500", "200", "404", "500", "null"])
+        XCTAssertEqual(values.distinctCount, 5)
+        XCTAssertEqual(values.lineCount, 6)
+    }
+
+    func testListsTheMostFrequentValuesOnly() {
+        let log = entries((0..<150).map { "{\"id\":\($0)}" } + [#"{"id":149}"#])
+        let values = LogFieldValues(of: LogField(path: ["id"]), in: log)
+        XCTAssertEqual(values.items.count, 100)
+        XCTAssertEqual(values.items.first?.value.scalarText, "149")
+        XCTAssertEqual(values.distinctCount, 150)
+    }
+
+    func testWritesConditionsThatFindTheValue() throws {
+        let lines = [#"{"a b":{"c":"it's \\ x"},"n":1.50,"ok":true,"none":null}"#, #"{"a b":{"c":"other"},"n":2,"ok":false,"none":1}"#]
+        let log = entries(lines)
+        for path in [["a b", "c"], ["n"], ["ok"], ["none"]] {
+            let field = LogField(path: path)
+            let value = try XCTUnwrap(field.value(in: log[0]))
+            for (isEqual, line) in [(true, 1), (false, 2)] {
+                let text = try XCTUnwrap(field.condition(value, isEqual: isEqual))
+                let filter = LogFilter(condition: try LogFilter.Condition(text))
+                XCTAssertEqual(filter.apply(to: log).map(\.id), [line], text)
+            }
+        }
+        XCTAssertEqual(LogField(path: ["http", "status"]).condition(.number(JSONNumber(literal: "500"))), "@.http.status == 500")
+        XCTAssertNil(LogField(path: ["a"]).condition(.array([])))
+    }
+}

@@ -4,6 +4,34 @@ import XCTest
 
 @MainActor
 final class LogModelTests: XCTestCase {
+    func testNarrowsByFieldValues() async throws {
+        let model = DocumentModel(text: """
+        {"msg":"a","status":200,"user":"kim"}
+        {"msg":"b","status":500,"user":"kim"}
+        {"msg":"c","status":500,"user":"lee"}
+        """)
+        let log = try XCTUnwrap(model.log)
+        let status = try XCTUnwrap(log.fields.first { $0.name == "status" })
+        let user = try XCTUnwrap(log.fields.first { $0.name == "user" })
+        let all = await log.values(of: status)
+        XCTAssertEqual(all.items.map(\.count), [2, 1])
+        log.addCondition(try XCTUnwrap(status.condition(all.items[0].value)))
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [2, 3])
+        let users = await log.values(of: user)
+        XCTAssertEqual(users.items.map(\.count), [1, 1])
+        log.addCondition("@.user != 'kim'")
+        XCTAssertEqual(log.conditionText, "@.status == 500 && @.user != 'kim'")
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [3])
+        log.conditionText = "@.a || @.b"
+        log.addCondition("@.c")
+        XCTAssertEqual(log.conditionText, "(@.a || @.b) && @.c")
+        log.conditionText = "$.a"
+        log.addCondition("@.c")
+        XCTAssertEqual(log.conditionText, "@.c")
+    }
+
     private func makeLog() throws -> LogModel {
         try XCTUnwrap(DocumentModel(text: """
         {"level":"info","msg":"start"}

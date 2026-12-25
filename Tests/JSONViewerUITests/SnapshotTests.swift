@@ -194,6 +194,12 @@ final class SnapshotTests: XCTestCase {
         try render(ContentView(model: model), name: "decoded-value")
     }
 
+    func testRendersFieldValues() async throws {
+        let lines = (0..<30).map { "{\"msg\":\"request\",\"status\":\([200, 200, 200, 404, 500][$0 % 5])}" }
+        let log = try XCTUnwrap(DocumentModel(text: lines.joined(separator: "\n")).log)
+        try render(LogFieldValuesView(log: log), name: "field-values")
+    }
+
     func testRendersTabs() throws {
         let tabs = DocumentTabs()
         tabs.selected.text = sample
