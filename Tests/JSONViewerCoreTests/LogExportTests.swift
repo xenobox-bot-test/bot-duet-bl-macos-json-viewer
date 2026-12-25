@@ -16,7 +16,8 @@ final class LogExportTests: XCTestCase {
             "server.log": "server-filtered.log",
             "server.log.1": "server-filtered.log",
             "events.v2.ndjson": "events.v2-filtered.ndjson",
-            "system": "system-filtered.log"
+            "system": "system-filtered.log",
+            "server.log.2.gz": "server-filtered.log"
         ]
         for (source, expected) in names { XCTAssertEqual(LogExport.fileName(for: source), expected) }
         XCTAssertEqual(LogExport.fileName(for: nil), "log-filtered.log")
