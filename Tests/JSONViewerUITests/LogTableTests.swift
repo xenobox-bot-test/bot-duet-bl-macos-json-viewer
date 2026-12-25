@@ -58,6 +58,23 @@ final class LogTableTests: XCTestCase {
         XCTAssertEqual(log.selection, 4)
     }
 
+    func testTintsWarningsAndErrors() async throws {
+        let model = DocumentModel(text: "10:00:01 INFO one\n10:00:02 ERROR two\n10:00:03 WARN three\n10:00:04 INFO four\n")
+        let log = try XCTUnwrap(model.log)
+        let table = try showTable(model)
+        func color(_ row: Int) -> NSColor? {
+            table.rowView(atRow: row, makeIfNecessary: true)?.backgroundColor
+        }
+        XCTAssertEqual(color(1), NSColor.systemRed.withAlphaComponent(0.1))
+        XCTAssertEqual(color(2), NSColor.systemOrange.withAlphaComponent(0.1))
+        XCTAssertEqual(color(0), .controlBackgroundColor)
+        log.keyword = "INFO"
+        await log.waitForFilter()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(table.numberOfRows, 2)
+        XCTAssertEqual(color(1), .controlBackgroundColor)
+    }
+
     func testCopiesManyLinesWithoutBlocking() async throws {
         let lines = (0..<20_000).map { "10:00:01 INFO line \($0)" }
         let table = try showTable(DocumentModel(text: lines.joined(separator: "\n")))

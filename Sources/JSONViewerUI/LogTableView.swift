@@ -144,6 +144,9 @@ struct LogTableView: NSViewRepresentable {
                     forRowIndexes: IndexSet(integersIn: replaced),
                     columnIndexes: IndexSet(integersIn: 0..<tableView.numberOfColumns)
                 )
+                tableView.enumerateAvailableRowViews { rowView, row in
+                    if replaced.contains(row) { self.tint(rowView, at: row) }
+                }
             }
             displayedRevision = log.listRevision
             displayedRows = rows
@@ -223,6 +226,15 @@ struct LogTableView: NSViewRepresentable {
 
         func numberOfRows(in tableView: NSTableView) -> Int {
             log.visibleEntries.count
+        }
+
+        func tableView(_ tableView: NSTableView, didAdd rowView: NSTableRowView, forRow row: Int) {
+            tint(rowView, at: row)
+        }
+
+        private func tint(_ rowView: NSTableRowView, at row: Int) {
+            let color = entry(at: row)?.level?.rowColor ?? .controlBackgroundColor
+            if rowView.backgroundColor != color { rowView.backgroundColor = color }
         }
 
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
