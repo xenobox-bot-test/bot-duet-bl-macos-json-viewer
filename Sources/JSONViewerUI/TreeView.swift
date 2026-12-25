@@ -128,7 +128,7 @@ struct TreeTableView: NSViewRepresentable {
                 self.model = model
                 tableView.reloadData()
             }
-            if isNewModel { tableView.scrollRowToVisible(0) }
+            if isNewModel, !model.isRestored { tableView.scrollRowToVisible(0) }
             displayedRevision = model.outlineRevision
             displayedMatches = model.matches
             displayedMatch = model.currentMatch
