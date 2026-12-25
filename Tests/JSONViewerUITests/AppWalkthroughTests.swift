@@ -1,0 +1,143 @@
+import AppKit
+import ApplicationServices
+import XCTest
+
+@MainActor
+final class AppWalkthroughTests: XCTestCase {
+    private static let defaultsDomain = "JSONViewer"
+    private static let logText = "20:00:01 INFO ready\n20:00:02 ERROR payment timeout\n20:00:03 INFO done\n"
+
+    private var app = AppInspector(processIdentifier: 0)
+    private var folder = URL(fileURLWithPath: "/")
+
+    override func setUp() async throws {
+        try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post key events")
+        try XCTSkipUnless(AXIsProcessTrusted(), "This Mac does not allow tests to look inside app windows")
+        try launch()
+    }
+
+    private func launch() throws {
+        _ = NSApplication.shared
+        folder = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("JSONViewer-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let folder = folder
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let log = folder.appendingPathComponent("server.log")
+        try Data(Self.logText.utf8).write(to: log)
+
+        let executable = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("JSONViewer")
+        XCTAssertTrue(FileManager.default.isExecutableFile(atPath: executable.path), executable.path)
+        let settings = UserDefaults.standard.persistentDomain(forName: Self.defaultsDomain)
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = [
+            "-recentFiles", "(\"\(log.path)\")",
+            "-ApplePersistenceIgnoreState", "YES"
+        ]
+        try process.run()
+        addTeardownBlock {
+            process.terminate()
+            process.waitUntilExit()
+            if let settings {
+                UserDefaults.standard.setPersistentDomain(settings, forName: Self.defaultsDomain)
+            } else {
+                UserDefaults.standard.removePersistentDomain(forName: Self.defaultsDomain)
+            }
+        }
+        app = AppInspector(processIdentifier: process.processIdentifier)
+        try wait("window") { !app.windowTitles.isEmpty }
+        app.bringToFront()
+        EventPump.run(for: 0.5)
+    }
+
+    private func wait(_ name: String, for seconds: Double = 10, until isDone: () -> Bool) throws {
+        EventPump.run(for: seconds, until: isDone)
+        guard !isDone() else { return }
+        print("[walkthrough] no \(name) in:\n\(app.outline(of: app.application))")
+        throw Missing(name: name)
+    }
+
+    private func find(_ roles: [String], _ name: String) throws -> AXUIElement {
+        var found: AXUIElement?
+        try wait("\(roles) \(name)") {
+            found = app.element(roles, named: name)
+            return found != nil
+        }
+        return try XCTUnwrap(found)
+    }
+
+    private func press(_ roles: [String], _ name: String) throws {
+        let element = try find(roles, name)
+        let start = Date()
+        let result = app.press(element)
+        print(String(format: "[walkthrough] pressed %@: %d in %.2f s", name, result.rawValue, Date().timeIntervalSince(start)))
+        EventPump.run(for: 0.4)
+    }
+
+    private func openLogFromEmptyWindow() throws {
+        try press([kAXButtonRole, "AXLink"], "server.log")
+        try wait("window of server.log") { app.windowTitles.contains("server.log") }
+    }
+
+    func testOpensRecentFileFromMenuBar() throws {
+        XCTAssertFalse(app.windowTitles.contains("server.log"))
+        try press([kAXMenuBarItemRole], "File")
+        let recent = try find([kAXMenuItemRole], "Open Recent")
+        XCTAssertEqual(app.attribute(kAXEnabledAttribute, of: recent) as? Bool, true)
+        try press([kAXMenuItemRole], "Open Recent")
+        try press([kAXMenuItemRole], "server.log")
+        try wait("window of server.log") { app.windowTitles.contains("server.log") }
+    }
+
+    func testNamesAndReusesFilter() throws {
+        try openLogFromEmptyWindow()
+        try press([kAXCheckBoxRole, kAXButtonRole], "Error 1")
+        try press([kAXMenuButtonRole, kAXPopUpButtonRole], "Filters")
+        try press([kAXMenuItemRole], "Save Current Filter…")
+        _ = try find([kAXTextFieldRole], "Error")
+        Keyboard.press(0, with: .maskCommand)
+        Keyboard.type("서버 오류")
+        _ = try find([kAXTextFieldRole], "서버 오류")
+        try press([kAXButtonRole], "Save")
+        try press([kAXMenuButtonRole, kAXPopUpButtonRole], "Filters")
+        let item = try find([kAXMenuItemRole], "서버 오류")
+        XCTAssertEqual(app.text(kAXMenuItemMarkCharAttribute, of: item), "✓")
+        try press([kAXMenuItemRole], "서버 오류")
+        try wait("cleared level") {
+            guard let level = app.element([kAXCheckBoxRole, kAXButtonRole], named: "Error 1") else { return false }
+            return app.attribute(kAXValueAttribute, of: level) as? Int != 1
+        }
+    }
+
+    func testExportsThroughSavePanel() throws {
+        try openLogFromEmptyWindow()
+        try press([kAXCheckBoxRole, kAXButtonRole], "Error 1")
+        try press([kAXButtonRole], "Export…")
+        try wait("suggested file name") {
+            ["server-filtered.log", "server-filtered"].contains { app.element([kAXTextFieldRole], named: $0) != nil }
+        }
+        let showsExtension = app.element([kAXTextFieldRole], named: "server-filtered.log") != nil
+        print("[walkthrough] save panel shows the file extension: \(showsExtension)")
+        Keyboard.press(5, with: [.maskCommand, .maskShift])
+        EventPump.run(for: 1)
+        Keyboard.type(folder.path)
+        EventPump.run(for: 0.5)
+        Keyboard.press(Keyboard.returnKey)
+        try wait("save panel in the test folder") {
+            app.element([kAXPopUpButtonRole], named: folder.lastPathComponent) != nil
+        }
+        try press([kAXButtonRole], "Save")
+        let file = folder.appendingPathComponent("server-filtered.log")
+        try wait("exported file") { FileManager.default.fileExists(atPath: file.path) }
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "20:00:02 ERROR payment timeout\n")
+    }
+}
+
+private struct Missing: LocalizedError {
+    let name: String
+
+    var errorDescription: String? {
+        "\(name) did not appear"
+    }
+}

@@ -26,7 +26,7 @@ final class FinderDragTests: XCTestCase {
 
         NSApplication.shared.setActivationPolicy(.regular)
         NSWorkspace.shared.activateFileViewerSelecting([file])
-        let browser = FinderBrowser(processIdentifier: finder.processIdentifier)
+        let browser = AppInspector(processIdentifier: finder.processIdentifier)
         var finderWindow: AXUIElement?
         EventPump.run(for: 10) {
             finderWindow = browser.window(titled: folder.lastPathComponent)
@@ -76,91 +76,5 @@ final class FinderDragTests: XCTestCase {
         )
         window.orderFrontRegardless()
         return window
-    }
-}
-
-private struct FinderBrowser {
-    private static let maximumDepth = 14
-
-    private let application: AXUIElement
-
-    init(processIdentifier: pid_t) {
-        application = AXUIElementCreateApplication(processIdentifier)
-        AXUIElementSetMessagingTimeout(application, 2)
-    }
-
-    private var windows: [AXUIElement] {
-        attribute(kAXWindowsAttribute, of: application) as? [AXUIElement] ?? []
-    }
-
-    var windowTitles: [String] {
-        windows.map { attribute(kAXTitleAttribute, of: $0) as? String ?? "?" }
-    }
-
-    func window(titled title: String) -> AXUIElement? {
-        windows.first { attribute(kAXTitleAttribute, of: $0) as? String == title }
-    }
-
-    func move(_ window: AXUIElement, to frame: CGRect) {
-        var origin = frame.origin
-        var size = frame.size
-        if let value = AXValueCreate(.cgPoint, &origin) {
-            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, value)
-        }
-        if let value = AXValueCreate(.cgSize, &size) {
-            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value)
-        }
-    }
-
-    func close(_ window: AXUIElement) {
-        guard let button = attribute(kAXCloseButtonAttribute, of: window) else { return }
-        AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString)
-    }
-
-    func frame(ofItemNamed name: String, in window: AXUIElement) -> CGRect? {
-        item(named: name, in: window, depth: 0).flatMap(frame(of:))
-    }
-
-    func outline(of element: AXUIElement, depth: Int = 0) -> String {
-        let role = attribute(kAXRoleAttribute, of: element) as? String ?? "?"
-        let line = String(repeating: " ", count: depth) + role + " " + names(of: element).joined(separator: "|")
-        guard depth < FinderBrowser.maximumDepth else { return line }
-        return ([line] + children(of: element).map { outline(of: $0, depth: depth + 1) }).joined(separator: "\n")
-    }
-
-    private func item(named name: String, in element: AXUIElement, depth: Int) -> AXUIElement? {
-        if names(of: element).contains(name) { return element }
-        guard depth < FinderBrowser.maximumDepth else { return nil }
-        for child in children(of: element) {
-            if let match = item(named: name, in: child, depth: depth + 1) { return match }
-        }
-        return nil
-    }
-
-    private func names(of element: AXUIElement) -> [String] {
-        ["AXFilename", kAXTitleAttribute, kAXValueAttribute, kAXDescriptionAttribute].compactMap {
-            attribute($0, of: element) as? String
-        }
-    }
-
-    private func children(of element: AXUIElement) -> [AXUIElement] {
-        attribute(kAXChildrenAttribute, of: element) as? [AXUIElement] ?? []
-    }
-
-    private func frame(of element: AXUIElement) -> CGRect? {
-        guard let position = attribute(kAXPositionAttribute, of: element),
-              let extent = attribute(kAXSizeAttribute, of: element) else { return nil }
-        var origin = CGPoint.zero
-        var size = CGSize.zero
-        guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
-              AXValueGetValue(extent as! AXValue, .cgSize, &size),
-              size.width > 0, size.height > 0 else { return nil }
-        return CGRect(origin: origin, size: size)
-    }
-
-    private func attribute(_ name: String, of element: AXUIElement) -> CFTypeRef? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
-        return value
     }
 }

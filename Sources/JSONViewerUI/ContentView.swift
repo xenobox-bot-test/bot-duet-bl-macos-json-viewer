@@ -74,6 +74,7 @@ public struct ContentView: View {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = model.exportName
         panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
             Task { await model.exportLog(to: url) }
