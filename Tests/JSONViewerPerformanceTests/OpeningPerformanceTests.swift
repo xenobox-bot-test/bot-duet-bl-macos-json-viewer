@@ -212,6 +212,7 @@ private final class StallMonitor {
     private(set) var stalls: [String] = []
     private let start = ContinuousClock.now
     private let control = ControlThread()
+    private let usualFixedWork = StallMonitor.timeFixedWork()
     private var task: Task<Void, Never>?
 
     init() {
@@ -226,10 +227,13 @@ private final class StallMonitor {
                 let gap = last.duration(to: now)
                 longest = max(longest, gap)
                 if gap > .milliseconds(30) {
-                    stalls.append("\(gap) at \(start.duration(to: last)), working \((work - lastWork) / 1_000_000) ms")
+                    stalls.append(
+                        "\(gap) at \(start.duration(to: last)), working \((work - lastWork) / 1_000_000) ms, "
+                            + "fixed work \(StallMonitor.timeFixedWork()) then, \(usualFixedWork) before"
+                    )
                 }
-                last = now
-                lastWork = work
+                last = .now
+                lastWork = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             }
         }
     }
@@ -239,6 +243,13 @@ private final class StallMonitor {
         await task?.value
         for gap in control.stop() { stalls.append("other thread waited \(gap)") }
         return longest
+    }
+
+    private static func timeFixedWork() -> Duration {
+        let start = ContinuousClock.now
+        var value = UInt64(getpid())
+        for _ in 0..<200_000 { value = value &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407 }
+        return value == 0 ? .zero : start.duration(to: .now)
     }
 }
 
