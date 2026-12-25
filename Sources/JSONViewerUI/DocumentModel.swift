@@ -217,6 +217,11 @@ public final class DocumentModel: Identifiable {
         mergedURLs.isEmpty ? LogExport.fileName(for: fileURL?.lastPathComponent) : "merged-filtered.log"
     }
 
+    var tableExportName: String {
+        let name = GzipDecoder.contentName(for: fileURL?.lastPathComponent ?? webName ?? "")
+        return name.isEmpty ? "table.csv" : "\((name as NSString).deletingPathExtension)-table.csv"
+    }
+
     private var mergedNames: [String] {
         let names = mergedURLs.map { $0?.lastPathComponent ?? "Untitled" }
         return zip(mergedURLs, names).map { url, name in
@@ -502,13 +507,23 @@ public final class DocumentModel: Identifiable {
 
     public func exportLog(to url: URL) async {
         guard let log else { return }
+        let export = LogExport(entries: log.visibleEntries)
+        await write(to: url) { export.data }
+    }
+
+    func exportTable(to url: URL) async {
+        guard let table else { return }
+        let text = await table.csv()
+        await write(to: url) { Data("\u{FEFF}\(text)".utf8) }
+    }
+
+    private func write(to url: URL, _ data: @escaping @Sendable () -> Data) async {
         guard !isOpenFile(url) else {
-            exportError = "\(url.lastPathComponent) is the log you are viewing. Choose another name."
+            exportError = "\(url.lastPathComponent) is the file you are viewing. Choose another name."
             return
         }
-        let export = LogExport(entries: log.visibleEntries)
         do {
-            try await Task.detached { try export.data.write(to: url, options: .atomic) }.value
+            try await Task.detached { try data().write(to: url, options: .atomic) }.value
             exportError = nil
         } catch {
             exportError = "\(url.lastPathComponent): \(error.localizedDescription)"

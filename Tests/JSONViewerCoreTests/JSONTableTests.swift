@@ -73,6 +73,16 @@ final class JSONTableTests: XCTestCase {
         )
     }
 
+    func testWritesMarkdownAndJSON() throws {
+        let table = try table(#"[{"a":"x|y","b":{"c":[1,2]}},{"a":"line\nbreak","b":null}]"#)
+        XCTAssertEqual(
+            table.text(rows: [1, 0], as: .markdown),
+            "| a | b.c |\n| --- | --- |\n| line<br>break |  |\n| x\\|y | [1,2] |\n"
+        )
+        XCTAssertEqual(try value(table.text(rows: [1], as: .json)), try value(#"[{"a":"line\nbreak","b":null}]"#))
+        XCTAssertEqual(table.text(rows: [0], as: .csv), table.csv(rows: [0]))
+    }
+
     func testFindsListsOfObjects() throws {
         let root = try value(#"{"name":"x","ids":[1,2],"data":{"users":[{"id":1}],"my list":[{"id":2},{"id":3}]}}"#)
         let sources = JSONTableSource.sources(in: root)
