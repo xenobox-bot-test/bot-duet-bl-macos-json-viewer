@@ -245,6 +245,10 @@ public final class DocumentModel: Identifiable {
         fileURL != nil && !isCompressed && isExactText
     }
 
+    var hasUnsavedFile: Bool {
+        isEdited && !isUntitled
+    }
+
     var suggestedFileName: String {
         guard let name = fileURL?.lastPathComponent else {
             return mergedURLs.isEmpty ? "Untitled.\(log == nil ? "json" : "log")" : "merged.log"

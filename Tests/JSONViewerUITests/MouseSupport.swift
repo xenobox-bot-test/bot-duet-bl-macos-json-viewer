@@ -85,6 +85,7 @@ struct Keyboard: Sendable {
     static let tKey: CGKeyCode = 17
     static let dKey: CGKeyCode = 2
     static let sKey: CGKeyCode = 1
+    static let qKey: CGKeyCode = 12
     static let fKey: CGKeyCode = 3
     static let gKey: CGKeyCode = 5
     static let downArrowKey: CGKeyCode = 125

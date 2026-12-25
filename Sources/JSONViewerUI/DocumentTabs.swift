@@ -14,6 +14,7 @@ public final class DocumentTabs {
 
     public private(set) var tabs: [DocumentModel]
     public private(set) var selected: DocumentModel
+    private(set) var closing: DocumentModel?
     private var closedTabs: [ClosedTab] = []
     @ObservationIgnored private let recentFiles: RecentFiles?
     @ObservationIgnored let session: TabSession?
@@ -62,6 +63,32 @@ public final class DocumentTabs {
         }
         model.close()
         saveSession()
+    }
+
+    var unsaved: [DocumentModel] {
+        tabs.filter(\.hasUnsavedFile)
+    }
+
+    func requestClose(_ model: DocumentModel) {
+        guard model.hasUnsavedFile else {
+            close(model)
+            return
+        }
+        select(model)
+        closing = model
+    }
+
+    func cancelClosing() {
+        closing = nil
+    }
+
+    func saveAndClose(_ model: DocumentModel) async {
+        guard model.canSaveInPlace else {
+            DocumentSaving.saveAs(model, in: self)
+            return
+        }
+        await model.save()
+        if !model.hasUnsavedFile { close(model) }
     }
 
     public var canReopen: Bool {

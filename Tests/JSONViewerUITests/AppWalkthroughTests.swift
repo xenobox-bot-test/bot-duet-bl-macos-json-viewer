@@ -174,6 +174,24 @@ final class AppWalkthroughTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8).count, Self.logText.count + 1)
     }
 
+    func testAsksBeforeQuittingAndClosingWithUnsavedText() throws {
+        try openLogFromEmptyWindow()
+        try press([kAXRadioButtonRole], "Raw")
+        app.focus(try XCTUnwrap(app.element([kAXTextAreaRole]) { _ in true }))
+        EventPump.run(for: 0.3)
+        Keyboard.type("x")
+        EventPump.run(for: 0.5)
+        Keyboard.press(Keyboard.qKey, with: .maskCommand)
+        _ = try find([kAXButtonRole], "Quit Without Saving")
+        try press([kAXButtonRole], "Cancel")
+        XCTAssertTrue(process.isRunning)
+        Keyboard.press(Keyboard.wKey, with: .maskCommand)
+        try press([kAXButtonRole], "Don’t Save")
+        try wait("end of the app") { !process.isRunning }
+        let file = folder.appendingPathComponent("server.log")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), Self.logText)
+    }
+
     func testReopensFilesAndClosedTab() throws {
         try press([kAXButtonRole], "Reopen 2 Files From Last Time")
         try waitForOnlyWindow(titled: "access.log")
