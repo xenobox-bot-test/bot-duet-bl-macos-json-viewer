@@ -119,6 +119,7 @@ public final class DocumentModel {
 
     public private(set) var isFollowing = false
     public private(set) var isEdited = false
+    public private(set) var isCompressed = false
 
     @ObservationIgnored private var followTask: Task<Void, Never>?
     @ObservationIgnored private var format = ViewerDocument.Format.automatic
@@ -164,7 +165,8 @@ public final class DocumentModel {
             stopFollowing()
             rawText.replace(with: file.text)
             isEdited = false
-            format = ViewerDocument.Format(fileName: url.lastPathComponent)
+            format = file.format
+            isCompressed = file.isCompressed
             fileURL = url
             fileError = nil
             apply(file.content)
@@ -199,7 +201,7 @@ public final class DocumentModel {
     }
 
     public var canFollow: Bool {
-        fileURL != nil && log != nil && !isEdited
+        fileURL != nil && log != nil && !isEdited && !isCompressed
     }
 
     public func startFollowing(interval: Duration = .milliseconds(500)) {

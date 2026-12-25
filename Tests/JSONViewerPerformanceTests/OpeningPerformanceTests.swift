@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+import JSONViewerCore
 @testable import JSONViewerUI
 
 @MainActor
@@ -90,7 +91,7 @@ final class OpeningPerformanceTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(1_500))
         let secondStall = await replacing.stop()
         Measurement.report(
-            "open \(Int(Measurement.megabytes(size))) MB as \(mode.rawValue)",
+            "open \(Int(Measurement.megabytes(size))) MB \(url.pathExtension) as \(mode.rawValue)",
             "read \(opened), shown \(shown), stall while reading \(openingStall), longest stall \(firstStall), when replacing \(secondStall)"
         )
         let (isSame, _) = Measurement.seconds("compare equal documents") { firstValue == model.jsonValue }
@@ -130,6 +131,25 @@ final class OpeningPerformanceTests: XCTestCase {
     func testOpensHugeLog() async throws {
         let lines = Array(repeating: LargeInput.lines, count: Self.copies)
         try await measureOpening(try file("huge.log", lines), mode: .tree)
+    }
+
+    private func compress(_ url: URL) throws -> URL {
+        let gzip = try Process.run(URL(fileURLWithPath: "/usr/bin/gzip"), arguments: ["-1", url.path])
+        gzip.waitUntilExit()
+        XCTAssertEqual(gzip.terminationStatus, 0)
+        let compressed = url.appendingPathExtension("gz")
+        addTeardownBlock { try? FileManager.default.removeItem(at: compressed) }
+        return compressed
+    }
+
+    func testOpensHugeCompressedLog() async throws {
+        let url = try file("huge.log", Array(repeating: LargeInput.lines, count: Self.copies))
+        let compressed = try compress(url)
+        let stored = try Data(contentsOf: compressed)
+        let (data, seconds) = try Measurement.seconds("unpack huge log") { try GzipDecoder().decode(stored) }
+        XCTAssertEqual(data.count, LargeInput.lines.count * Self.copies)
+        XCTAssertLessThan(seconds, 3)
+        try await measureOpening(compressed, mode: .tree)
     }
 
     func testOpensHugeDocumentAsRaw() async throws {

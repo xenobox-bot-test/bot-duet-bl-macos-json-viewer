@@ -9,7 +9,7 @@ let package = Package(
         .executable(name: "JSONViewer", targets: ["JSONViewer"])
     ],
     targets: [
-        .target(name: "JSONViewerCore"),
+        .target(name: "JSONViewerCore", linkerSettings: [.linkedLibrary("z")]),
         .target(name: "JSONViewerUI", dependencies: ["JSONViewerCore"]),
         .executableTarget(name: "JSONViewer", dependencies: ["JSONViewerUI"]),
         .testTarget(name: "JSONViewerCoreTests", dependencies: ["JSONViewerCore"]),

@@ -196,7 +196,7 @@ final class FileLoadingTests: XCTestCase {
     }
 }
 
-private final class Reported: @unchecked Sendable {
+final class Reported: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: [Double] = []
 

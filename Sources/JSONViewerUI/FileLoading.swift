@@ -5,25 +5,37 @@ import Observation
 struct LoadedFile: Sendable {
     private static let chunkLength = 4 * 1_048_576
     private static let readingShare = 0.2
-    private static let parsingShare = 0.75
+    private static let unpackingShare = 0.2
+    private static let finishedShare = 0.95
 
+    let isCompressed: Bool
+    let format: ViewerDocument.Format
     let text: String
     let content: ParsedContent
 
     init(url: URL, onProgress: @escaping @Sendable (Double) -> Void = { _ in }) throws {
-        let data = try LoadedFile.read(url) { onProgress($0 * LoadedFile.readingShare) }
+        let stored = try LoadedFile.read(url) { onProgress($0 * LoadedFile.readingShare) }
+        isCompressed = GzipDecoder.canDecode(stored)
+        let data = try isCompressed ? LoadedFile.unpack(stored, onProgress: onProgress) : stored
+        let name = url.lastPathComponent
+        format = ViewerDocument.Format(fileName: isCompressed ? GzipDecoder.contentName(for: name) : name)
         text = String(decoding: data, as: UTF8.self)
         try Task.checkCancellation()
         let length = Double(max(data.count, 1))
-        content = ParsedContent(
-            data: data,
-            format: ViewerDocument.Format(fileName: url.lastPathComponent)
-        ) { bytesRead in
+        let start = LoadedFile.readingShare + (isCompressed ? LoadedFile.unpackingShare : 0)
+        content = ParsedContent(data: data, format: format) { bytesRead in
             try Task.checkCancellation()
-            onProgress(LoadedFile.readingShare + LoadedFile.parsingShare * Double(bytesRead) / length)
+            onProgress(start + (LoadedFile.finishedShare - start) * Double(bytesRead) / length)
         }
         try Task.checkCancellation()
         onProgress(1)
+    }
+
+    private static func unpack(_ data: Data, onProgress: (Double) -> Void) throws -> Data {
+        try GzipDecoder().decode(data) { bytesRead in
+            try Task.checkCancellation()
+            onProgress(readingShare + unpackingShare * Double(bytesRead) / Double(data.count))
+        }
     }
 
     private static func read(_ url: URL, onProgress: (Double) -> Void) throws -> Data {

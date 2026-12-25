@@ -40,6 +40,7 @@
                 <string>public.json</string>
                 <string>public.log</string>
                 <string>com.xenobox.bot.ndjson</string>
+                <string>org.gnu.gnu-zip-archive</string>
             </array>
         </dict>
     </array>
