@@ -11,6 +11,11 @@ final class AppWalkthroughTests: XCTestCase {
     private var folder = URL(fileURLWithPath: "/")
     private var process = Process()
 
+    override class func setUp() {
+        super.setUp()
+        HangWatch.start()
+    }
+
     override func setUp() async throws {
         try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post key events")
         try XCTSkipUnless(AXIsProcessTrusted(), "This Mac does not allow tests to look inside app windows")
