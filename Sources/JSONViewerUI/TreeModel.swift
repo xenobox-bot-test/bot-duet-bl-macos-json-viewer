@@ -17,6 +17,7 @@ public final class TreeModel {
         }
     }
 
+    @ObservationIgnored var scrollPlace: ScrollPlace?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
 
     public init(outline: TreeOutline) {

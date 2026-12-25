@@ -80,6 +80,7 @@ public final class LogModel {
     @ObservationIgnored private var summaryTask: Task<Void, Never>?
     @ObservationIgnored private var areSummariesStale = false
     @ObservationIgnored private var grouping = LogGrouping()
+    @ObservationIgnored var scrollPlace: ScrollPlace?
     @ObservationIgnored private var changedLineDuringFilter: Int?
     @ObservationIgnored private(set) var changedRow: Int?
     @ObservationIgnored private var appliedFilter = LogFilter()

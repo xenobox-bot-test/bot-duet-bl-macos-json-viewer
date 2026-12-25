@@ -8,12 +8,14 @@ public struct ContentView: View {
 
     @Bindable private var model: DocumentModel
     private let savedFilters: SavedFilters
+    private let tabs: DocumentTabs?
     @State private var isChoosingFile = false
     @State private var isChoosingComparison = false
     @State private var isChoosingMerge = false
     @State private var isDropTarget = false
 
-    public init(model: DocumentModel, savedFilters: SavedFilters? = nil) {
+    public init(model: DocumentModel, savedFilters: SavedFilters? = nil, tabs: DocumentTabs? = nil) {
+        self.tabs = tabs
         self.model = model
         self.savedFilters = savedFilters ?? .shared
     }
@@ -42,15 +44,14 @@ public struct ContentView: View {
             }
         }
         .navigationTitle(model.title)
-        .focusedSceneValue(model)
         .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first(where: \.isFileURL) else { return false }
-            Task { await model.openDropped(url) }
-            return true
+            let files = urls.filter(\.isFileURL)
+            openDropped(files)
+            return !files.isEmpty
         } isTargeted: { isDropTarget = $0 }
         .onOpenURL(perform: open)
-        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: Self.readableTypes) { result in
-            if case .success(let url) = result { open(url) }
+        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: Self.readableTypes, allowsMultipleSelection: tabs != nil) { result in
+            if case .success(let urls) = result { open(urls) }
         }
         .alert(
             "Cannot open the file",
@@ -82,7 +83,27 @@ public struct ContentView: View {
     }
 
     private func open(_ url: URL) {
-        Task { await model.open(url) }
+        open([url])
+    }
+
+    private func open(_ urls: [URL]) {
+        Task {
+            if let tabs {
+                await tabs.open(urls)
+            } else if let url = urls.first {
+                await model.open(url)
+            }
+        }
+    }
+
+    private func openDropped(_ urls: [URL]) {
+        Task {
+            if let tabs {
+                await tabs.openDropped(urls)
+            } else if let url = urls.first {
+                await model.openDropped(url)
+            }
+        }
     }
 
     private var header: some View {
@@ -176,7 +197,7 @@ public struct ContentView: View {
                 onEdit: { model.text = $0 },
                 errorRange: model.error?.utf16Range(in: model.text),
                 errorFocusRequest: model.errorFocusRequest,
-                onFileDrop: { url in Task { await model.openDropped(url) } },
+                onFileDrop: { openDropped([$0]) },
                 onFileDropTargeted: { isDropTarget = $0 }
             )
         } else if model.hasDocument, model.mode == .formatted {

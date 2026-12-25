@@ -9,6 +9,7 @@ final class AppWalkthroughTests: XCTestCase {
 
     private var app = AppInspector(processIdentifier: 0)
     private var folder = URL(fileURLWithPath: "/")
+    private var processIdentifier: pid_t = 0
 
     override func setUp() async throws {
         try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post key events")
@@ -25,6 +26,8 @@ final class AppWalkthroughTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let log = folder.appendingPathComponent("server.log")
         try Data(Self.logText.utf8).write(to: log)
+        let otherLog = folder.appendingPathComponent("access.log")
+        try Data("20:00:01 INFO GET /\n".utf8).write(to: otherLog)
 
         let executable = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("JSONViewer")
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: executable.path), executable.path)
@@ -32,7 +35,7 @@ final class AppWalkthroughTests: XCTestCase {
         let process = Process()
         process.executableURL = executable
         process.arguments = [
-            "-recentFiles", "(\"\(log.path)\")",
+            "-recentFiles", "(\"\(log.path)\", \"\(otherLog.path)\")",
             "-ApplePersistenceIgnoreState", "YES"
         ]
         try process.run()
@@ -46,6 +49,7 @@ final class AppWalkthroughTests: XCTestCase {
             }
         }
         app = AppInspector(processIdentifier: process.processIdentifier)
+        processIdentifier = process.processIdentifier
         try wait("window") { !app.windowTitles.isEmpty }
         app.bringToFront()
         EventPump.run(for: 0.5)
@@ -110,6 +114,50 @@ final class AppWalkthroughTests: XCTestCase {
         try press([kAXMenuItemRole], "Open Recent")
         try press([kAXMenuItemRole], "server.log")
         try wait("window of server.log") { app.windowTitles.contains("server.log") }
+    }
+
+    private func waitForOnlyWindow(titled title: String) throws {
+        try wait("only window \(title)") { app.windowTitles == [title] }
+    }
+
+    func testMovesBetweenTabsWithKeys() throws {
+        try openLogFromEmptyWindow()
+        try press([kAXMenuBarItemRole], "File")
+        try press([kAXMenuItemRole], "Open Recent")
+        try press([kAXMenuItemRole], "access.log")
+        try waitForOnlyWindow(titled: "access.log")
+        _ = try find([kAXButtonRole], "Close server.log")
+        Keyboard.press(Keyboard.tabKey, with: .maskControl)
+        try waitForOnlyWindow(titled: "server.log")
+        Keyboard.press(Keyboard.wKey, with: .maskCommand)
+        try waitForOnlyWindow(titled: "access.log")
+        XCTAssertNil(app.element([kAXButtonRole], named: "Close access.log"))
+        Keyboard.press(Keyboard.tKey, with: .maskCommand)
+        try waitForOnlyWindow(titled: "JSON Viewer")
+        try press([kAXButtonRole], "access.log")
+        try waitForOnlyWindow(titled: "access.log")
+    }
+
+    func testOpensFilesSentByFinderInTabs() throws {
+        try openLogFromEmptyWindow()
+        let files = NSAppleEventDescriptor.list()
+        files.insert(NSAppleEventDescriptor(fileURL: folder.appendingPathComponent("access.log")), at: 1)
+        let event = NSAppleEventDescriptor(
+            eventClass: AEEventClass(kCoreEventClass),
+            eventID: AEEventID(kAEOpenDocuments),
+            targetDescriptor: NSAppleEventDescriptor(processIdentifier: processIdentifier),
+            returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID)
+        )
+        event.setParam(files, forKeyword: AEKeyword(keyDirectObject))
+        do {
+            _ = try event.sendEvent(options: [.waitForReply], timeout: 10)
+        } catch {
+            print("[walkthrough] open event failed: \(error)")
+            throw XCTSkip("This Mac does not allow tests to send files to the app")
+        }
+        try waitForOnlyWindow(titled: "access.log")
+        _ = try find([kAXButtonRole], "Close server.log")
     }
 
     func testNamesAndReusesFilter() throws {

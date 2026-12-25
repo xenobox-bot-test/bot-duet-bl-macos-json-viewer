@@ -79,7 +79,7 @@ struct ParsedContent: Sendable {
 
 @MainActor
 @Observable
-public final class DocumentModel {
+public final class DocumentModel: Identifiable {
     public let rawText: TextBuffer
     public let formattedOutput = TextBuffer()
     public let recentFiles: RecentFiles?
@@ -116,7 +116,7 @@ public final class DocumentModel {
 
     public internal(set) var loading: FileLoading?
     public private(set) var fileURL: URL?
-    public private(set) var fileError: String?
+    public internal(set) var fileError: String?
     public private(set) var exportError: String?
     public private(set) var errorFocusRequest = 0
     private var parsedValue = Uncompared<JSONValue?>(value: nil)
@@ -166,6 +166,34 @@ public final class DocumentModel {
 
     public var title: String {
         mergedURLs.isEmpty ? fileURL?.lastPathComponent ?? "JSON Viewer" : mergedNames.joined(separator: " + ")
+    }
+
+    var isUntitled: Bool {
+        fileURL == nil && mergedURLs.isEmpty
+    }
+
+    var isBlank: Bool {
+        isUntitled && loading == nil && !hasDocument && text.isEmpty
+    }
+
+    func shows(_ url: URL) -> Bool {
+        guard mergedURLs.isEmpty, let shownURL = loading?.url ?? fileURL else { return false }
+        if shownURL.standardizedFileURL == url.standardizedFileURL { return true }
+        guard let identifier = Self.identifier(of: url) else { return false }
+        return Self.identifier(of: shownURL)?.isEqual(identifier) == true
+    }
+
+    func close() {
+        cancelLoading()
+        stopFollowing()
+        parseTask?.cancel()
+        formatTask?.cancel()
+        comparison?.releaseInBackground()
+        comparison = nil
+        fileURL = nil
+        mergedURLs = []
+        rawText.replace(with: "")
+        apply(ParsedContent(text: ""))
     }
 
     public var exportName: String {

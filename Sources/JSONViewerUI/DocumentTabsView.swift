@@ -1,0 +1,114 @@
+import SwiftUI
+
+public struct DocumentTabsView: View {
+    private let tabs: DocumentTabs
+    private let savedFilters: SavedFilters?
+
+    public init(tabs: DocumentTabs, savedFilters: SavedFilters? = nil) {
+        self.tabs = tabs
+        self.savedFilters = savedFilters
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            if tabs.tabs.count > 1 {
+                DocumentTabBar(tabs: tabs)
+                Divider()
+            }
+            ContentView(model: tabs.selected, savedFilters: savedFilters, tabs: tabs)
+                .id(ObjectIdentifier(tabs.selected))
+        }
+        .focusedSceneValue(tabs)
+    }
+}
+
+struct DocumentTabBar: View {
+    let tabs: DocumentTabs
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ScrollViewReader { reader in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(Array(tabs.tabs.enumerated()), id: \.element.id) { index, model in
+                            DocumentTabItem(tabs: tabs, model: model, number: index + 1)
+                        }
+                    }
+                }
+                .onChange(of: tabs.selected.id, initial: true) { _, id in reader.scrollTo(id) }
+            }
+            Button("New Tab", systemImage: "plus") { tabs.add() }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("New Tab")
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+    }
+}
+
+struct DocumentTabItem: View {
+    private static let numberedTabs = 9
+
+    let tabs: DocumentTabs
+    let model: DocumentModel
+    let number: Int
+
+    var body: some View {
+        let title = tabs.title(of: model)
+        let isSelected = tabs.selected === model
+        HStack(spacing: 4) {
+            Button { tabs.select(model) } label: {
+                Text(title)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(minWidth: 60, maxWidth: 180, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .keyboardShortcut(numberShortcut)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .help(model.fileURL?.path ?? title)
+            Button("Close \(title)", systemImage: "xmark") { tabs.close(model) }
+                .labelStyle(.iconOnly)
+                .imageScale(.small)
+                .foregroundStyle(.secondary)
+                .keyboardShortcut(isSelected ? KeyboardShortcut("w") : nil)
+                .help("Close Tab")
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(
+            isSelected ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.1),
+            in: RoundedRectangle(cornerRadius: 6)
+        )
+    }
+
+    private var numberShortcut: KeyboardShortcut? {
+        guard number <= Self.numberedTabs, let digit = "\(number)".first else { return nil }
+        return KeyboardShortcut(KeyEquivalent(digit))
+    }
+}
+
+public struct TabCommands: Commands {
+    @FocusedValue(DocumentTabs.self) private var tabs: DocumentTabs?
+
+    public init() {}
+
+    public var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button("New Tab") { tabs?.add() }
+                .keyboardShortcut("t", modifiers: .command)
+                .disabled(tabs == nil)
+        }
+        CommandGroup(before: .windowList) {
+            Button("Show Previous Tab") { tabs?.selectPrevious() }
+                .keyboardShortcut(.tab, modifiers: [.control, .shift])
+                .disabled(tabs == nil)
+            Button("Show Next Tab") { tabs?.selectNext() }
+                .keyboardShortcut(.tab, modifiers: .control)
+                .disabled(tabs == nil)
+            Divider()
+        }
+    }
+}
