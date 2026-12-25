@@ -58,7 +58,7 @@ public struct ContentView: View {
             if case .success(let urls) = result { open(urls) }
         }
         .alert(
-            "Cannot open the file",
+            "Cannot read the content",
             isPresented: Binding(get: { model.fileError != nil }, set: { _ in model.dismissFileError() })
         ) {
             Button("OK", role: .cancel) {}
@@ -190,7 +190,7 @@ public struct ContentView: View {
             GoToLineButton(request: $lineRequest)
             FindTextButtons(request: $findRequest)
         case .diff:
-            Button("Compare With…", systemImage: "arrow.left.arrow.right") { isChoosingComparison = true }
+            CompareMenu(model: model, tabs: tabs) { isChoosingComparison = true }
                 .disabled(!model.hasDocument)
                 .fileImporter(
                     isPresented: $isChoosingComparison,
@@ -229,7 +229,7 @@ public struct ContentView: View {
                 ContentUnavailableView(
                     "Nothing to compare yet",
                     systemImage: "arrow.left.arrow.right",
-                    description: Text("Drop a second file here or choose Compare With…")
+                    description: Text("Drop a second file here, or choose a file, another tab or the clipboard from Compare With")
                 )
             }
         } else if let log = model.log {

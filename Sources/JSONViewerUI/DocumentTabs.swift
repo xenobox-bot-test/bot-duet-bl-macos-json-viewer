@@ -65,6 +65,10 @@ public final class DocumentTabs {
         saveSession()
     }
 
+    func comparable(with model: DocumentModel) -> [DocumentModel] {
+        tabs.filter { $0 !== model && $0.hasDocument }
+    }
+
     var unsaved: [DocumentModel] {
         tabs.filter(\.hasUnsavedFile)
     }
