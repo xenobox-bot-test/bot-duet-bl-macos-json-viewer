@@ -57,6 +57,7 @@ final class ArrayTableTests: XCTestCase {
         await tableModel.waitForTable()
         EventPump.run(for: 0.3)
         XCTAssertEqual(column(2, of: table), ["7", "30", "100"])
+        XCTAssertEqual(tableModel.columnSummary?.numbers.sum, 137)
         XCTAssertEqual(column(0, of: table), ["1", "0", "2"])
         table.selectRowIndexes([0, 2], byExtendingSelection: false)
         let coordinator = try XCTUnwrap(table.delegate as? ArrayTableView.Coordinator)
@@ -71,6 +72,7 @@ final class ArrayTableTests: XCTestCase {
         XCTAssertEqual(table.tableColumns.map(\.title), ["#", "id"])
         XCTAssertEqual(column(1, of: table), ["a"])
         XCTAssertTrue(table.sortDescriptors.isEmpty)
+        XCTAssertNil(tableModel.columnSummary)
     }
 
     func testFiltersRowsAndKeepsTheirOrder() async throws {
@@ -83,6 +85,7 @@ final class ArrayTableTests: XCTestCase {
         await tableModel.waitForTable()
         EventPump.run(for: 0.3)
         XCTAssertEqual(column(1, of: table), ["b1", "b2", "b3"])
+        XCTAssertEqual(tableModel.columnSummary?.text, "3 values, 3 different")
         XCTAssertEqual(tableModel.summary, "3 of 4 rows, 1 columns")
         XCTAssertEqual(tableModel.path(ofRow: 1), [3])
         let copied = await tableModel.csv()

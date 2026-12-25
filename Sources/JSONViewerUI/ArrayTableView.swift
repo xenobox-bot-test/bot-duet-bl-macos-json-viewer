@@ -13,6 +13,17 @@ struct ArrayTablePane: View {
                 bar
                 Divider()
                 ArrayTableView(model: model, revision: model.revision, onShowInTree: onShowInTree)
+                if let column = model.sorting?.column, let summary = model.columnSummary {
+                    Divider()
+                    Text("\(column.name): \(summary.text)")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                }
             }
         } else if model.isLoading {
             ProgressView()
