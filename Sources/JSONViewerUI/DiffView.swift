@@ -65,7 +65,6 @@ struct DiffTableView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let tableView = NSTableView()
         tableView.style = .fullWidth
-        tableView.rowHeight = 20
         tableView.allowsMultipleSelection = false
         tableView.usesAlternatingRowBackgroundColors = true
         for column in Column.allCases {
@@ -81,6 +80,7 @@ struct DiffTableView: NSViewRepresentable {
         tableView.dataSource = context.coordinator
         tableView.delegate = context.coordinator
         context.coordinator.tableView = tableView
+        context.coordinator.prepare(tableView, textSize: context.environment.textSize)
         let scrollView = NSScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
@@ -90,12 +90,14 @@ struct DiffTableView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.display(comparison)
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, TextSizedTable {
         weak var tableView: NSTableView?
+        var textSize = TextSize.standard
         private var comparison: Comparison
         private var displayedRevision = -1
         private var selectedID: JSONChange.ID?
@@ -140,7 +142,7 @@ struct DiffTableView: NSViewRepresentable {
                 ?? NSTableCellView.label(identifier: column.identifier)
             let field = cell.textField
             field?.lineBreakMode = column == .path ? .byTruncatingMiddle : .byTruncatingTail
-            field?.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+            field?.font = .monospacedSystemFont(ofSize: textSize, weight: .regular)
             field?.textColor = column == .change ? change.kind.color : .labelColor
             field?.stringValue = text(for: column, of: change)
             cell.toolTip = column == .change ? nil : field?.stringValue

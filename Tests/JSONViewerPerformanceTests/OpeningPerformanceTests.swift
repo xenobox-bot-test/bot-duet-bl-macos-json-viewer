@@ -239,6 +239,34 @@ final class OpeningPerformanceTests: XCTestCase {
         XCTAssertLessThan(closingStall, .seconds(Self.longestStall))
     }
 
+    func testResizesHugeTextWithoutStalling() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "\(UUID().uuidString)"))
+        let textSize = TextSize(defaults: defaults)
+        let tabs = DocumentTabs()
+        await tabs.open([try documentFile()])
+        await tabs.selected.waitForParse()
+        for mode in [ViewMode.raw, .tree] {
+            tabs.selected.mode = mode
+            let window = showWindow(DocumentTabsView(tabs: tabs, textSize: textSize))
+            defer { window.close() }
+            if mode == .raw {
+                let length = tabs.selected.text.utf16.count
+                try await wait(for: 40) { self.textView(in: window.contentView)?.textStorage?.length == length }
+            }
+            try await Task.sleep(for: .milliseconds(500))
+            let monitor = StallMonitor()
+            for _ in 0..<3 {
+                textSize.increase()
+                try await Task.sleep(for: .milliseconds(150))
+            }
+            textSize.reset()
+            try await Task.sleep(for: .milliseconds(150))
+            let stall = await monitor.stop()
+            Measurement.report("resize huge text as \(mode.rawValue)", "longest stall \(stall)")
+            XCTAssertLessThan(stall, .seconds(Self.longestStall))
+        }
+    }
+
     func testShowsHugeTableWithoutStalling() async throws {
         let model = DocumentModel()
         await model.open(try documentFile())

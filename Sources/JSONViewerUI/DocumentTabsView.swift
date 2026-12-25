@@ -4,8 +4,10 @@ import SwiftUI
 public struct DocumentTabsView: View {
     private let tabs: DocumentTabs
     private let savedFilters: SavedFilters?
+    private let textSize: TextSize
 
-    public init(tabs: DocumentTabs, savedFilters: SavedFilters? = nil) {
+    public init(tabs: DocumentTabs, savedFilters: SavedFilters? = nil, textSize: TextSize? = nil) {
+        self.textSize = textSize ?? .shared
         self.tabs = tabs
         self.savedFilters = savedFilters
     }
@@ -18,6 +20,13 @@ public struct DocumentTabsView: View {
             }
             ContentView(model: tabs.selected, savedFilters: savedFilters, tabs: tabs)
                 .id(ObjectIdentifier(tabs.selected))
+        }
+        .environment(\.textSize, textSize.points)
+        .background {
+            Button("Bigger Text") { textSize.increase() }
+                .keyboardShortcut("=", modifiers: .command)
+                .opacity(0)
+                .accessibilityHidden(true)
         }
         .focusedSceneValue(tabs)
         .background(WindowCloseGuard(tabs: tabs))

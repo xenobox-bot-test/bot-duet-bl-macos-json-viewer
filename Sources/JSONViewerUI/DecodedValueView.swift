@@ -6,6 +6,7 @@ struct DecodedValueView: View {
     private static let lineHeight: CGFloat = 16
 
     let decoded: DecodedValue
+    @Environment(\.textSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -21,7 +22,7 @@ struct DecodedValueView: View {
             }
             ScrollView {
                 Text(decoded.text)
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.system(size: textSize, design: .monospaced))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -32,6 +33,6 @@ struct DecodedValueView: View {
 
     private var height: CGFloat {
         let lines = decoded.text.utf8.reduce(1) { $0 + ($1 == 0x0A ? 1 : 0) }
-        return min(CGFloat(lines) * Self.lineHeight, Self.maximumHeight)
+        return min(CGFloat(lines) * Self.lineHeight * textSize / TextSize.standard, Self.maximumHeight)
     }
 }

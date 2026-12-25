@@ -268,6 +268,7 @@ struct ParseErrorView: View {
     let error: JSONParseError
     let text: String
     let onReveal: () -> Void
+    @Environment(\.textSize) private var textSize
 
     var body: some View {
         let excerpt = SourceExcerpt(error: error, in: text)
@@ -277,7 +278,7 @@ struct ParseErrorView: View {
             VStack(spacing: 10) {
                 Text("Line \(error.line), column \(error.column): \(error.reason.message)")
                 Text("\(excerpt.leading)\(markedText(excerpt.marked))\(excerpt.trailing)")
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.system(size: textSize, design: .monospaced))
                     .textSelection(.enabled)
                     .padding(8)
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
