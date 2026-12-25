@@ -1,0 +1,124 @@
+import AppKit
+import JSONViewerCore
+
+final class LineTracker: NSObject, NSTextStorageDelegate {
+    private(set) var index = LineIndex()
+
+    func follow(_ storage: NSTextStorage) {
+        index = LineIndex()
+        index.replace(0..<0, withLength: storage.length, in: storage.mutableString)
+        storage.delegate = self
+    }
+
+    func textStorage(
+        _ textStorage: NSTextStorage,
+        didProcessEditing editedMask: NSTextStorageEditActions,
+        range editedRange: NSRange,
+        changeInLength delta: Int
+    ) {
+        guard editedMask.contains(.editedCharacters) else { return }
+        let start = editedRange.location
+        index.replace(
+            start..<(start + editedRange.length - delta),
+            withLength: editedRange.length,
+            in: textStorage.mutableString
+        )
+    }
+}
+
+final class LineNumberRuler: NSRulerView {
+    struct Label: Equatable {
+        let line: Int
+        let top: CGFloat
+        let height: CGFloat
+    }
+
+    private static let padding: CGFloat = 6
+    private static let minimumDigits = 3
+    private static let font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+    private static let digitWidth = ("0" as NSString).size(withAttributes: [.font: font]).width
+
+    private let tracker: LineTracker
+    private weak var textView: NSTextView?
+
+    init(scrollView: NSScrollView, textView: NSTextView, tracker: LineTracker) {
+        self.tracker = tracker
+        self.textView = textView
+        super.init(scrollView: scrollView, orientation: .verticalRuler)
+        clientView = textView
+        clipsToBounds = true
+        reservedThicknessForMarkers = 0
+        reservedThicknessForAccessoryView = 0
+        setAccessibilityElement(false)
+        updateThickness()
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    func refresh() {
+        updateThickness()
+        needsDisplay = true
+    }
+
+    private func updateThickness() {
+        let digits = max(String(tracker.index.lineCount).count, Self.minimumDigits)
+        let thickness = (CGFloat(digits) * Self.digitWidth + Self.padding * 2).rounded(.up)
+        if ruleThickness != thickness { ruleThickness = thickness }
+    }
+
+    func visibleLabels() -> [Label] {
+        guard let textView, let layoutManager = textView.layoutManager, let container = textView.textContainer,
+              let content = textView.textStorage?.mutableString else { return [] }
+        let origin = textView.textContainerOrigin
+        let visible = textView.visibleRect.offsetBy(dx: -origin.x, dy: -origin.y)
+        var labels: [Label] = []
+        func add(_ line: Int, _ rect: NSRect) {
+            let top = convert(NSPoint(x: 0, y: rect.minY + origin.y), from: textView).y
+            labels.append(Label(line: line, top: top, height: rect.height))
+        }
+        let glyphs = layoutManager.glyphRange(forBoundingRect: visible, in: container)
+        var line = 0
+        if glyphs.length > 0 {
+            layoutManager.enumerateLineFragments(forGlyphRange: glyphs) { rect, _, _, lineGlyphs, _ in
+                let start = layoutManager.characterIndexForGlyph(at: lineGlyphs.location)
+                let isLineStart = start == 0 || content.character(at: start - 1) == 10
+                if line == 0 {
+                    line = self.tracker.index.line(at: start, in: content)
+                } else if isLineStart {
+                    line += 1
+                }
+                if isLineStart { add(line, rect) }
+            }
+        }
+        let extra = layoutManager.extraLineFragmentRect
+        if extra.height > 0, extra.intersects(visible) || content.length == 0 {
+            add(tracker.index.lineCount, extra)
+        }
+        return labels
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.textBackgroundColor.setFill()
+        bounds.fill()
+        NSColor.separatorColor.setFill()
+        NSRect(x: bounds.maxX - 1, y: bounds.minY, width: 1, height: bounds.height).fill()
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: Self.font,
+            .foregroundColor: NSColor.secondaryLabelColor
+        ]
+        for label in visibleLabels() {
+            let text = String(label.line) as NSString
+            let size = text.size(withAttributes: attributes)
+            text.draw(
+                at: NSPoint(
+                    x: bounds.maxX - Self.padding - size.width,
+                    y: label.top + (label.height - size.height) / 2
+                ),
+                withAttributes: attributes
+            )
+        }
+    }
+}

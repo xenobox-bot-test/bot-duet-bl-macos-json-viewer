@@ -1,0 +1,112 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import JSONViewerUI
+
+@MainActor
+final class LineNumberTests: XCTestCase {
+    private var windows: [NSWindow] = []
+
+    override func tearDown() async throws {
+        for window in windows { window.close() }
+        windows = []
+    }
+
+    private func show(_ view: some View) throws -> (window: NSWindow, textView: NSTextView, ruler: LineNumberRuler) {
+        _ = NSApplication.shared
+        let size = NSSize(width: 620, height: 320)
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: 100, y: 120), size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
+        window.makeKeyAndOrderFront(nil)
+        windows.append(window)
+        EventPump.run(for: 0.3)
+        let scrollView = try XCTUnwrap(scrollView(in: window.contentView))
+        return (
+            window,
+            try XCTUnwrap(scrollView.documentView as? NSTextView),
+            try XCTUnwrap(scrollView.verticalRulerView as? LineNumberRuler)
+        )
+    }
+
+    private func scrollView(in view: NSView?) -> NSScrollView? {
+        if let scrollView = view as? NSScrollView, scrollView.documentView is NSTextView { return scrollView }
+        return view?.subviews.lazy.compactMap { self.scrollView(in: $0) }.first
+    }
+
+    private func codeView(_ buffer: TextBuffer, onEdit: ((String) -> Void)? = nil) -> some View {
+        CodeTextView(buffer: buffer, revision: buffer.revision, onEdit: onEdit)
+    }
+
+    private func line(under label: LineNumberRuler.Label, ruler: LineNumberRuler, in textView: NSTextView) -> String {
+        let point = textView.convert(NSPoint(x: 0, y: label.top + label.height / 2), from: ruler)
+        let index = textView.characterIndexForInsertion(at: NSPoint(x: 7, y: point.y))
+        let content = textView.string as NSString
+        return content.substring(with: content.lineRange(for: NSRange(location: index, length: 0)))
+            .trimmingCharacters(in: .newlines)
+    }
+
+    func testNumbersStandBesideTheirLines() throws {
+        let text = (1...3_000).map { "line \($0)" }.joined(separator: "\n")
+        let (_, textView, ruler) = try show(codeView(TextBuffer(text)))
+        for location in [0, text.utf16.count / 2, text.utf16.count] {
+            textView.scrollRangeToVisible(NSRange(location: location, length: 0))
+            EventPump.run(for: 0.3)
+            let labels = ruler.visibleLabels()
+            XCTAssertGreaterThan(labels.count, 10)
+            XCTAssertEqual(labels.map(\.line), Array(labels[0].line..<(labels[0].line + labels.count)))
+            for label in labels.dropFirst().dropLast() {
+                XCTAssertEqual(line(under: label, ruler: ruler, in: textView), "line \(label.line)")
+            }
+        }
+        XCTAssertEqual(ruler.visibleLabels().last?.line, 3_000)
+        XCTAssertLessThanOrEqual(ruler.frame.maxX, textView.enclosingScrollView?.contentView.frame.minX ?? 0)
+    }
+
+    func testNumbersFollowEditsAndUndo() throws {
+        let buffer = TextBuffer("a\nb\nc")
+        let (_, textView, ruler) = try show(codeView(buffer, onEdit: { buffer.replace(with: $0) }))
+        XCTAssertEqual(ruler.visibleLabels().map(\.line), [1, 2, 3])
+        textView.insertText("x\ny\n", replacementRange: NSRange(location: 2, length: 0))
+        EventPump.run(for: 0.2)
+        XCTAssertEqual(textView.string, "a\nx\ny\nb\nc")
+        XCTAssertEqual(ruler.visibleLabels().map(\.line), [1, 2, 3, 4, 5])
+        textView.undoManager?.undo()
+        EventPump.run(for: 0.2)
+        XCTAssertEqual(textView.string, "a\nb\nc")
+        XCTAssertEqual(ruler.visibleLabels().map(\.line), [1, 2, 3])
+        textView.insertText("\n", replacementRange: NSRange(location: 5, length: 0))
+        EventPump.run(for: 0.2)
+        XCTAssertEqual(ruler.visibleLabels().map(\.line), [1, 2, 3, 4])
+    }
+
+    func testGoesToLineOfTextInChunks() throws {
+        let text = (1...200_000).map { "line \($0)" }.joined(separator: "\n")
+        let buffer = TextBuffer(text)
+        let (window, textView, ruler) = try show(codeView(buffer))
+        EventPump.run(for: 10) { textView.string.utf16.count == text.utf16.count }
+        var request = LineRequest()
+        for line in [150_000, 3, 200_000] {
+            request.ask(for: line)
+            let coordinator = try XCTUnwrap(textView.delegate as? CodeTextView.Coordinator)
+            coordinator.goTo(request)
+            EventPump.run(for: 0.4)
+            XCTAssertEqual((textView.string as NSString).substring(with: textView.selectedRange()), "line \(line)")
+            let label = try XCTUnwrap(ruler.visibleLabels().first { $0.line == line })
+            XCTAssertEqual(self.line(under: label, ruler: ruler, in: textView), "line \(line)")
+        }
+        XCTAssertTrue(window.firstResponder === textView)
+    }
+
+    func testReadsLineNumber() {
+        XCTAssertEqual(GoToLineButton.line(in: " 1,204 "), 1_204)
+        XCTAssertNil(GoToLineButton.line(in: "0"))
+        XCTAssertNil(GoToLineButton.line(in: "ten"))
+        XCTAssertNil(GoToLineButton.line(in: ""))
+    }
+}

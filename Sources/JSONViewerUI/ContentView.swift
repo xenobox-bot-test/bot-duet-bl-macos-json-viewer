@@ -14,6 +14,7 @@ public struct ContentView: View {
     @State private var isChoosingMerge = false
     @State private var isDropTarget = false
     @State private var findRequest = FindRequest()
+    @State private var lineRequest = LineRequest()
 
     public init(model: DocumentModel, savedFilters: SavedFilters? = nil, tabs: DocumentTabs? = nil) {
         self.tabs = tabs
@@ -183,8 +184,10 @@ public struct ContentView: View {
             .fixedSize()
             Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(model.formattedText) }
                 .disabled(model.formattedText.isEmpty)
+            GoToLineButton(request: $lineRequest)
             FindTextButtons(request: $findRequest)
         case .raw:
+            GoToLineButton(request: $lineRequest)
             FindTextButtons(request: $findRequest)
         case .diff:
             Button("Compare With…", systemImage: "arrow.left.arrow.right") { isChoosingComparison = true }
@@ -208,6 +211,7 @@ public struct ContentView: View {
                 errorRange: model.error?.utf16Range(in: model.text),
                 errorFocusRequest: model.errorFocusRequest,
                 findRequest: findRequest,
+                lineRequest: lineRequest,
                 onFileDrop: { openDropped([$0]) },
                 onFileDropTargeted: { isDropTarget = $0 }
             )
@@ -215,7 +219,8 @@ public struct ContentView: View {
             CodeTextView(
                 buffer: model.formattedOutput,
                 revision: model.formattedOutput.revision,
-                findRequest: findRequest
+                findRequest: findRequest,
+                lineRequest: lineRequest
             )
         } else if model.hasDocument, model.mode == .diff {
             if let comparison = model.comparison {

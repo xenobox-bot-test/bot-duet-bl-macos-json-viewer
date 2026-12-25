@@ -159,6 +159,21 @@ final class AppWalkthroughTests: XCTestCase {
         XCTAssertEqual(process.terminationStatus, 0)
     }
 
+    func testGoesToLineFromKeyboard() throws {
+        try openLogFromEmptyWindow()
+        try press([kAXRadioButtonRole], "Raw")
+        Keyboard.press(Keyboard.lKey, with: .maskCommand)
+        _ = try find([kAXButtonRole], "Go")
+        EventPump.run(for: 0.3)
+        Keyboard.type("2")
+        Keyboard.press(Keyboard.returnKey)
+        try wait("selected line") {
+            app.element([kAXTextAreaRole]) {
+                app.text(kAXSelectedTextAttribute, of: $0) == "20:00:02 ERROR payment timeout"
+            } != nil
+        }
+    }
+
     func testSavesEditedTextFromKeyboard() throws {
         try openLogFromEmptyWindow()
         try press([kAXRadioButtonRole], "Raw")
