@@ -140,7 +140,7 @@ final class AppWalkthroughTests: XCTestCase {
         try waitForOnlyWindow(titled: "access.log")
         _ = try find([kAXButtonRole], "Close server.log")
         let menu = try find([kAXMenuBarItemRole], "File")
-        let closingItems = app.outline(of: menu).split(separator: "\n").filter { $0.contains("Close") }
+        let closingItems = app.outline(of: menu).split(separator: "\n").filter { $0.contains("AXMenuItem Close") }
         XCTAssertEqual(closingItems.count, 2, closingItems.joined(separator: "\n"))
         Keyboard.press(Keyboard.tabKey, with: .maskControl)
         try waitForOnlyWindow(titled: "server.log")

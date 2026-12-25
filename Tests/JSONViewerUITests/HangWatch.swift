@@ -55,7 +55,8 @@ final class HangWatch: NSObject, XCTestObservation, @unchecked Sendable {
             _ = output(of: "/usr/bin/sample", [process, "1", "-file", file])
             let text = (try? String(contentsOfFile: file, encoding: .utf8)) ?? "no sample"
             print("[hang] process \(process)")
-            print(text.split(separator: "\n").prefix(HangWatch.shownLines).joined(separator: "\n"))
+            let calls = text.components(separatedBy: "Total number in stack")[0]
+            print(calls.split(separator: "\n").prefix(HangWatch.shownLines).joined(separator: "\n"))
         }
         print("[hang] end")
         fflush(stdout)

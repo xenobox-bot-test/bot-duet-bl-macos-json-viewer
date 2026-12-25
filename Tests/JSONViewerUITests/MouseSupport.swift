@@ -63,19 +63,22 @@ struct RightClick: Sendable {
 
     private func run() {
         for type in [CGEventType.mouseMoved, .rightMouseDown, .rightMouseUp] {
-            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .right)?
-                .post(tap: .cghidEventTap)
+            let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .right)
+            event?.flags = []
+            event?.post(tap: .cghidEventTap)
             Thread.sleep(forTimeInterval: 0.1)
         }
         Thread.sleep(forTimeInterval: 0.6)
-        for isDown in [true, false] {
-            CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: isDown)?.post(tap: .cghidEventTap)
-        }
+        Keyboard.press(Keyboard.escapeKey)
     }
 }
 
 struct Keyboard: Sendable {
     static let returnKey: CGKeyCode = 36
+    static let commandKey: CGKeyCode = 55
+    static let shiftKey: CGKeyCode = 56
+    static let optionKey: CGKeyCode = 58
+    static let controlKey: CGKeyCode = 59
     static let escapeKey: CGKeyCode = 53
     static let tabKey: CGKeyCode = 48
     static let wKey: CGKeyCode = 13
@@ -92,6 +95,16 @@ struct Keyboard: Sendable {
             event?.post(tap: .cghidEventTap)
             Thread.sleep(forTimeInterval: 0.05)
         }
+        if !flags.isEmpty { releaseModifiers() }
+    }
+
+    private static func releaseModifiers() {
+        for key in [commandKey, shiftKey, optionKey, controlKey] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false)
+            event?.flags = []
+            event?.post(tap: .cghidEventTap)
+        }
+        Thread.sleep(forTimeInterval: 0.05)
     }
 
     static func type(_ text: String) {
