@@ -13,6 +13,18 @@ public final class LogModel {
     public private(set) var conditionError: JSONPathError?
     public private(set) var timeError: LogTimeRange.Failure?
     public private(set) var tree: TreeModel?
+    public private(set) var timeline: LogTimeline?
+
+    public var showsTimeline = false {
+        didSet {
+            guard showsTimeline != oldValue else { return }
+            if showsTimeline {
+                refreshTimeline()
+            } else {
+                timeline = nil
+            }
+        }
+    }
 
     public var levels: Set<LogLevel> = [] {
         didSet { scheduleFilter() }
@@ -42,6 +54,8 @@ public final class LogModel {
     }
 
     @ObservationIgnored private var filterTask: Task<Void, Never>?
+    @ObservationIgnored private var timelineTask: Task<Void, Never>?
+    @ObservationIgnored private var isTimelineStale = false
     @ObservationIgnored private var changedLineDuringFilter: Int?
     @ObservationIgnored private(set) var changedRow: Int?
     @ObservationIgnored private var appliedFilter = LogFilter()
@@ -79,13 +93,23 @@ public final class LogModel {
         for level in LogModel.ownLevels(of: entries[kept...]) {
             levelCounts[level] = levelCounts[level].flatMap { $0 > 1 ? $0 - 1 : nil }
         }
+        let keptVisible = filteredEntries.map { LogModel.count(of: $0, before: firstLine) }
+        let addedVisible = filteredEntries == nil ? newEntries : appliedFilter.apply(to: newEntries)
+        let updatesTimeline = showsTimeline && timelineTask == nil && kept > 0
+        let removedVisible = updatesTimeline ? Array(visibleEntries[(keptVisible ?? kept)...]) : []
         entries.removeSubrange(kept...)
         entries += newEntries
         if kept < LogField.sampleSize { fields = LogField.fields(in: entries) }
-        let keptVisible = filteredEntries.map { LogModel.count(of: $0, before: firstLine) }
         if let keptVisible {
             filteredEntries?.removeSubrange(keptVisible...)
-            filteredEntries?.append(contentsOf: appliedFilter.apply(to: newEntries))
+            filteredEntries?.append(contentsOf: addedVisible)
+        }
+        if !updatesTimeline {
+            refreshTimeline()
+        } else if timeline == nil {
+            timeline = LogTimeline(entries: addedVisible)
+        } else {
+            timeline?.replace(removedVisible, with: addedVisible)
         }
         changedLineDuringFilter = min(changedLineDuringFilter ?? firstLine, firstLine)
         changedRow = keptVisible ?? kept
@@ -157,6 +181,42 @@ public final class LogModel {
         }
     }
 
+    public var hasTimeLimit: Bool {
+        !startTime.isEmpty || !endTime.isEmpty
+    }
+
+    public func limitTime(to bars: ClosedRange<Int>, of timeline: LogTimeline) {
+        let times = timeline.times(of: bars)
+        startTime = times.start
+        endTime = times.end
+    }
+
+    public func clearTimes() {
+        startTime = ""
+        endTime = ""
+    }
+
+    public func waitForTimeline() async {
+        while let timelineTask {
+            await timelineTask.value
+        }
+    }
+
+    private func refreshTimeline() {
+        guard showsTimeline else { return }
+        isTimelineStale = true
+        guard timelineTask == nil else { return }
+        isTimelineStale = false
+        let entries = visibleEntries
+        timelineTask = Task { [weak self] in
+            let timeline = await Task.detached { LogTimeline(entries: entries) }.value
+            guard let self else { return }
+            timelineTask = nil
+            if showsTimeline { self.timeline = timeline }
+            if isTimelineStale { refreshTimeline() }
+        }
+    }
+
     public func waitForFilter() async {
         await filterTask?.value
     }
@@ -200,6 +260,7 @@ public final class LogModel {
         }
         changedRow = nil
         listRevision += 1
+        refreshTimeline()
         if let selection, visibleRow(of: selection) == nil {
             self.selection = nil
         }
