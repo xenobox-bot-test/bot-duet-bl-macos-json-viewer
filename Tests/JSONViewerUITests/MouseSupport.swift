@@ -80,6 +80,8 @@ struct Keyboard: Sendable {
     static let tabKey: CGKeyCode = 48
     static let wKey: CGKeyCode = 13
     static let tKey: CGKeyCode = 17
+    static let dKey: CGKeyCode = 2
+    static let downArrowKey: CGKeyCode = 125
 
     static func press(_ key: CGKeyCode, with flags: CGEventFlags = []) {
         for isDown in [true, false] {

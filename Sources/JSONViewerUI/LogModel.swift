@@ -19,6 +19,8 @@ public final class LogModel {
     public private(set) var groups: [LogGroup] = []
     public private(set) var groupsRevision = 0
     public internal(set) var sourceNames: [String] = []
+    public private(set) var marks: Set<LogEntry.ID> = []
+    private(set) var revealRequest = 0
 
     public var showsTimeline = false {
         didSet {
@@ -119,6 +121,7 @@ public final class LogModel {
             levelCounts[level] = levelCounts[level].flatMap { $0 > 1 ? $0 - 1 : nil }
         }
         let keptVisible = filteredEntries.map { LogModel.count(of: $0, before: firstLine) }
+        if !marks.isEmpty { marks = kept == 0 ? [] : marks.filter { $0 <= firstLine } }
         let addedVisible = filteredEntries == nil ? newEntries : appliedFilter.apply(to: newEntries)
         let updatesSummaries = (showsTimeline || showsGroups) && summaryTask == nil && kept > 0
             && grouping.count <= LogModel.immediateGroupLimit
@@ -197,6 +200,24 @@ public final class LogModel {
         endTime = other.endTime
         pattern = other.pattern
         columns = other.columns
+    }
+
+    public func toggleMark(of id: LogEntry.ID) {
+        marks.formSymmetricDifference([id])
+    }
+
+    public func toggleMarkOfSelection() {
+        if let selection { toggleMark(of: selection) }
+    }
+
+    public func removeAllMarks() {
+        marks = []
+    }
+
+    func reveal(_ id: LogEntry.ID) {
+        showsGroups = false
+        selection = id
+        revealRequest += 1
     }
 
     public func toggle(_ level: LogLevel) {

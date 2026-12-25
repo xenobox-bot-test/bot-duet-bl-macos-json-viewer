@@ -149,6 +149,22 @@ final class AppWalkthroughTests: XCTestCase {
         XCTAssertEqual(process.terminationStatus, 0)
     }
 
+    func testMovesToErrorsAndMarksFromMenuBar() throws {
+        try press([kAXMenuBarItemRole], "Log")
+        let nextError = try find([kAXMenuItemRole], "Next Error")
+        XCTAssertEqual(app.attribute(kAXEnabledAttribute, of: nextError) as? Bool, false)
+        Keyboard.press(Keyboard.escapeKey)
+        try openLogFromEmptyWindow()
+        Keyboard.press(Keyboard.downArrowKey, with: [.maskCommand, .maskAlternate])
+        try wait("fields of the error") {
+            app.element([kAXStaticTextRole], named: "Select a line to see its fields") == nil
+        }
+        Keyboard.press(Keyboard.dKey, with: .maskCommand)
+        _ = try find([kAXStaticTextRole], "★ 2")
+        Keyboard.press(Keyboard.dKey, with: .maskCommand)
+        try wait("removed mark") { app.element([kAXStaticTextRole], named: "★ 2") == nil }
+    }
+
     func testOpensFilesSentByFinderInTabs() throws {
         try openLogFromEmptyWindow()
         let files = NSAppleEventDescriptor.list()

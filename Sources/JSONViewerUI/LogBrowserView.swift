@@ -34,6 +34,8 @@ struct LogBrowserView: View {
                 selection: log.selection,
                 keyword: log.keyword,
                 columns: log.columns,
+                marks: log.marks,
+                revealRequest: log.revealRequest,
                 isFollowing: isFollowing
             )
         }
@@ -68,6 +70,7 @@ struct LogFilterBar: View {
                     .toggleStyle(.button)
                     .tint(level.color)
                 }
+                LogNavigationButtons(log: log)
                 TextField("Keyword", text: $log.keyword)
                     .textFieldStyle(.roundedBorder)
                     .frame(minWidth: 100)
