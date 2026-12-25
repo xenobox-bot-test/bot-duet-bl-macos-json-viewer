@@ -96,6 +96,10 @@ struct CodeTextView: NSViewRepresentable {
         context.coordinator.find(findRequest)
     }
 
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.keepPlace()
+    }
+
     private static func makeTextView() -> NSTextView {
         let storage = NSTextStorage()
         let layoutManager = NSLayoutManager()
@@ -131,6 +135,7 @@ struct CodeTextView: NSViewRepresentable {
         static let maximumLineExpansion = 100_000
         static let endTolerance: CGFloat = 40
         static let chunkLength = 262_144
+        static let longestTextWithPlace = 8 * 1_048_576
 
         var onEdit: ((String) -> Void)?
         private weak var buffer: TextBuffer?
@@ -181,7 +186,11 @@ struct CodeTextView: NSViewRepresentable {
                 if shownLength == nil { replaceTail(of: textView, with: edit) }
             } else {
                 let isSameContent = buffer === self.buffer && buffer.contentID == displayedContentID
-                originToRestore = isSameContent ? originToRestore ?? textView.visibleRect.origin : nil
+                if self.buffer == nil {
+                    originToRestore = keptOrigin(of: buffer)
+                } else {
+                    originToRestore = isSameContent ? originToRestore ?? textView.visibleRect.origin : nil
+                }
                 showBeginning(of: buffer.text, in: textView)
             }
             self.buffer = buffer
@@ -200,7 +209,14 @@ struct CodeTextView: NSViewRepresentable {
             let isComplete = beginning.utf8.count == text.utf8.count
             shownLength = isComplete ? nil : beginning.utf8.count
             if originToRestore == nil { textView.scroll(.zero) }
-            if isComplete {
+            if isComplete, buffer == nil {
+                RunLoop.main.perform(inModes: [.common]) { [weak self, weak textView] in
+                    MainActor.assumeIsolated {
+                        guard let self, let textView else { return }
+                        self.restoreOrigin(in: textView)
+                    }
+                }
+            } else if isComplete {
                 restoreOrigin(in: textView)
             } else if !wasLoading {
                 scheduleNextChunk()
@@ -244,8 +260,27 @@ struct CodeTextView: NSViewRepresentable {
             return String(text[start..<end])
         }
 
+        func keepPlace() {
+            guard shownLength == nil, let buffer, buffer.revision == displayedRevision, let textView else { return }
+            buffer.place = TextBuffer.Place(contentID: buffer.contentID, origin: textView.visibleRect.origin)
+        }
+
+        private func keptOrigin(of buffer: TextBuffer) -> NSPoint? {
+            guard let place = buffer.place, place.contentID == buffer.contentID, place.origin != .zero,
+                  buffer.text.utf8.count <= Self.longestTextWithPlace else { return nil }
+            return place.origin
+        }
+
         private func restoreOrigin(in textView: NSTextView) {
             guard let originToRestore else { return }
+            if let layoutManager = textView.layoutManager, let container = textView.textContainer,
+               (textView.textStorage?.length ?? 0) <= Self.longestTextWithPlace {
+                let end = originToRestore.y + textView.visibleRect.height
+                layoutManager.ensureLayout(
+                    forBoundingRect: NSRect(x: 0, y: 0, width: textView.visibleRect.width, height: end),
+                    in: container
+                )
+            }
             textView.scroll(originToRestore)
             self.originToRestore = nil
         }
