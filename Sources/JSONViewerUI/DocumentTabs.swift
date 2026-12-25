@@ -82,7 +82,7 @@ public final class DocumentTabs {
         await open(session.takePreviousFiles())
     }
 
-    private func saveSession() {
+    func saveSession() {
         session?.save(tabs.compactMap(\.fileURL), of: ObjectIdentifier(self))
     }
 

@@ -159,6 +159,21 @@ final class AppWalkthroughTests: XCTestCase {
         XCTAssertEqual(process.terminationStatus, 0)
     }
 
+    func testSavesEditedTextFromKeyboard() throws {
+        try openLogFromEmptyWindow()
+        try press([kAXRadioButtonRole], "Raw")
+        app.focus(try XCTUnwrap(app.element([kAXTextAreaRole]) { _ in true }))
+        EventPump.run(for: 0.3)
+        Keyboard.type("x")
+        try wait("edited text") {
+            app.element([kAXTextAreaRole]) { app.text(kAXValueAttribute, of: $0)?.contains("x") == true } != nil
+        }
+        Keyboard.press(Keyboard.sKey, with: .maskCommand)
+        let file = folder.appendingPathComponent("server.log")
+        try wait("saved file") { (try? String(contentsOf: file, encoding: .utf8))?.contains("x") == true }
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8).count, Self.logText.count + 1)
+    }
+
     func testReopensFilesAndClosedTab() throws {
         try press([kAXButtonRole], "Reopen 2 Files From Last Time")
         try waitForOnlyWindow(titled: "access.log")
