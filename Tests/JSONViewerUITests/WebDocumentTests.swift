@@ -1,0 +1,104 @@
+import Foundation
+import XCTest
+@testable import JSONViewerUI
+
+private final class StubServer: URLProtocol {
+    struct Answer {
+        var status = 200
+        var type = "application/json"
+        var body = ""
+    }
+
+    nonisolated(unsafe) static var answers: [String: Answer] = [:]
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host() == "json-viewer.test"
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        guard let url = request.url else { return }
+        let answer = StubServer.answers[url.path()] ?? Answer(status: 404)
+        let response = HTTPURLResponse(
+            url: url,
+            statusCode: answer.status,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": answer.type]
+        )
+        if let response { client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed) }
+        client?.urlProtocol(self, didLoad: Data(answer.body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+@MainActor
+final class WebDocumentTests: XCTestCase {
+    override func setUp() async throws {
+        URLProtocol.registerClass(StubServer.self)
+        StubServer.answers = [:]
+    }
+
+    override func tearDown() async throws {
+        URLProtocol.unregisterClass(StubServer.self)
+    }
+
+    private func url(_ path: String) throws -> URL {
+        try XCTUnwrap(URL(string: "https://json-viewer.test\(path)"))
+    }
+
+    func testReadsAddresses() {
+        XCTAssertEqual(WebDocument.url(from: " api.example.com/users?page=2 ")?.absoluteString, "https://api.example.com/users?page=2")
+        XCTAssertEqual(WebDocument.url(from: "localhost:3000/a")?.absoluteString, "http://localhost:3000/a")
+        XCTAssertEqual(WebDocument.url(from: "http://example.com")?.absoluteString, "http://example.com")
+        for text in ["", "two words", "file:///etc/hosts", "ftp://example.com/a", "https://"] {
+            XCTAssertNil(WebDocument.url(from: text), text)
+        }
+        XCTAssertEqual(WebDocument.suggestedAddress(in: "https://example.com/a.json\n"), "https://example.com/a.json")
+        XCTAssertEqual(WebDocument.suggestedAddress(in: "{\"a\": \"https://example.com\"}"), "")
+        XCTAssertEqual(WebDocument.suggestedAddress(in: "word"), "")
+        XCTAssertEqual(WebDocument.suggestedAddress(in: nil), "")
+    }
+
+    func testOpensAndReloadsAddress() async throws {
+        StubServer.answers["/users"] = .init(body: "{\"a\":1}")
+        let tabs = DocumentTabs()
+        await tabs.open(try url("/users"))
+        let model = tabs.selected
+        XCTAssertNil(model.fileError)
+        XCTAssertEqual(tabs.tabs.count, 1)
+        XCTAssertTrue(model.title.hasPrefix("users"), model.title)
+        XCTAssertEqual(model.webURL, try url("/users"))
+        XCTAssertNil(model.fileURL)
+        XCTAssertTrue(model.canSave)
+        XCTAssertFalse(model.canSaveInPlace)
+        XCTAssertEqual(model.suggestedFileName, model.title)
+        StubServer.answers["/users"] = .init(body: "{\"a\":2}")
+        await model.reload()
+        XCTAssertEqual(model.text, "{\"a\":2}")
+        StubServer.answers["/users"] = .init(status: 500)
+        await model.reload()
+        XCTAssertEqual(model.text, "{\"a\":2}")
+        XCTAssertTrue(model.fileError?.hasPrefix("https://json-viewer.test/users: The server answered 500") == true, model.fileError ?? "")
+        await tabs.open(try url("/missing"))
+        XCTAssertEqual(tabs.tabs.count, 1)
+        XCTAssertTrue(tabs.selected.fileError?.contains("404") == true)
+    }
+
+    func testKeepsFilterWhenReloadingLog() async throws {
+        StubServer.answers["/app.log"] = .init(type: "text/plain", body: "20:00:01 INFO a\n20:00:02 ERROR b\n")
+        let model = DocumentModel()
+        await model.open(try url("/app.log"))
+        XCTAssertEqual(model.title, "app.log")
+        model.log?.keyword = "ERROR"
+        StubServer.answers["/app.log"]?.body += "20:00:03 ERROR c\n"
+        await model.reload()
+        XCTAssertEqual(model.log?.entries.count, 3)
+        XCTAssertEqual(model.log?.keyword, "ERROR")
+        XCTAssertFalse(model.canFollow)
+    }
+}

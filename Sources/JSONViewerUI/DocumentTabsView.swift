@@ -31,6 +31,7 @@ public struct DocumentTabsView: View {
         .focusedSceneValue(tabs)
         .background(WindowCloseGuard(tabs: tabs))
         .modifier(UnsavedTabAlert(tabs: tabs))
+        .modifier(AddressAlert(tabs: tabs))
     }
 }
 
@@ -108,6 +109,16 @@ public struct TabCommands: Commands {
 
     public var body: some Commands {
         CommandGroup(after: .newItem) {
+            Button("Open Address…") { tabs?.isAskingForAddress = true }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
+                .disabled(tabs == nil)
+            Button("Reload") {
+                guard let tabs else { return }
+                Task { await tabs.selected.reload() }
+            }
+            .keyboardShortcut("r", modifiers: .command)
+            .disabled(tabs?.selected.canReload != true)
+            Divider()
             Button("New Tab") { tabs?.add() }
                 .keyboardShortcut("t", modifiers: .command)
                 .disabled(tabs == nil)

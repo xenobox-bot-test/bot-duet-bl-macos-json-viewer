@@ -193,6 +193,35 @@ final class AppWalkthroughTests: XCTestCase {
         _ = try find([kAXStaticTextRole], "Compared with server.log")
     }
 
+    func testOpensAndReloadsAddress() throws {
+        let python = URL(fileURLWithPath: "/usr/bin/python3")
+        try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: python.path), "This Mac has no web server to test with")
+        let answer = folder.appendingPathComponent("users.json")
+        try Data(#"{"name":"first"}"#.utf8).write(to: answer)
+        let port = Int.random(in: 20_000..<40_000)
+        let server = Process()
+        server.executableURL = python
+        server.arguments = ["-m", "http.server", "\(port)", "--bind", "127.0.0.1", "--directory", folder.path]
+        server.standardError = FileHandle.nullDevice
+        try server.run()
+        addTeardownBlock {
+            server.terminate()
+            server.waitUntilExit()
+        }
+        EventPump.run(for: 2)
+        Keyboard.press(Keyboard.oKey, with: [.maskCommand, .maskShift])
+        _ = try find([kAXStaticTextRole], "Reads the JSON or log at a web address")
+        EventPump.run(for: 0.3)
+        Keyboard.press(0, with: .maskCommand)
+        Keyboard.type("localhost:\(port)/users.json")
+        Keyboard.press(Keyboard.returnKey)
+        try waitForOnlyWindow(titled: "users.json")
+        _ = try find([kAXStaticTextRole], "name: \"first\"")
+        try Data(#"{"name":"second"}"#.utf8).write(to: answer)
+        Keyboard.press(Keyboard.rKey, with: .maskCommand)
+        _ = try find([kAXStaticTextRole], "name: \"second\"")
+    }
+
     func testSavesEditedTextFromKeyboard() throws {
         try openLogFromEmptyWindow()
         try press([kAXRadioButtonRole], "Raw")

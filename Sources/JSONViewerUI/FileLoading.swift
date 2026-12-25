@@ -8,6 +8,7 @@ struct LoadedFile: Sendable {
     private static let unpackingShare = 0.2
     private static let finishedShare = 0.95
 
+    let name: String
     let isCompressed: Bool
     let isExactText: Bool
     let stamp: FileStamp?
@@ -16,11 +17,21 @@ struct LoadedFile: Sendable {
     let content: ParsedContent
 
     init(url: URL, onProgress: @escaping @Sendable (Double) -> Void = { _ in }) throws {
-        stamp = FileStamp(url)
+        let stamp = FileStamp(url)
         let stored = try LoadedFile.read(url) { onProgress($0 * LoadedFile.readingShare) }
+        try self.init(stored: stored, name: url.lastPathComponent, stamp: stamp, onProgress: onProgress)
+    }
+
+    init(
+        stored: Data,
+        name: String,
+        stamp: FileStamp? = nil,
+        onProgress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) throws {
+        self.name = name
+        self.stamp = stamp
         isCompressed = GzipDecoder.canDecode(stored)
         let data = try isCompressed ? LoadedFile.unpack(stored, onProgress: onProgress) : stored
-        let name = url.lastPathComponent
         format = ViewerDocument.Format(fileName: isCompressed ? GzipDecoder.contentName(for: name) : name)
         text = String(decoding: data, as: UTF8.self)
         isExactText = LoadedFile.isEqual(text, data)
@@ -79,7 +90,7 @@ public final class FileLoading {
 
     init(url: URL) {
         self.url = url
-        name = url.lastPathComponent
+        name = url.isFileURL ? url.lastPathComponent : url.host() ?? url.absoluteString
     }
 
     func cancel() {
@@ -92,7 +103,9 @@ public final class FileLoading {
         let (progress, continuation) = AsyncStream.makeStream(of: Double.self, bufferingPolicy: .bufferingNewest(1))
         let task = Task.detached(priority: .userInitiated) {
             defer { continuation.finish() }
-            return try LoadedFile(url: url) { continuation.yield($0) }
+            guard !url.isFileURL else { return try LoadedFile(url: url) { continuation.yield($0) } }
+            let document = try await WebDocument.load(url)
+            return try LoadedFile(stored: document.data, name: document.name) { continuation.yield($0) }
         }
         self.task = task
         if isCancelled { task.cancel() }
