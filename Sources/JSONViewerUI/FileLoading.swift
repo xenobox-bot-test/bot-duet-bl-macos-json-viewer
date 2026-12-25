@@ -9,17 +9,21 @@ struct LoadedFile: Sendable {
     private static let finishedShare = 0.95
 
     let isCompressed: Bool
+    let isExactText: Bool
+    let stamp: FileStamp?
     let format: ViewerDocument.Format
     let text: String
     let content: ParsedContent
 
     init(url: URL, onProgress: @escaping @Sendable (Double) -> Void = { _ in }) throws {
+        stamp = FileStamp(url)
         let stored = try LoadedFile.read(url) { onProgress($0 * LoadedFile.readingShare) }
         isCompressed = GzipDecoder.canDecode(stored)
         let data = try isCompressed ? LoadedFile.unpack(stored, onProgress: onProgress) : stored
         let name = url.lastPathComponent
         format = ViewerDocument.Format(fileName: isCompressed ? GzipDecoder.contentName(for: name) : name)
         text = String(decoding: data, as: UTF8.self)
+        isExactText = LoadedFile.isEqual(text, data)
         try Task.checkCancellation()
         let length = Double(max(data.count, 1))
         let start = LoadedFile.readingShare + (isCompressed ? LoadedFile.unpackingShare : 0)
@@ -29,6 +33,16 @@ struct LoadedFile: Sendable {
         }
         try Task.checkCancellation()
         onProgress(1)
+    }
+
+    private static func isEqual(_ text: String, _ data: Data) -> Bool {
+        guard text.utf8.count == data.count else { return false }
+        return data.withUnsafeBytes { bytes in
+            text.utf8.withContiguousStorageIfAvailable { characters in
+                guard let first = bytes.baseAddress, let second = characters.baseAddress else { return true }
+                return memcmp(first, second, bytes.count) == 0
+            }
+        } ?? data.elementsEqual(text.utf8)
     }
 
     private static func unpack(_ data: Data, onProgress: (Double) -> Void) throws -> Data {

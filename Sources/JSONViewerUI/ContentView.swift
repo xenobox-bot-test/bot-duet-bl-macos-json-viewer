@@ -45,6 +45,8 @@ public struct ContentView: View {
             }
         }
         .navigationTitle(model.title)
+        .navigationSubtitle(model.isEdited ? "Edited" : "")
+        .modifier(SavingAlerts(model: model, tabs: tabs))
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             openDropped(files)

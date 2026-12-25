@@ -42,6 +42,10 @@ struct AppInspector {
         attribute(name, of: element) as? String
     }
 
+    func focus(_ element: AXUIElement) {
+        AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    }
+
     func bringToFront() {
         AXUIElementSetAttributeValue(application, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
     }

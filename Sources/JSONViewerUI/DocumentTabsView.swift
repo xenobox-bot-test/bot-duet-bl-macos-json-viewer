@@ -60,7 +60,7 @@ struct DocumentTabItem: View {
         let isSelected = tabs.selected === model
         HStack(spacing: 4) {
             Button { tabs.select(model) } label: {
-                Text(title)
+                Text(model.isEdited ? "● \(title)" : title)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(minWidth: 60, maxWidth: 180, alignment: .leading)
@@ -108,6 +108,17 @@ public struct TabCommands: Commands {
             .disabled(tabs?.canReopen != true)
         }
         CommandGroup(replacing: .saveItem) {
+            Button("Save") {
+                if let tabs { DocumentSaving.save(tabs.selected, in: tabs) }
+            }
+            .keyboardShortcut("s", modifiers: .command)
+            .disabled(tabs?.selected.canSave != true)
+            Button("Save As…") {
+                if let tabs { DocumentSaving.saveAs(tabs.selected, in: tabs) }
+            }
+            .keyboardShortcut("s", modifiers: [.command, .option])
+            .disabled(tabs?.selected.text.isEmpty != false)
+            Divider()
             Button("Close Tab", action: closeTab)
                 .keyboardShortcut("w", modifiers: .command)
             Button("Close Window") { NSApp.keyWindow?.performClose(nil) }

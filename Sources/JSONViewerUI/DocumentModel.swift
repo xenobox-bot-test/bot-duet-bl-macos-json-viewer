@@ -131,8 +131,12 @@ public final class DocumentModel: Identifiable {
     public private(set) var isFollowing = false
     public private(set) var isEdited = false
     public private(set) var isCompressed = false
+    public private(set) var isChangedOnDisk = false
+    public private(set) var saveError: String?
 
     private var mergedURLs: [URL?] = []
+    private var isExactText = true
+    @ObservationIgnored private var stamp: FileStamp?
 
     @ObservationIgnored private var followTask: Task<Void, Never>?
     @ObservationIgnored private var format = ViewerDocument.Format.automatic
@@ -220,6 +224,8 @@ public final class DocumentModel: Identifiable {
             isEdited = false
             format = file.format
             isCompressed = file.isCompressed
+            isExactText = file.isExactText
+            stamp = file.stamp
             fileURL = url
             mergedURLs = []
             fileError = nil
@@ -229,6 +235,56 @@ public final class DocumentModel: Identifiable {
             if !FileManager.default.fileExists(atPath: url.path) { recentFiles?.remove(url) }
             fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
         }
+    }
+
+    public var canSave: Bool {
+        loading == nil && !text.isEmpty && (isEdited || isUntitled)
+    }
+
+    public var canSaveInPlace: Bool {
+        fileURL != nil && !isCompressed && isExactText
+    }
+
+    var suggestedFileName: String {
+        guard let name = fileURL?.lastPathComponent else {
+            return mergedURLs.isEmpty ? "Untitled.\(log == nil ? "json" : "log")" : "merged.log"
+        }
+        return isCompressed ? GzipDecoder.contentName(for: name) : name
+    }
+
+    public func save() async {
+        guard let fileURL, canSaveInPlace else { return }
+        if let current = FileStamp(fileURL), current != stamp {
+            isChangedOnDisk = true
+            return
+        }
+        await save(to: fileURL)
+    }
+
+    public func save(to url: URL) async {
+        let text = text
+        let contentID = rawText.contentID
+        do {
+            stamp = try await Task.detached { try FileStamp.write(text, to: url) }.value
+            isEdited = rawText.contentID != contentID
+            isCompressed = false
+            isExactText = true
+            isChangedOnDisk = false
+            fileURL = url
+            mergedURLs = []
+            saveError = nil
+            recentFiles?.add(url)
+        } catch {
+            saveError = "\(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
+    public func dismissChangeOnDisk() {
+        isChangedOnDisk = false
+    }
+
+    public func dismissSaveError() {
+        saveError = nil
     }
 
     public func cancelLoading() {
