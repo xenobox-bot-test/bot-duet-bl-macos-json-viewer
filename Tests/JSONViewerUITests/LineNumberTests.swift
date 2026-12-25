@@ -104,6 +104,43 @@ final class LineNumberTests: XCTestCase {
         XCTAssertTrue(window.firstResponder === textView)
     }
 
+    func testWrapsLongLines() throws {
+        let long = (1...60).map { "word\($0)" }.joined(separator: " ")
+        let text = (1...300).map { $0 % 2 == 0 ? long : "line \($0)" }.joined(separator: "\n")
+        let (window, textView, ruler) = try show(codeView(TextBuffer(text)))
+        let coordinator = try XCTUnwrap(textView.delegate as? CodeTextView.Coordinator)
+        let clipView = try XCTUnwrap(textView.enclosingScrollView?.contentView)
+        let layoutManager = try XCTUnwrap(textView.layoutManager)
+        XCTAssertGreaterThan(textView.frame.width, 1_000)
+        let line = NSRange(location: (text as NSString).range(of: "line 201").location, length: 0)
+        textView.scrollRangeToVisible(line)
+        EventPump.run(for: 0.3)
+        let first = try XCTUnwrap(ruler.visibleLabels().first { $0.top >= 0 }?.line)
+        coordinator.wrapLines(true)
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(textView.frame.width, clipView.bounds.width, accuracy: 1)
+        let wrapped = ruler.visibleLabels()
+        XCTAssertGreaterThan(wrapped.count, 1)
+        XCTAssertLessThan(wrapped.count, 10)
+        XCTAssertEqual(try XCTUnwrap(wrapped.first?.line), first, accuracy: 1)
+        for label in wrapped where label.line % 2 == 1 && label.top > 0 && label.top + label.height < ruler.bounds.height {
+            XCTAssertEqual(self.line(under: label, ruler: ruler, in: textView), "line \(label.line)")
+        }
+        layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: 3_000))
+        var fragments = 0
+        let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: 0, length: 1_000), actualCharacterRange: nil)
+        layoutManager.enumerateLineFragments(forGlyphRange: glyphs) { _, used, _, _, _ in
+            fragments += 1
+            XCTAssertLessThanOrEqual(used.width, clipView.bounds.width)
+        }
+        XCTAssertGreaterThan(fragments, 5)
+        window.setContentSize(NSSize(width: 620, height: 400))
+        coordinator.wrapLines(false)
+        EventPump.run(for: 0.3)
+        XCTAssertGreaterThan(textView.frame.width, 1_000)
+        XCTAssertEqual(layoutManager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).minY, 0)
+    }
+
     func testReadsLineNumber() {
         XCTAssertEqual(GoToLineButton.line(in: " 1,204 "), 1_204)
         XCTAssertNil(GoToLineButton.line(in: "0"))
