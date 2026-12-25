@@ -66,14 +66,15 @@ struct CodeTextView: NSViewRepresentable {
     var errorRange: Range<Int>?
     var errorFocusRequest = 0
     var findRequest = FindRequest()
+    var lineRequest = LineRequest()
     var onFileDrop: (URL) -> Void = { _ in }
     var onFileDropTargeted: (Bool) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(findRequest: findRequest)
+        Coordinator(findRequest: findRequest, lineRequest: lineRequest)
     }
 
-    func makeNSView(context: Context) -> NSScrollView {
+    func makeNSView(context: Context) -> NumberedTextView {
         let textView = CodeTextView.makeTextView()
         textView.delegate = context.coordinator
         let scrollView = NSScrollView()
@@ -81,22 +82,22 @@ struct CodeTextView: NSViewRepresentable {
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
-        context.coordinator.attach(to: scrollView, textView: textView)
-        return scrollView
+        return context.coordinator.attach(to: scrollView, textView: textView)
     }
 
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+    func updateNSView(_ view: NumberedTextView, context: Context) {
         context.coordinator.onEdit = onEdit
-        guard let textView = scrollView.documentView as? FileDroppingTextView else { return }
+        guard let textView = view.scrollView.documentView as? FileDroppingTextView else { return }
         textView.onFileDrop = onFileDrop
         textView.onFileDropTargeted = onFileDropTargeted
         context.coordinator.display(buffer)
         context.coordinator.mark(errorRange.map { NSRange($0) }, focusRequest: errorFocusRequest)
         context.coordinator.scheduleHighlight()
         context.coordinator.find(findRequest)
+        context.coordinator.goTo(lineRequest)
     }
 
-    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+    static func dismantleNSView(_ view: NumberedTextView, coordinator: Coordinator) {
         coordinator.keepPlace()
     }
 
@@ -145,17 +146,25 @@ struct CodeTextView: NSViewRepresentable {
         private var placeToRestore: TextBuffer.Place?
         private var requestedMark: (range: NSRange?, focusRequest: Int) = (nil, 0)
         private var hasMark = false
+        private var requestedLine: Int?
         private weak var textView: NSTextView?
         private var isHighlightScheduled = false
         private var handledFocusRequest = 0
         private var handledFindRequest: FindRequest
+        private var handledLineRequest: LineRequest
+        private let lineTracker = LineTracker()
+        private weak var lineNumbers: LineNumberView?
 
-        init(findRequest: FindRequest = FindRequest()) {
+        init(findRequest: FindRequest = FindRequest(), lineRequest: LineRequest = LineRequest()) {
             handledFindRequest = findRequest
+            handledLineRequest = lineRequest
         }
 
-        func attach(to scrollView: NSScrollView, textView: NSTextView) {
+        func attach(to scrollView: NSScrollView, textView: NSTextView) -> NumberedTextView {
             self.textView = textView
+            if let storage = textView.textStorage { lineTracker.follow(storage) }
+            let view = NumberedTextView(scrollView: scrollView, textView: textView, tracker: lineTracker)
+            lineNumbers = view.lineNumbers
             scrollView.contentView.postsBoundsChangedNotifications = true
             scrollView.contentView.postsFrameChangedNotifications = true
             for name in [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification] {
@@ -166,6 +175,7 @@ struct CodeTextView: NSViewRepresentable {
                     object: scrollView.contentView
                 )
             }
+            return view
         }
 
         func textDidChange(_ notification: Notification) {
@@ -228,7 +238,10 @@ struct CodeTextView: NSViewRepresentable {
         private func detachLongText(from textView: NSTextView) {
             guard let layoutManager = textView.layoutManager, let storage = layoutManager.textStorage,
                   storage.length > Self.chunkLength else { return }
-            layoutManager.replaceTextStorage(NSTextStorage())
+            let emptyStorage = NSTextStorage()
+            storage.delegate = nil
+            layoutManager.replaceTextStorage(emptyStorage)
+            lineTracker.follow(emptyStorage)
             DetachedText(storage: storage).releaseInBackground()
         }
 
@@ -253,6 +266,7 @@ struct CodeTextView: NSViewRepresentable {
             restorePlace(in: textView)
             updateEditability()
             mark(requestedMark.range, focusRequest: requestedMark.focusRequest)
+            if let requestedLine { select(line: requestedLine, in: textView) }
             scheduleHighlight()
         }
 
@@ -354,12 +368,33 @@ struct CodeTextView: NSViewRepresentable {
             handledFocusRequest = focusRequest
             textView.setSelectedRange(NSRange(location: range.location, length: 0))
             textView.scrollRangeToVisible(range)
+            focus(textView)
+        }
+
+        private func focus(_ textView: NSTextView) {
             RunLoop.main.perform(inModes: [.common]) { [weak textView] in
                 MainActor.assumeIsolated {
                     guard let textView else { return }
                     textView.window?.makeFirstResponder(textView)
                 }
             }
+        }
+
+        func goTo(_ request: LineRequest) {
+            guard request != handledLineRequest else { return }
+            handledLineRequest = request
+            requestedLine = request.line
+            guard shownLength == nil, let textView else { return }
+            select(line: request.line, in: textView)
+        }
+
+        private func select(line: Int, in textView: NSTextView) {
+            requestedLine = nil
+            guard let content = textView.textStorage?.mutableString else { return }
+            let range = NSRange(lineTracker.index.range(ofLine: line, in: content))
+            textView.setSelectedRange(range)
+            textView.scrollRangeToVisible(NSRange(location: range.location, length: 0))
+            focus(textView)
         }
 
         func find(_ request: FindRequest) {
@@ -381,6 +416,7 @@ struct CodeTextView: NSViewRepresentable {
         }
 
         @objc private func visibleAreaDidChange() {
+            lineNumbers?.refresh()
             scheduleHighlight()
         }
 
@@ -396,6 +432,7 @@ struct CodeTextView: NSViewRepresentable {
         }
 
         private func highlightVisibleText() {
+            lineNumbers?.refresh()
             guard let textView,
                   let layoutManager = textView.layoutManager,
                   let container = textView.textContainer else { return }
