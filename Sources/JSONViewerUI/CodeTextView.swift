@@ -60,6 +60,8 @@ private struct DetachedText: @unchecked Sendable {
 }
 
 struct CodeTextView: NSViewRepresentable {
+    static let longestWrappedText = 8 * 1_048_576
+
     let buffer: TextBuffer
     let revision: Int
     var onEdit: ((String) -> Void)?
@@ -67,6 +69,7 @@ struct CodeTextView: NSViewRepresentable {
     var errorFocusRequest = 0
     var findRequest = FindRequest()
     var lineRequest = LineRequest()
+    var wrapsLines = false
     var onFileDrop: (URL) -> Void = { _ in }
     var onFileDropTargeted: (Bool) -> Void = { _ in }
 
@@ -91,12 +94,17 @@ struct CodeTextView: NSViewRepresentable {
         textView.onFileDrop = onFileDrop
         textView.onFileDropTargeted = onFileDropTargeted
         context.coordinator.resizeText(to: context.environment.textSize)
+        context.coordinator.wrapLines(wrapsLines && CodeTextView.canWrapLines(of: buffer.text))
         context.coordinator.display(buffer)
         context.coordinator.mark(errorRange.map { NSRange($0) }, focusRequest: errorFocusRequest)
         context.coordinator.scheduleHighlight()
         context.coordinator.find(findRequest)
         context.coordinator.goTo(lineRequest)
         context.coordinator.showRequestedRange()
+    }
+
+    static func canWrapLines(of text: String) -> Bool {
+        text.utf8.count <= longestWrappedText
     }
 
     static func dismantleNSView(_ view: NumberedTextView, coordinator: Coordinator) {
@@ -139,6 +147,7 @@ struct CodeTextView: NSViewRepresentable {
         static let endTolerance: CGFloat = 40
         static let chunkLength = 262_144
         static let longestTextWithPlace = 8 * 1_048_576
+        static let longestTextLaidOut = 1_048_576
 
         var onEdit: ((String) -> Void)?
         private weak var buffer: TextBuffer?
@@ -148,6 +157,7 @@ struct CodeTextView: NSViewRepresentable {
         private var placeToRestore: TextBuffer.Place?
         private var requestedMark: (range: NSRange?, focusRequest: Int) = (nil, 0)
         private var hasMark = false
+        private var wrapsLines = false
         private var requestedLine: Int?
         private weak var textView: NSTextView?
         private var isHighlightScheduled = false
@@ -190,6 +200,34 @@ struct CodeTextView: NSViewRepresentable {
             scrollView.magnification = magnification
             textView.scroll(origin)
             lineNumbers?.textScale = magnification
+        }
+
+        func wrapLines(_ wraps: Bool) {
+            guard wraps != wrapsLines, let textView, let container = textView.textContainer else { return }
+            let place = shownLength == nil ? buffer.map { self.place(in: textView, contentID: $0.contentID) } : nil
+            wrapsLines = wraps
+            textView.enclosingScrollView?.hasHorizontalScroller = !wraps
+            textView.isHorizontallyResizable = !wraps
+            container.widthTracksTextView = wraps
+            if wraps {
+                fitWidth()
+            } else {
+                container.size = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+                textView.sizeToFit()
+            }
+            guard let place, place.origin.y > 0 else { return }
+            if (textView.textStorage?.length ?? 0) <= Self.longestTextLaidOut {
+                textView.scroll(NSPoint(x: 0, y: origin(of: place, in: textView).y))
+            } else {
+                textView.scrollRangeToVisible(NSRange(location: place.location, length: 0))
+            }
+        }
+
+        private func fitWidth() {
+            guard wrapsLines, let textView, let clipView = textView.enclosingScrollView?.contentView else { return }
+            let width = clipView.bounds.width
+            guard width > 0, abs(textView.frame.width - width) > 0.5 else { return }
+            textView.setFrameSize(NSSize(width: width, height: textView.frame.height))
         }
 
         func textDidChange(_ notification: Notification) {
@@ -449,6 +487,7 @@ struct CodeTextView: NSViewRepresentable {
         }
 
         @objc private func visibleAreaDidChange() {
+            fitWidth()
             lineNumbers?.refresh()
             scheduleHighlight()
         }

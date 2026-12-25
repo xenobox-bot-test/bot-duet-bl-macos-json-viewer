@@ -16,6 +16,7 @@ public struct ContentView: View {
     @State private var isDropTarget = false
     @State private var findRequest = FindRequest()
     @State private var lineRequest = LineRequest()
+    @AppStorage("wrapsLines") private var wrapsLines = false
 
     public init(model: DocumentModel, savedFilters: SavedFilters? = nil, tabs: DocumentTabs? = nil) {
         self.tabs = tabs
@@ -167,6 +168,15 @@ public struct ContentView: View {
         .padding(8)
     }
 
+    private func wrapToggle(for text: String) -> some View {
+        let canWrap = CodeTextView.canWrapLines(of: text)
+        return Toggle("Wrap Lines", systemImage: "arrow.turn.down.left", isOn: $wrapsLines)
+            .toggleStyle(.button)
+            .labelStyle(.iconOnly)
+            .disabled(!canWrap)
+            .help(canWrap ? "Break long lines to fit the window" : "Texts over 8 MB are shown without breaking lines")
+    }
+
     @ViewBuilder private var modeControls: some View {
         switch model.mode {
         case .tree:
@@ -215,9 +225,11 @@ public struct ContentView: View {
             .fixedSize()
             Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(model.formattedText) }
                 .disabled(model.formattedText.isEmpty)
+            wrapToggle(for: model.formattedText)
             GoToLineButton(request: $lineRequest)
             FindTextButtons(request: $findRequest)
         case .raw:
+            wrapToggle(for: model.text)
             GoToLineButton(request: $lineRequest)
             FindTextButtons(request: $findRequest)
         case .diff:
@@ -243,6 +255,7 @@ public struct ContentView: View {
                 errorFocusRequest: model.errorFocusRequest,
                 findRequest: findRequest,
                 lineRequest: lineRequest,
+                wrapsLines: wrapsLines,
                 onFileDrop: { openDropped([$0]) },
                 onFileDropTargeted: { isDropTarget = $0 }
             )
@@ -251,7 +264,8 @@ public struct ContentView: View {
                 buffer: model.formattedOutput,
                 revision: model.formattedOutput.revision,
                 findRequest: findRequest,
-                lineRequest: lineRequest
+                lineRequest: lineRequest,
+                wrapsLines: wrapsLines
             )
         } else if model.hasDocument, model.mode == .diff {
             if let comparison = model.comparison {

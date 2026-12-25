@@ -328,6 +328,34 @@ final class OpeningPerformanceTests: XCTestCase {
         XCTAssertLessThan(sorted, .seconds(4))
     }
 
+    func testWrapsLongTextWithoutStalling() async throws {
+        let document = LargeInput.document.prefix(7 * 1_048_576)
+        let oneLine = Data(document.map { $0 == 10 ? 32 : $0 })
+        for (name, data) in [("many lines", Data(document)), ("one line", oneLine.prefix(1_048_576))] {
+            let buffer = TextBuffer(String(decoding: data, as: UTF8.self))
+            let window = showWindow(CodeTextView(buffer: buffer, revision: buffer.revision))
+            defer { window.close() }
+            let length = buffer.text.utf16.count
+            try await wait(for: 20) { self.textView(in: window.contentView)?.textStorage?.length == length }
+            try await Task.sleep(for: .milliseconds(500))
+            let textView = try XCTUnwrap(textView(in: window.contentView))
+            let coordinator = try XCTUnwrap(textView.delegate as? CodeTextView.Coordinator)
+            var stalls: [Duration] = []
+            for wraps in [true, false, true] {
+                if stalls.count == 2 {
+                    textView.scrollRangeToVisible(NSRange(location: length / 2, length: 0))
+                    try await Task.sleep(for: .milliseconds(300))
+                }
+                let monitor = StallMonitor()
+                coordinator.wrapLines(wraps)
+                try await Task.sleep(for: .milliseconds(500))
+                stalls.append(await monitor.stop())
+            }
+            Measurement.report("wrap \(name) of \(data.count) bytes", "longest stall \(stalls[0]), when undone \(stalls[1]), in the middle \(stalls[2])")
+            if name == "many lines" { XCTAssertLessThan(stalls.max() ?? .zero, .seconds(Self.longestStall)) }
+        }
+    }
+
     func testCancelStopsQuickly() async throws {
         let model = DocumentModel(text: "[1]")
         let url = try documentFile()
