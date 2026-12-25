@@ -261,11 +261,22 @@ final class OpeningPerformanceTests: XCTestCase {
         let sorted = sortStart.duration(to: .now)
         try await Task.sleep(for: .milliseconds(300))
         let sortingStall = await sorting.stop()
+        let filtering = StallMonitor()
+        let filterStart = ContinuousClock.now
+        table.filterText = "items/79999"
+        await table.waitForTable()
+        let filtered = filterStart.duration(to: .now)
+        try await Task.sleep(for: .milliseconds(300))
+        let filteringStall = await filtering.stop()
+        Measurement.report("filter table", "ready \(filtered), longest stall \(filteringStall)")
+        XCTAssertEqual(table.rowCount, Self.copies)
+        XCTAssertLessThan(filtered, .seconds(4))
+        XCTAssertLessThan(filteringStall, .seconds(Self.longestStall))
         Measurement.report(
-            "show table of \(table.rowCount) rows",
+            "show table of \(LargeInput.recordCount * Self.copies) rows",
             "ready \(shown), longest stall \(openingStall), sorted \(sorted), longest stall \(sortingStall)"
         )
-        XCTAssertEqual(table.rowCount, LargeInput.recordCount * Self.copies)
+        XCTAssertEqual(table.table?.elements.count, LargeInput.recordCount * Self.copies)
         XCTAssertLessThan(openingStall, .seconds(Self.longestStall))
         XCTAssertLessThan(sortingStall, .seconds(Self.longestStall))
         XCTAssertLessThan(shown, .seconds(4))

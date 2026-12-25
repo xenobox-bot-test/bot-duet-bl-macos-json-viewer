@@ -42,6 +42,13 @@ final class JSONTableTests: XCTestCase {
         XCTAssertEqual(table.order(by: table.columns[0], ascending: false), [1, 5, 0, 6, 3, 4, 2])
     }
 
+    func testFindsRowsByTheirValues() throws {
+        let table = try table(#"[{"name":"Kim","tags":["vip"]},{"name":"lee","age":31},{"kim":null},{"in":{"x":"KIM"}}]"#)
+        XCTAssertEqual(table.rows(0..<4, containing: "kim"), [0, 3])
+        XCTAssertEqual(table.rows([3, 1, 0], containing: "i"), [3, 0])
+        XCTAssertEqual(table.rows(0..<4, containing: "31"), [1])
+    }
+
     func testWritesCSV() throws {
         let table = try table(#"[{"a":"x, \"y\"","b":{"c":[1,2]}},{"a":"line\nbreak","b":null},{"a":true}]"#)
         XCTAssertEqual(

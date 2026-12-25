@@ -3,8 +3,9 @@ import JSONViewerCore
 import SwiftUI
 
 struct ArrayTablePane: View {
-    let model: TableModel
+    @Bindable var model: TableModel
     let onShowInTree: (TreePath) -> Void
+    @FocusState private var isFilterFocused: Bool
 
     var body: some View {
         if model.table != nil {
@@ -35,25 +36,27 @@ struct ArrayTablePane: View {
                 }
                 .fixedSize()
             }
-            Text(summary)
+            Text(model.summary)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
+            TextField("Filter rows", text: $model.filterText)
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 100, maxWidth: 240)
+                .focused($isFilterFocused)
+                .background {
+                    Button("Find") { isFilterFocused = true }
+                        .keyboardShortcut("f", modifiers: .command)
+                        .opacity(0)
+                        .accessibilityHidden(true)
+                }
             Button("Copy as CSV", systemImage: "doc.on.doc") {
                 Task { Clipboard.copy(await model.csv()) }
             }
-            .help("Copy all rows as comma-separated values")
+            .help("Copy the rows shown as comma-separated values")
         }
         .controlSize(.small)
         .padding(8)
-    }
-
-    private var summary: String {
-        guard let table = model.table else { return "" }
-        let columns = table.hiddenColumnCount > 0
-            ? "first \(table.columns.count) of \(table.columns.count + table.hiddenColumnCount) columns"
-            : "\(table.columns.count) columns"
-        return "\(table.elements.count) rows, \(columns)"
     }
 }
 

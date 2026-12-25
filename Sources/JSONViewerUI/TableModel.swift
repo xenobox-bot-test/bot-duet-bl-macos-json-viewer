@@ -15,6 +15,13 @@ final class TableModel {
     private(set) var sorting: Sorting?
     private(set) var revision = 0
     private(set) var isLoading = true
+    var filterText = "" {
+        didSet {
+            guard filterText != oldValue else { return }
+            refreshOrder(after: .milliseconds(80))
+        }
+    }
+
     @ObservationIgnored private(set) var order: [Int]?
     @ObservationIgnored private let root: JSONValue
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -30,7 +37,16 @@ final class TableModel {
     }
 
     var rowCount: Int {
-        table?.elements.count ?? 0
+        order?.count ?? table?.elements.count ?? 0
+    }
+
+    var summary: String {
+        guard let table else { return "" }
+        let shown = revision >= 0 && rowCount < table.elements.count ? "\(rowCount) of " : ""
+        let columns = table.hiddenColumnCount > 0
+            ? "first \(table.columns.count) of \(table.columns.count + table.hiddenColumnCount) columns"
+            : "\(table.columns.count) columns"
+        return "\(shown)\(table.elements.count) rows, \(columns)"
     }
 
     func element(at row: Int) -> Int? {
@@ -53,17 +69,30 @@ final class TableModel {
         self.table = table
         sorting = nil
         order = nil
+        filterText = ""
         isLoading = false
         revision += 1
     }
 
     func sort(_ sorting: Sorting?) {
-        guard let table, !isLoading, sorting != self.sorting else { return }
+        guard table != nil, !isLoading, sorting != self.sorting else { return }
         self.sorting = sorting
+        refreshOrder()
+    }
+
+    private func refreshOrder(after delay: Duration = .zero) {
+        guard let table, !isLoading else { return }
+        let sorting = sorting
+        let query = filterText
         task?.cancel()
         task = Task { [weak self] in
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            guard !Task.isCancelled else { return }
             let order = await Task.detached {
-                sorting.map { table.order(by: $0.column, ascending: $0.ascending) }
+                let sorted = sorting.map { table.order(by: $0.column, ascending: $0.ascending) }
+                guard !query.isEmpty else { return sorted }
+                return sorted.map { table.rows($0, containing: query) }
+                    ?? table.rows(table.elements.indices, containing: query)
             }.value
             guard !Task.isCancelled, let self else { return }
             self.order = order
