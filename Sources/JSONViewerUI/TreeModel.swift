@@ -107,6 +107,12 @@ public final class TreeModel {
         return key
     }
 
+    func typeText(at path: TreePath, in language: TypeSketch.Language) async -> String? {
+        guard let value = outline.value(at: path), value.isContainer else { return nil }
+        let name = keyText(at: path) ?? "Root"
+        return await Task.detached { TypeSketch(of: value, named: name).code(in: language) }.value
+    }
+
     private func change(_ edit: (inout TreeOutline) -> Void) {
         edit(&outline)
         outlineRevision += 1

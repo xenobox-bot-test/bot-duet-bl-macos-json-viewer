@@ -164,6 +164,9 @@ struct TreeTableView: NSViewRepresentable {
                 addCopyItem("Copy Key", #selector(copyKey), for: row, to: menu)
             }
             addCopyItem("Copy Path", #selector(copyPath), for: row, to: menu)
+            guard row.isExpandable else { return }
+            addCopyItem("Copy as Swift Type", #selector(copySwiftType), for: row, to: menu)
+            addCopyItem("Copy as TypeScript Type", #selector(copyTypeScriptType), for: row, to: menu)
         }
 
         private func addCopyItem(_ title: String, _ action: Selector, for row: TreeRow, to menu: NSMenu) {
@@ -195,6 +198,19 @@ struct TreeTableView: NSViewRepresentable {
 
         @objc private func copyPath(_ item: NSMenuItem) {
             copy(path(of: item).flatMap(model.pathText(at:)))
+        }
+
+        @objc private func copySwiftType(_ item: NSMenuItem) {
+            copyType(of: item, in: .swift)
+        }
+
+        @objc private func copyTypeScriptType(_ item: NSMenuItem) {
+            copyType(of: item, in: .typeScript)
+        }
+
+        private func copyType(of item: NSMenuItem, in language: TypeSketch.Language) {
+            guard let path = path(of: item) else { return }
+            Task { copy(await model.typeText(at: path, in: language)) }
         }
 
         private func path(of item: NSMenuItem) -> TreePath? {
