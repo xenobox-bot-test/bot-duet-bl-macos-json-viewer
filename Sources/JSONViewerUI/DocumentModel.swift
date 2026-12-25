@@ -26,6 +26,14 @@ struct ParsedContent: Sendable {
 
     private static let whitespace: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
 
+    init(entries: [LogEntry]) {
+        value = nil
+        error = nil
+        outline = nil
+        self.entries = entries
+        levelCounts = LogModel.levelCounts(of: entries)
+    }
+
     init(text: String, format: ViewerDocument.Format = .automatic) {
         self.init(data: Data(text.utf8), format: format)
     }
@@ -121,6 +129,8 @@ public final class DocumentModel {
     public private(set) var isEdited = false
     public private(set) var isCompressed = false
 
+    private var mergedURLs: [URL?] = []
+
     @ObservationIgnored private var followTask: Task<Void, Never>?
     @ObservationIgnored private var format = ViewerDocument.Format.automatic
     @ObservationIgnored private var isFormattedTextStale = true
@@ -155,7 +165,19 @@ public final class DocumentModel {
     }
 
     public var title: String {
-        fileURL?.lastPathComponent ?? "JSON Viewer"
+        mergedURLs.isEmpty ? fileURL?.lastPathComponent ?? "JSON Viewer" : mergedNames.joined(separator: " + ")
+    }
+
+    public var exportName: String {
+        mergedURLs.isEmpty ? LogExport.fileName(for: fileURL?.lastPathComponent) : "merged-filtered.log"
+    }
+
+    private var mergedNames: [String] {
+        let names = mergedURLs.map { $0?.lastPathComponent ?? "Untitled" }
+        return zip(mergedURLs, names).map { url, name in
+            guard let url, names.filter({ $0 == name }).count > 1 else { return name }
+            return "\(url.deletingLastPathComponent().lastPathComponent)/\(name)"
+        }
     }
 
     public func open(_ url: URL) async {
@@ -168,6 +190,7 @@ public final class DocumentModel {
             format = file.format
             isCompressed = file.isCompressed
             fileURL = url
+            mergedURLs = []
             fileError = nil
             apply(file.content)
             recentFiles?.add(url)
@@ -285,6 +308,37 @@ public final class DocumentModel {
         }
     }
 
+    public func merge(with url: URL) async {
+        guard log != nil else { return }
+        do {
+            guard let file = try await load(url) else { return }
+            defer { ReplacedContent(file.content).releaseInBackground() }
+            guard let added = file.content.entries else { throw LogMergeError.notALog }
+            stopFollowing()
+            guard let log else { return }
+            let entries = log.entries
+            let urls = mergedURLs.isEmpty ? [fileURL] : mergedURLs
+            let (content, text) = try await Task.detached {
+                let merged = try LogMerge(entries, with: added, source: urls.count).entries
+                return (ParsedContent(entries: merged), String(decoding: LogExport(entries: merged).data, as: UTF8.self))
+            }.value
+            guard self.log === log else { return }
+            parseTask?.cancel()
+            rawText.replace(with: text)
+            isEdited = false
+            isCompressed = false
+            format = .lines
+            fileURL = nil
+            mergedURLs = urls + [url]
+            fileError = nil
+            apply(content)
+            self.log?.sourceNames = mergedNames
+            self.log?.takeSettings(from: log)
+        } catch {
+            fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
     public func dismissFileError() {
         fileError = nil
     }
@@ -309,14 +363,16 @@ public final class DocumentModel {
     }
 
     private func isOpenFile(_ url: URL) -> Bool {
-        guard let fileURL else { return false }
-        let identifiers = [fileURL, url].map { url in
-            let values = try? URL(fileURLWithPath: url.resolvingSymlinksInPath().path)
-                .resourceValues(forKeys: [.fileResourceIdentifierKey])
-            return values?.fileResourceIdentifier
+        guard let identifier = Self.identifier(of: url) else { return false }
+        return (mergedURLs + [fileURL]).contains { openURL in
+            openURL.flatMap(Self.identifier(of:))?.isEqual(identifier) == true
         }
-        guard let first = identifiers[0], let second = identifiers[1] else { return false }
-        return first.isEqual(second)
+    }
+
+    private static func identifier(of url: URL) -> (NSCopying & NSSecureCoding & NSObjectProtocol)? {
+        let values = try? URL(fileURLWithPath: url.resolvingSymlinksInPath().path)
+            .resourceValues(forKeys: [.fileResourceIdentifierKey])
+        return values?.fileResourceIdentifier
     }
 
     public func revealError() {

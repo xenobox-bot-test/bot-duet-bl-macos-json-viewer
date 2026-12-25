@@ -157,6 +157,22 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 2)
     }
 
+    func testRendersMergedLogs() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let logs = ["api.log": "20:00:01 INFO 서버 시작\n20:00:04 ERROR payment timeout\n", "worker.log": "20:00:02 WARN slow job\n"]
+        for (name, text) in logs { try Data(text.utf8).write(to: folder.appendingPathComponent(name)) }
+        let model = DocumentModel()
+        await model.open(folder.appendingPathComponent("api.log"))
+        await model.merge(with: folder.appendingPathComponent("worker.log"))
+        let view = try render(ContentView(model: model), name: "log-merged")
+        let table = try XCTUnwrap(descendant(NSTableView.self, of: view))
+        XCTAssertEqual(table.tableColumns.map(\.title), ["Line", "File", "Level", "Time", "Message"])
+        let cell = table.view(atColumn: 1, row: 1, makeIfNecessary: true) as? NSTableCellView
+        XCTAssertEqual(cell?.textField?.stringValue, "worker.log")
+    }
+
     func testRendersLogTimeline() async throws {
         let levels = ["INFO", "INFO", "DEBUG", "WARN", "INFO", "ERROR"]
         let lines = (0..<900).map { index in

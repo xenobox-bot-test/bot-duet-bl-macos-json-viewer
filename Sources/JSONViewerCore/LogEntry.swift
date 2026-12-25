@@ -68,7 +68,8 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
     private static let messageKeys = ["message", "msg", "text", "event"]
     private static let timestampKeys = ["timestamp", "time", "ts", "@timestamp", "date"]
 
-    public let record: LogRecord
+    public private(set) var record: LogRecord
+    public private(set) var source = 0
     public let level: LogLevel?
     public let timestamp: String?
     public let time: LogTime?
@@ -122,6 +123,13 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
             entries.append(LogEntry(record: record, after: entries.last ?? previous))
         }
         return entries
+    }
+
+    func placed(atLine line: Int, source: Int) -> LogEntry {
+        var entry = self
+        entry.record = LogRecord(lineNumber: line, rawText: record.rawText, content: record.content)
+        entry.source = source
+        return entry
     }
 
     static func shownKeys(in value: JSONValue) -> Set<String> {

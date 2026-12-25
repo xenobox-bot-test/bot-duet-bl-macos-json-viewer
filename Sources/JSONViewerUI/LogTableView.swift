@@ -20,12 +20,8 @@ struct LogTableView: NSViewRepresentable {
         tableView.rowHeight = 20
         tableView.allowsMultipleSelection = true
         tableView.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
-        for column in Column.allCases {
-            let tableColumn = NSTableColumn(identifier: column.identifier)
-            tableColumn.title = column.rawValue
-            tableColumn.width = column.width
-            tableColumn.minWidth = 40
-            tableView.addTableColumn(tableColumn)
+        for column in Column.allCases where column != .file {
+            tableView.addTableColumn(column.makeTableColumn())
         }
         let menu = NSMenu()
         menu.delegate = context.coordinator
@@ -48,6 +44,7 @@ struct LogTableView: NSViewRepresentable {
 
     enum Column: String, CaseIterable {
         case line = "Line"
+        case file = "File"
         case level = "Level"
         case time = "Time"
         case message = "Message"
@@ -60,6 +57,8 @@ struct LogTableView: NSViewRepresentable {
             switch self {
             case .line:
                 return 60
+            case .file:
+                return 130
             case .level:
                 return 76
             case .time:
@@ -67,6 +66,15 @@ struct LogTableView: NSViewRepresentable {
             case .message:
                 return 480
             }
+        }
+
+        @MainActor
+        func makeTableColumn() -> NSTableColumn {
+            let tableColumn = NSTableColumn(identifier: identifier)
+            tableColumn.title = rawValue
+            tableColumn.width = width
+            tableColumn.minWidth = 40
+            return tableColumn
         }
     }
 
@@ -111,7 +119,8 @@ struct LogTableView: NSViewRepresentable {
             defer { isUpdating = false }
             let rows = log.visibleEntries.count
             let changedColumns = showColumns(columns, in: tableView)
-            if needsReload || changedColumns {
+            let changedFileColumn = showFileColumn(!log.sourceNames.isEmpty, in: tableView)
+            if needsReload || changedColumns || changedFileColumn {
                 tableView.reloadData()
             } else if !isCurrent, let changedRow = log.changedRow {
                 let replaced = changedRow..<max(changedRow, min(displayedRows, rows))
@@ -128,6 +137,19 @@ struct LogTableView: NSViewRepresentable {
             if isFollowing, log.selection == nil, rows > 0, startsFollowing || !isCurrent {
                 tableView.scrollRowToVisible(rows - 1)
             }
+        }
+
+        private func showFileColumn(_ isShown: Bool, in tableView: NSTableView) -> Bool {
+            let shownColumn = tableView.tableColumn(withIdentifier: Column.file.identifier)
+            guard isShown != (shownColumn != nil) else { return false }
+            if let shownColumn {
+                tableView.removeTableColumn(shownColumn)
+            } else {
+                tableView.addTableColumn(Column.file.makeTableColumn())
+                let line = tableView.column(withIdentifier: Column.line.identifier)
+                tableView.moveColumn(tableView.numberOfColumns - 1, toColumn: line + 1)
+            }
+            return true
         }
 
         private func showColumns(_ columns: [LogField], in tableView: NSTableView) -> Bool {
@@ -252,6 +274,10 @@ struct LogTableView: NSViewRepresentable {
             switch column {
             case .line:
                 return styled("\(entry.id)", .monospacedDigitSystemFont(ofSize: 12, weight: .regular), .secondaryLabelColor)
+            case .file:
+                let names = log.sourceNames
+                let name = names.indices.contains(entry.source) ? names[entry.source] : ""
+                return styled(name, .systemFont(ofSize: 12), .secondaryLabelColor)
             case .level:
                 return styled(
                     entry.isContinuation ? "" : entry.level?.rawValue.uppercased() ?? "",
