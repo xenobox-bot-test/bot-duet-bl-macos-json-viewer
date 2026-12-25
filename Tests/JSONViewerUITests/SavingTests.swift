@@ -82,6 +82,37 @@ final class SavingTests: XCTestCase {
         XCTAssertFalse(model.canSaveInPlace)
     }
 
+    func testAsksBeforeClosingTabsWithUnsavedFiles() async throws {
+        let files = [try file("a.json", Data("[1]".utf8)), try file("b.json", Data("[2]".utf8))]
+        let tabs = DocumentTabs()
+        await tabs.open(files)
+        let (first, second) = (tabs.tabs[0], tabs.tabs[1])
+        let pasted = tabs.add()
+        pasted.text = "[3]"
+        XCTAssertTrue(tabs.unsaved.isEmpty)
+        tabs.requestClose(pasted)
+        XCTAssertEqual(tabs.tabs.count, 2)
+        first.text = "[10]"
+        XCTAssertEqual(tabs.unsaved.map(\.title), ["a.json"])
+        tabs.requestClose(first)
+        XCTAssertTrue(tabs.closing === first)
+        XCTAssertTrue(tabs.selected === first)
+        XCTAssertEqual(tabs.tabs.count, 2)
+        tabs.cancelClosing()
+        await tabs.saveAndClose(first)
+        XCTAssertEqual(try text(of: files[0]), "[10]")
+        XCTAssertEqual(tabs.tabs.count, 1)
+        second.text = "[20]"
+        UnsavedChanges.watch(tabs)
+        XCTAssertEqual(UnsavedChanges.models.count, 1)
+        try Data("[2, 2, 2]".utf8).write(to: files[1])
+        let isSaved = await UnsavedChanges.save(UnsavedChanges.models)
+        XCTAssertFalse(isSaved)
+        XCTAssertTrue(second.isChangedOnDisk)
+        UnsavedChanges.forget(tabs)
+        XCTAssertTrue(UnsavedChanges.models.isEmpty)
+    }
+
     func testReportsFailure() async throws {
         let model = DocumentModel(text: "[1]")
         await model.save(to: URL(fileURLWithPath: "/missing-folder/a.json"))

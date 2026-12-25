@@ -20,6 +20,8 @@ public struct DocumentTabsView: View {
                 .id(ObjectIdentifier(tabs.selected))
         }
         .focusedSceneValue(tabs)
+        .background(WindowCloseGuard(tabs: tabs))
+        .modifier(UnsavedTabAlert(tabs: tabs))
     }
 }
 
@@ -69,7 +71,7 @@ struct DocumentTabItem: View {
             .keyboardShortcut(numberShortcut)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .help(model.fileURL?.path ?? title)
-            Button("Close \(title)", systemImage: "xmark") { tabs.close(model) }
+            Button("Close \(title)", systemImage: "xmark") { tabs.requestClose(model) }
                 .labelStyle(.iconOnly)
                 .imageScale(.small)
                 .foregroundStyle(.secondary)
@@ -121,7 +123,7 @@ public struct TabCommands: Commands {
             Divider()
             Button("Close Tab", action: closeTab)
                 .keyboardShortcut("w", modifiers: .command)
-            Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
+            Button("Close Window", action: closeWindow)
                 .keyboardShortcut("w", modifiers: [.command, .shift])
         }
         CommandGroup(before: .windowList) {
@@ -137,9 +139,18 @@ public struct TabCommands: Commands {
 
     private func closeTab() {
         if let tabs, tabs.tabs.count > 1 {
-            tabs.close(tabs.selected)
+            tabs.requestClose(tabs.selected)
         } else {
-            NSApp.keyWindow?.performClose(nil)
+            closeWindow()
+        }
+    }
+
+    private func closeWindow() {
+        guard let window = NSApp.keyWindow else { return }
+        if let tabs, !(window is NSPanel) {
+            UnsavedChanges.close(window, showing: tabs)
+        } else {
+            window.performClose(nil)
         }
     }
 }
