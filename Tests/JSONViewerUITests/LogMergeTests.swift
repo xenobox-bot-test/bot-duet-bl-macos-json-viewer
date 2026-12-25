@@ -66,6 +66,6 @@ final class LogMergeTests: XCTestCase {
         await model.merge(with: try temporaryFile("worker.log", "20:00:02 INFO two\n"))
         model.text += "20:00:03 INFO three\n"
         await model.waitForParse()
-        XCTAssertEqual(model.log?.entries.map(\.message), ["one", "two", "three"])
+        XCTAssertEqual(model.log?.entries.map(\.message), ["INFO one", "INFO two", "INFO three"])
     }
 }

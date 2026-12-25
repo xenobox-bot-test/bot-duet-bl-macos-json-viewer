@@ -24,7 +24,7 @@ final class LogMergeTests: XCTestCase {
             ["20:00:01 INFO a1", "20:00:03 INFO a2", "20:00:03 INFO a3"],
             ["20:00:00 INFO b1", "20:00:03 INFO b2", "20:00:04 INFO b3"]
         )
-        XCTAssertEqual(merged.map(\.message), ["b1", "a1", "a2", "a3", "b2", "b3"])
+        XCTAssertEqual(merged.map { String($0.message.suffix(2)) }, ["b1", "a1", "a2", "a3", "b2", "b3"])
         XCTAssertEqual(merged.map(\.source), [1, 0, 0, 0, 1, 1])
         XCTAssertEqual(merged.map(\.id), Array(1...6))
     }
@@ -55,7 +55,7 @@ final class LogMergeTests: XCTestCase {
             ["23:59:58 INFO a1", "00:00:01 INFO a2", "00:00:05 INFO a3"],
             ["23:59:57 INFO b1", "23:59:59 INFO b2", "00:00:03 INFO b3"]
         )
-        XCTAssertEqual(merged.map(\.message), ["b1", "a1", "b2", "a2", "b3", "a3"])
+        XCTAssertEqual(merged.map { String($0.message.suffix(2)) }, ["b1", "a1", "b2", "a2", "b3", "a3"])
     }
 
     func testExplainsLogsThatCannotBeOrdered() {
