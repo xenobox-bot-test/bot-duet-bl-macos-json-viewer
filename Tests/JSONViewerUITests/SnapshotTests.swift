@@ -157,6 +157,21 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 2)
     }
 
+    func testRendersLogTimeline() async throws {
+        let levels = ["INFO", "INFO", "DEBUG", "WARN", "INFO", "ERROR"]
+        let lines = (0..<900).map { index in
+            let minute = index * index / 16_000
+            let level = (300..<420).contains(index) ? "ERROR" : levels[index % levels.count]
+            return String(format: "2026-12-24 20:%02d:%02d %@ request %d", minute, index % 60, level, index)
+        }
+        let model = DocumentModel(text: lines.joined(separator: "\n"))
+        let log = try XCTUnwrap(model.log)
+        log.showsTimeline = true
+        await log.waitForTimeline()
+        XCTAssertGreaterThan(log.timeline?.bars.count ?? 0, 16)
+        try render(ContentView(model: model), name: "log-timeline")
+    }
+
     func testRendersDiff() async throws {
         let model = DocumentModel(text: sample)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")

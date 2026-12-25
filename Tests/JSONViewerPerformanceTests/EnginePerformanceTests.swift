@@ -85,6 +85,11 @@ final class EnginePerformanceTests: XCTestCase {
         XCTAssertFalse(matching.isEmpty)
         XCTAssertTrue(matching.allSatisfy(\.isContinuation))
         XCTAssertLessThan(filterSeconds, 0.3)
+        let (timeline, timelineSeconds) = Measurement.seconds("count plain text log over time") {
+            LogTimeline(entries: entries)
+        }
+        XCTAssertEqual(timeline?.bars.map(\.lines), [LargeInput.recordCount / 10 * 9])
+        XCTAssertLessThan(timelineSeconds, 0.1)
         let expected = (0..<LargeInput.recordCount).filter { String($0 % 1_000).hasPrefix("1") }.count
         for (from, to) in [("20:00:00.1", "20:00:00.1"), ("2026-12-24 20:00:00.1", "20:00:00.1")] {
             let range = try LogTimeRange(from: from, to: to)

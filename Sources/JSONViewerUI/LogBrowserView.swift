@@ -11,6 +11,9 @@ struct LogBrowserView: View {
     var body: some View {
         VStack(spacing: 0) {
             LogFilterBar(log: log, savedFilters: savedFilters, onExport: onExport)
+            if log.showsTimeline {
+                LogTimelineView(log: log)
+            }
             Divider()
             VSplitView {
                 LogTableView(
@@ -78,6 +81,10 @@ struct LogFilterBar: View {
                 if let error = log.conditionError {
                     FilterErrorIcon(message: error.message, help: "\(error.message) at character \(error.position + 1)")
                 }
+                Toggle("Timeline", systemImage: "chart.bar.xaxis", isOn: $log.showsTimeline)
+                    .toggleStyle(.button)
+                    .labelStyle(.iconOnly)
+                    .help("Show how many lines were written over time")
                 columnMenu
                 Button("Export…", systemImage: "square.and.arrow.up", action: onExport)
                     .keyboardShortcut("s", modifiers: [.command, .shift])
