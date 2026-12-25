@@ -73,6 +73,30 @@ final class ArrayTableTests: XCTestCase {
         XCTAssertTrue(table.sortDescriptors.isEmpty)
     }
 
+    func testFiltersRowsAndKeepsTheirOrder() async throws {
+        let model = DocumentModel(text: #"[{"n":"b1"},{"n":"a"},{"n":"b3"},{"n":"b2"}]"#)
+        let table = try await show(model)
+        let tableModel = try XCTUnwrap(model.table)
+        table.sortDescriptors = [try XCTUnwrap(table.tableColumns[1].sortDescriptorPrototype)]
+        await tableModel.waitForTable()
+        tableModel.filterText = "B"
+        await tableModel.waitForTable()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(column(1, of: table), ["b1", "b2", "b3"])
+        XCTAssertEqual(tableModel.summary, "3 of 4 rows, 1 columns")
+        XCTAssertEqual(tableModel.path(ofRow: 1), [3])
+        let copied = await tableModel.csv()
+        XCTAssertEqual(copied, "n\r\nb1\r\nb2\r\nb3\r\n")
+        tableModel.filterText = "zzz"
+        await tableModel.waitForTable()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(table.numberOfRows, 0)
+        tableModel.filterText = ""
+        await tableModel.waitForTable()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(column(1, of: table), ["a", "b1", "b2", "b3"])
+    }
+
     func testShowsRowInTree() async throws {
         let items = (0..<400).map { "{\"id\":\($0)}" }.joined(separator: ",")
         let model = DocumentModel(text: "{\"items\":[\(items)]}")

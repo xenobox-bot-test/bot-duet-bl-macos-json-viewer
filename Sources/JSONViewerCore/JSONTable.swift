@@ -58,6 +58,24 @@ public struct JSONTable: Sendable {
         }
     }
 
+    public func rows(_ rows: some Sequence<Int>, containing query: String) -> [Int] {
+        let matcher = KeywordMatcher(query)
+        return rows.filter { JSONTable.contains(matcher, in: elements[$0]) }
+    }
+
+    private static func contains(_ matcher: KeywordMatcher, in value: JSONValue) -> Bool {
+        switch value {
+        case .array(let elements):
+            return elements.contains { contains(matcher, in: $0) }
+        case .object(let members):
+            return members.contains { contains(matcher, in: $0.value) }
+        case .null:
+            return false
+        case .bool, .number, .string:
+            return value.scalarText.map(matcher.matches) == true
+        }
+    }
+
     public func csv(rows: some Sequence<Int>) -> String {
         var output = columns.map { JSONTable.csvField($0.name) }.joined(separator: ",") + "\r\n"
         let formatter = JSONFormatter(style: .compact)
