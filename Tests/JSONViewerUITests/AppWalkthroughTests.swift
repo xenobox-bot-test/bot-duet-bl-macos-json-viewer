@@ -165,6 +165,23 @@ final class AppWalkthroughTests: XCTestCase {
         try wait("removed mark") { app.element([kAXStaticTextRole], named: "★ 2") == nil }
     }
 
+    func testFindsInLogAndText() throws {
+        try openLogFromEmptyWindow()
+        Keyboard.press(Keyboard.fKey, with: .maskCommand)
+        EventPump.run(for: 0.3)
+        Keyboard.type("payment")
+        _ = try find([kAXStaticTextRole], "1 of 3 lines")
+        try press([kAXRadioButtonRole], "Raw")
+        Keyboard.press(Keyboard.fKey, with: .maskCommand)
+        _ = try find([kAXButtonRole, kAXCheckBoxRole], "Done")
+        EventPump.run(for: 0.3)
+        Keyboard.type("done")
+        Keyboard.press(Keyboard.returnKey)
+        try wait("found text") {
+            app.element([kAXTextAreaRole]) { app.attribute(kAXSelectedTextAttribute, of: $0) as? String == "done" } != nil
+        }
+    }
+
     func testOpensFilesSentByFinderInTabs() throws {
         try openLogFromEmptyWindow()
         let files = NSAppleEventDescriptor.list()

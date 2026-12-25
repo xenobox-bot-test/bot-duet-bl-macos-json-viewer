@@ -56,6 +56,7 @@ struct LogFilterBar: View {
     @Bindable var log: LogModel
     let savedFilters: SavedFilters
     let onExport: () -> Void
+    @FocusState private var isKeywordFocused: Bool
 
     var body: some View {
         VStack(spacing: 6) {
@@ -74,6 +75,13 @@ struct LogFilterBar: View {
                 TextField("Keyword", text: $log.keyword)
                     .textFieldStyle(.roundedBorder)
                     .frame(minWidth: 100)
+                    .focused($isKeywordFocused)
+                    .background {
+                        Button("Find") { isKeywordFocused = true }
+                            .keyboardShortcut("f", modifiers: .command)
+                            .opacity(0)
+                            .accessibilityHidden(true)
+                    }
                 SavedFilterMenu(log: log, savedFilters: savedFilters)
             }
             HStack(spacing: 8) {
