@@ -8,6 +8,7 @@ public struct JSONChange: Identifiable, Hashable, Sendable {
     public let id: Int
     public let kind: Kind
     public let location: JSONLocation
+    public let leftLocation: JSONLocation?
     public let left: JSONValue?
     public let right: JSONValue?
 }
@@ -19,7 +20,7 @@ public struct JSONDiff: Hashable, Sendable {
 
     public init(left: JSONValue, right: JSONValue, matchesByID: Bool = false) {
         self.matchesByID = matchesByID
-        compare(left, right, at: .root)
+        compare(left, right, at: DiffPlace(location: .root))
     }
 
     public func count(of kind: JSONChange.Kind) -> Int {
@@ -32,47 +33,54 @@ public struct JSONDiff: Hashable, Sendable {
 
     private mutating func record(
         _ kind: JSONChange.Kind,
-        at location: JSONLocation,
+        at place: DiffPlace,
         left: JSONValue?,
         right: JSONValue?
     ) {
         counts[kind, default: 0] += 1
-        changes.append(JSONChange(id: changes.count, kind: kind, location: location, left: left, right: right))
+        changes.append(JSONChange(
+            id: changes.count,
+            kind: kind,
+            location: place.location,
+            leftLocation: left == nil ? nil : place.leftLocation,
+            left: left,
+            right: right
+        ))
     }
 
-    private mutating func compare(_ left: JSONValue, _ right: JSONValue, at location: JSONLocation) {
+    private mutating func compare(_ left: JSONValue, _ right: JSONValue, at place: DiffPlace) {
         switch (left, right) {
         case (.object(let leftMembers), .object(let rightMembers)):
-            compare(leftMembers, rightMembers, at: location)
+            compare(leftMembers, rightMembers, at: place)
         case (.array(let leftElements), .array(let rightElements)):
-            compare(leftElements, rightElements, at: location)
+            compare(leftElements, rightElements, at: place)
         default:
             guard !left.isEquivalent(to: right) else { return }
-            record(.changed, at: location, left: left, right: right)
+            record(.changed, at: place, left: left, right: right)
         }
     }
 
-    private mutating func compare(_ left: [JSONMember], _ right: [JSONMember], at location: JSONLocation) {
+    private mutating func compare(_ left: [JSONMember], _ right: [JSONMember], at place: DiffPlace) {
         let leftValues = Dictionary(left.map { ($0.key, $0.value) }) { _, last in last }
         let rightValues = Dictionary(right.map { ($0.key, $0.value) }) { _, last in last }
         var visited: Set<String> = []
         for member in left where visited.insert(member.key).inserted {
-            let memberLocation = location.appending(.key(member.key))
+            let memberPlace = place.member(member.key)
             guard let leftValue = leftValues[member.key] else { continue }
             if let rightValue = rightValues[member.key] {
-                compare(leftValue, rightValue, at: memberLocation)
+                compare(leftValue, rightValue, at: memberPlace)
             } else {
-                record(.removed, at: memberLocation, left: leftValue, right: nil)
+                record(.removed, at: memberPlace, left: leftValue, right: nil)
             }
         }
         for member in right where visited.insert(member.key).inserted {
-            record(.added, at: location.appending(.key(member.key)), left: nil, right: rightValues[member.key])
+            record(.added, at: place.member(member.key), left: nil, right: rightValues[member.key])
         }
     }
 
-    private mutating func compare(_ left: [JSONValue], _ right: [JSONValue], at location: JSONLocation) {
+    private mutating func compare(_ left: [JSONValue], _ right: [JSONValue], at place: DiffPlace) {
         if matchesByID, let identified = IdentifiedElements(left, right) {
-            compare(left, right, identified, at: location)
+            compare(left, right, identified, at: place)
             return
         }
         var leftStart = 0
@@ -81,13 +89,13 @@ public struct JSONDiff: Hashable, Sendable {
             let shared = min(leftAnchor - leftStart, rightAnchor - rightStart)
             for offset in 0..<shared {
                 let index = rightStart + offset
-                compare(left[leftStart + offset], right[index], at: location.appending(.index(index)))
+                compare(left[leftStart + offset], right[index], at: place.element(index, left: leftStart + offset))
             }
             for index in (leftStart + shared)..<leftAnchor {
-                record(.removed, at: location.appending(.index(index)), left: left[index], right: nil)
+                record(.removed, at: place.element(index, left: index), left: left[index], right: nil)
             }
             for index in (rightStart + shared)..<rightAnchor {
-                record(.added, at: location.appending(.index(index)), left: nil, right: right[index])
+                record(.added, at: place.element(index, left: index), left: nil, right: right[index])
             }
             leftStart = leftAnchor + 1
             rightStart = rightAnchor + 1
@@ -98,18 +106,18 @@ public struct JSONDiff: Hashable, Sendable {
         _ left: [JSONValue],
         _ right: [JSONValue],
         _ identified: IdentifiedElements,
-        at location: JSONLocation
+        at place: DiffPlace
     ) {
         var positions = identified.rightPositions
         for (index, element) in left.enumerated() {
             if let position = positions.removeValue(forKey: identified.leftIDs[index]) {
-                compare(element, right[position], at: location.appending(.index(position)))
+                compare(element, right[position], at: place.element(position, left: index))
             } else {
-                record(.removed, at: location.appending(.index(index)), left: element, right: nil)
+                record(.removed, at: place.element(index, left: index), left: element, right: nil)
             }
         }
         for position in positions.values.sorted() {
-            record(.added, at: location.appending(.index(position)), left: nil, right: right[position])
+            record(.added, at: place.element(position, left: position), left: nil, right: right[position])
         }
     }
 
@@ -118,6 +126,32 @@ public struct JSONDiff: Hashable, Sendable {
             .pairs()
             .filter { left[$0.left] == right[$0.right] }
             .map { ($0.left, $0.right) }
+    }
+}
+
+private struct DiffPlace {
+    let location: JSONLocation
+    private let movedFrom: JSONLocation?
+
+    init(location: JSONLocation, movedFrom: JSONLocation? = nil) {
+        self.location = location
+        self.movedFrom = movedFrom
+    }
+
+    var leftLocation: JSONLocation {
+        movedFrom ?? location
+    }
+
+    func member(_ key: String) -> DiffPlace {
+        DiffPlace(location: location.appending(.key(key)), movedFrom: movedFrom?.appending(.key(key)))
+    }
+
+    func element(_ index: Int, left leftIndex: Int) -> DiffPlace {
+        let isMoved = movedFrom != nil || index != leftIndex
+        return DiffPlace(
+            location: location.appending(.index(index)),
+            movedFrom: isMoved ? leftLocation.appending(.index(leftIndex)) : nil
+        )
     }
 }
 

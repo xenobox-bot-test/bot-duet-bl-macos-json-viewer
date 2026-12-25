@@ -106,12 +106,28 @@ final class DiffTableTests: XCTestCase {
         RightClick(at: try EventPump.screenPoint(screenPlace)).start()
         EventPump.run(for: 4) { !menu.items.isEmpty }
         EventPump.run(for: 1)
-        XCTAssertEqual(menu.items.map(\.title), ["Copy Path", "Copy Before"])
-        guard menu.items.count == 2 else { return }
+        XCTAssertEqual(menu.items.map(\.title), ["Copy Path", "Copy Before", "", "Show in Tree"])
+        guard menu.items.count == 4 else { return }
         menu.performActionForItem(at: 0)
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), "$.gone")
         menu.performActionForItem(at: 1)
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), "[\n  1\n]")
+        menu.performActionForItem(at: 3)
+        XCTAssertEqual(model.mode, .tree)
+        XCTAssertEqual(model.tree?.selectedLocation?.description, "$.gone")
+    }
+
+    func testShowsMovedItemInTree() async throws {
+        let model = DocumentModel(text: #"{"list":[{"id":1,"a":1},{"id":2,"a":2}]}"#)
+        await model.compare(withPasted: #"{"list":[{"id":2,"a":3},{"id":1,"a":1},{"id":0}]}"#)
+        model.matchComparedItemsByID(true)
+        await model.waitForParse()
+        let changes = try XCTUnwrap(model.comparison?.diff.changes)
+        XCTAssertEqual(changes.map(\.location.description), ["$.list[0].a", "$.list[2]"])
+        XCTAssertNil(changes[1].leftLocation)
+        model.showInTree(at: try XCTUnwrap(changes[0].leftLocation))
+        XCTAssertEqual(model.mode, .tree)
+        XCTAssertEqual(model.tree?.selectedLocation?.description, "$.list[1].a")
     }
 
     func testOpensAnEmptyListForEqualDocuments() async throws {

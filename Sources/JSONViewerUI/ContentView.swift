@@ -86,6 +86,11 @@ public struct ContentView: View {
         }
     }
 
+    private var showDifferenceInTree: ((JSONLocation) -> Void)? {
+        guard model.tree != nil else { return nil }
+        return { model.showInTree(at: $0) }
+    }
+
     private func chooseExportFile() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = model.exportName
@@ -235,7 +240,11 @@ public struct ContentView: View {
             )
         } else if model.hasDocument, model.mode == .diff {
             if let comparison = model.comparison {
-                DiffView(comparison: comparison, matchByID: model.matchComparedItemsByID)
+                DiffView(
+                    comparison: comparison,
+                    matchByID: model.matchComparedItemsByID,
+                    onShowInTree: showDifferenceInTree
+                )
             } else {
                 ContentUnavailableView(
                     "Nothing to compare yet",

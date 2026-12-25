@@ -137,6 +137,23 @@ final class OpeningPerformanceTests: XCTestCase {
         try await measureOpening(try file("huge.log", lines), mode: .tree)
     }
 
+    func testOpensHugeCommaSeparatedFile() async throws {
+        let rows = (0..<LargeInput.recordCount).map { index in
+            "\(index),user\(index)@example.com,\"Seoul, 서울 \(index % 25)\",\(Double(index) / 8),\(index % 3 == 0),2026-12-25T10:00:00Z\r\n"
+        }
+        let header = Data("id,email,city,score,active,created\r\n".utf8)
+        let part = Data(rows.joined().utf8)
+        let url = try file("huge.csv", [header] + Array(repeating: part, count: Self.copies))
+        let data = try Data(contentsOf: url)
+        let (value, seconds) = try Measurement.seconds("read \(Int(Measurement.megabytes(data.count))) MB CSV") {
+            try CSVParser().parse(data)
+        }
+        XCTAssertEqual(value.childCount, LargeInput.recordCount * Self.copies)
+        XCTAssertEqual(value[1]?["city"], .string("Seoul, 서울 1"))
+        XCTAssertLessThan(seconds, 4)
+        try await measureOpening(url, mode: .tree)
+    }
+
     private func compress(_ url: URL) throws -> URL {
         let gzip = try Process.run(URL(fileURLWithPath: "/usr/bin/gzip"), arguments: ["-1", url.path])
         gzip.waitUntilExit()

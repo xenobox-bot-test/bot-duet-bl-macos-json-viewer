@@ -5,6 +5,7 @@ import SwiftUI
 struct DiffView: View {
     let comparison: Comparison
     let matchByID: (Bool) -> Void
+    let onShowInTree: ((JSONLocation) -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -24,7 +25,11 @@ struct DiffView: View {
             if comparison.diff.changes.isEmpty {
                 ContentUnavailableView("No differences", systemImage: "equal.circle")
             } else {
-                DiffTableView(comparison: comparison, revision: comparison.listRevision)
+                DiffTableView(
+                    comparison: comparison,
+                    revision: comparison.listRevision,
+                    onShowInTree: onShowInTree
+                )
             }
         }
     }
@@ -46,6 +51,7 @@ struct DiffView: View {
 struct DiffTableView: NSViewRepresentable {
     let comparison: Comparison
     let revision: Int
+    let onShowInTree: ((JSONLocation) -> Void)?
 
     enum Column: String, CaseIterable {
         case change = "Change"
@@ -82,6 +88,8 @@ struct DiffTableView: NSViewRepresentable {
         menu.delegate = context.coordinator
         tableView.menu = menu
         tableView.dataSource = context.coordinator
+        tableView.target = context.coordinator
+        tableView.doubleAction = #selector(Coordinator.showClickedChangeInTree)
         tableView.delegate = context.coordinator
         context.coordinator.tableView = tableView
         context.coordinator.prepare(tableView, textSize: context.environment.textSize)
@@ -94,6 +102,7 @@ struct DiffTableView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.onShowInTree = onShowInTree
         context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.display(comparison)
     }
@@ -102,6 +111,7 @@ struct DiffTableView: NSViewRepresentable {
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, TextSizedTable {
         weak var tableView: NSTableView?
         var textSize = TextSize.standard
+        var onShowInTree: ((JSONLocation) -> Void)?
         private var comparison: Comparison
         private var displayedRevision = -1
         private var selectedID: JSONChange.ID?
@@ -159,6 +169,21 @@ struct DiffTableView: NSViewRepresentable {
             addCopyItem("Copy Path", change.location.description, to: menu)
             if let value = change.left { addCopyItem("Copy Before", value, to: menu) }
             if let value = change.right { addCopyItem("Copy After", value, to: menu) }
+            guard onShowInTree != nil, let location = change.leftLocation else { return }
+            menu.addItem(.separator())
+            let item = menu.addItem(withTitle: "Show in Tree", action: #selector(showInTree), keyEquivalent: "")
+            item.target = self
+            item.representedObject = location
+        }
+
+        @objc func showClickedChangeInTree() {
+            guard let tableView, let location = change(at: tableView.clickedRow)?.leftLocation else { return }
+            onShowInTree?(location)
+        }
+
+        @objc private func showInTree(_ item: NSMenuItem) {
+            guard let location = item.representedObject as? JSONLocation else { return }
+            onShowInTree?(location)
         }
 
         private func addCopyItem(_ title: String, _ content: Any, to menu: NSMenu) {
