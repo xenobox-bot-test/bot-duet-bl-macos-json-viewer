@@ -25,6 +25,29 @@ final class TreeModelTests: XCTestCase {
         XCTAssertEqual(tree.selection, [1, 0, 0])
     }
 
+    func testShowsOnlyMatches() async throws {
+        let tree = try makeTree()
+        let rows = tree.outline.rows.map(\.id)
+        tree.showsOnlyMatches = true
+        XCTAssertEqual(tree.outline.rows.map(\.id), rows)
+        tree.searchText = "two"
+        await tree.waitForSearch()
+        XCTAssertEqual(tree.outline.rows.map(\.id), [[], [1], [1, 0], [1, 0, 0]])
+        tree.searchText = "$["
+        XCTAssertNotNil(tree.searchError)
+        XCTAssertEqual(tree.outline.rows.map(\.id), [[], [0], [1], [1, 0], [1, 0, 0], [1, 1]])
+        tree.searchText = "one"
+        await tree.waitForSearch()
+        XCTAssertEqual(tree.outline.rows.map(\.id), [[], [0], [0, 0]])
+        tree.show([1, 1])
+        XCTAssertFalse(tree.showsOnlyMatches)
+        XCTAssertTrue(tree.outline.rows.contains { $0.id == [1, 1] })
+        tree.showsOnlyMatches = true
+        tree.searchText = ""
+        await tree.waitForSearch()
+        XCTAssertFalse(tree.outline.isFiltered)
+    }
+
     func testClearsMatches() async throws {
         let tree = try makeTree()
         tree.searchText = "zzz"

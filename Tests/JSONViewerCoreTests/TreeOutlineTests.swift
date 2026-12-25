@@ -21,6 +21,24 @@ final class TreeOutlineTests: XCTestCase {
 
     private let sample = #"{"a":[1,{"b":null}],"c":"x","d":{}}"#
 
+    func testShowsOnlyMatches() throws {
+        var outline = try outline(#"{"a":[1,{"b":null,"c":2},3],"c":{"x":1,"y":[2]},"d":{}}"#, depth: 2)
+        let everything = texts(outline)
+        outline.showOnly([[1], [0, 1, 1], [1, 0]])
+        XCTAssertEqual(texts(outline), ["$ {3}", "a [3]", "1 {2}", "c 2", "c {2}"])
+        outline.toggle([1])
+        XCTAssertEqual(texts(outline).suffix(3), ["c {2}", "x 1", "y [1]"])
+        XCTAssertEqual(outline.rowIndex(of: [0, 1, 1]), 3)
+        XCTAssertNil(outline.rowIndex(of: [2]))
+        outline.showOnly([])
+        XCTAssertEqual(texts(outline), ["$ {3}"])
+        outline.showOnly([[]])
+        XCTAssertEqual(texts(outline), ["$ {3}", "a [3]", "c {2}", "d {0}"])
+        outline.showEverything()
+        XCTAssertFalse(outline.isFiltered)
+        XCTAssertEqual(texts(outline), everything)
+    }
+
     func testShowsFirstLevelByDefault() throws {
         let outline = try outline(sample)
         XCTAssertEqual(texts(outline), ["$ {3}", "a [2]", "c \"x\"", "d {0}"])

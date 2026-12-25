@@ -19,6 +19,13 @@ public final class TreeModel {
         }
     }
 
+    public var showsOnlyMatches = false {
+        didSet {
+            guard showsOnlyMatches != oldValue else { return }
+            filterRows()
+        }
+    }
+
     @ObservationIgnored var scrollPlace: ScrollPlace?
     @ObservationIgnored var showsSelectionInCenter = false
     @ObservationIgnored private var searchTask: Task<Void, Never>?
@@ -76,6 +83,7 @@ public final class TreeModel {
     }
 
     func show(_ path: TreePath) {
+        showsOnlyMatches = false
         change { $0.reveal(path) }
         selection = path
         showsSelectionInCenter = true
@@ -140,6 +148,7 @@ public final class TreeModel {
             searchError = error as? JSONPathError
             matches = []
             currentMatch = nil
+            filterRows()
             return
         }
         let root = outline.root
@@ -162,6 +171,20 @@ public final class TreeModel {
     private func show(_ paths: [TreePath]) {
         matches = paths
         currentMatch = nil
+        filterRows()
         selectMatch(0)
+    }
+
+    private func filterRows() {
+        let isFiltered = showsOnlyMatches && !searchText.isEmpty && searchError == nil
+        guard isFiltered || outline.isFiltered else { return }
+        change { outline in
+            if isFiltered {
+                outline.showOnly(matches)
+            } else {
+                outline.showEverything()
+                if let selection { outline.reveal(selection) }
+            }
+        }
     }
 }
