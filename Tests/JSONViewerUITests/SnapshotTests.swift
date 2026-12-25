@@ -119,6 +119,7 @@ final class SnapshotTests: XCTestCase {
         {"time":"2026-12-24T20:00:03Z","level":"error","msg":"payment timeout","http":{"status":504}}
         """)
         let log = try XCTUnwrap(model.log)
+        log.levels = [.error, .fatal]
         for field in log.fields { log.setColumn(field, isShown: true) }
         let view = try render(ContentView(model: model), name: "log-columns")
         let table = try XCTUnwrap(descendant(NSTableView.self, of: view))
