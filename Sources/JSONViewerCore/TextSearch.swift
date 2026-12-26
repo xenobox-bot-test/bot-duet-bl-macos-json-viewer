@@ -17,11 +17,21 @@ public enum TextSearch {
 
     public static func segments(of text: String, matching query: String) -> [TextSegment] {
         guard !query.isEmpty else { return [TextSegment(text: text, isMatch: false)] }
-        var segments: [TextSegment] = []
+        var matches: [Range<String.Index>] = []
         var start = text.startIndex
         while start < text.endIndex,
               let match = text.range(of: query, options: .caseInsensitive, range: start..<text.endIndex),
               !match.isEmpty {
+            matches.append(match)
+            start = match.upperBound
+        }
+        return segments(of: text, matches: matches)
+    }
+
+    static func segments(of text: String, matches: [Range<String.Index>]) -> [TextSegment] {
+        var segments: [TextSegment] = []
+        var start = text.startIndex
+        for match in matches where !match.isEmpty {
             if match.lowerBound > start {
                 segments.append(TextSegment(text: String(text[start..<match.lowerBound]), isMatch: false))
             }

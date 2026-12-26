@@ -26,6 +26,7 @@ public final class LogModel {
     public private(set) var columns: [LogField] = []
     private var filteredEntries: [LogEntry]?
     public private(set) var conditionError: JSONPathError?
+    private(set) var hasInvalidKeyword = false
     public private(set) var timeError: LogTimeRange.Failure?
     public private(set) var tree: TreeModel?
     public private(set) var timeline: LogTimeline?
@@ -73,7 +74,10 @@ public final class LogModel {
     }
 
     public var keyword = "" {
-        didSet { scheduleFilter() }
+        didSet {
+            hasInvalidKeyword = KeywordMatcher(keyword, allowsExpression: true).hasInvalidExpression
+            scheduleFilter()
+        }
     }
 
     public var conditionText = "" {
@@ -216,6 +220,10 @@ public final class LogModel {
 
     private static func count(of entries: [LogEntry], before line: Int) -> Int {
         entries.lastIndex { $0.id < line }.map { $0 + 1 } ?? 0
+    }
+
+    var errorCount: Int {
+        levelCounts[.error, default: 0] + levelCounts[.fatal, default: 0]
     }
 
     public var hasTimes: Bool {

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 @MainActor
@@ -13,13 +13,18 @@ public final class DocumentTabs {
     private static let closedTabLimit = 20
 
     public private(set) var tabs: [DocumentModel]
-    public private(set) var selected: DocumentModel
+    public private(set) var selected: DocumentModel {
+        didSet {
+            if isAppActive() { selected.markErrorsSeen() }
+        }
+    }
     private(set) var closing: DocumentModel?
     var isAskingForAddress = false
     private var closedTabs: [ClosedTab] = []
     @ObservationIgnored private let recentFiles: RecentFiles?
     @ObservationIgnored private let markedLines: MarkedLines?
     @ObservationIgnored let session: TabSession?
+    @ObservationIgnored var isAppActive: @MainActor () -> Bool = { NSApplication.shared.isActive }
 
     public init(recentFiles: RecentFiles? = nil, session: TabSession? = nil, markedLines: MarkedLines? = nil) {
         self.recentFiles = recentFiles
@@ -28,11 +33,24 @@ public final class DocumentTabs {
         let model = DocumentModel(recentFiles: recentFiles, markedLines: markedLines)
         tabs = [model]
         selected = model
+        watchErrors(of: model)
+    }
+
+    var unseenErrors: Int {
+        tabs.reduce(0) { $0 + $1.unseenErrors }
+    }
+
+    private func watchErrors(of model: DocumentModel) {
+        model.isOnScreen = { [weak self, weak model] in
+            guard let self else { return false }
+            return self.selected === model && self.isAppActive()
+        }
     }
 
     @discardableResult
     public func add() -> DocumentModel {
         let model = DocumentModel(recentFiles: recentFiles, markedLines: markedLines)
+        watchErrors(of: model)
         tabs.append(model)
         selected = model
         return model

@@ -115,7 +115,7 @@ struct LogTableView: NSViewRepresentable {
         weak var tableView: NSTableView?
         var textSize = TextSize.standard
         private var log: LogModel
-        private var keyword = ""
+        private var keyword = KeywordMatcher("")
         private var fields: [NSUserInterfaceItemIdentifier: LogField] = [:]
         private var isFollowing = false
         private var displayedRevision = -1
@@ -137,9 +137,9 @@ struct LogTableView: NSViewRepresentable {
             let startsFollowing = isFollowing && !self.isFollowing
             let isNextRevision = log === self.log && log.listRevision == displayedRevision + 1
             let isCurrent = log === self.log && log.listRevision == displayedRevision
-            let needsReload = keyword != self.keyword || !(isCurrent || (isNextRevision && log.changedRow != nil))
+            let needsReload = keyword != self.keyword.query || !(isCurrent || (isNextRevision && log.changedRow != nil))
             self.log = log
-            self.keyword = keyword
+            if keyword != self.keyword.query { self.keyword = KeywordMatcher(keyword, allowsExpression: true) }
             self.isFollowing = isFollowing
             isUpdating = true
             defer { isUpdating = false }
@@ -390,7 +390,7 @@ struct LogTableView: NSViewRepresentable {
         private func highlighted(_ text: String) -> NSAttributedString {
             let font = NSFont.monospacedSystemFont(ofSize: textSize, weight: .regular)
             let shown = String(text.prefix(Self.maximumMessageLength))
-            return HighlightedText.attributed(shown, matching: keyword, font: font, color: .labelColor)
+            return HighlightedText.attributed(keyword.segments(of: shown), font: font, color: .labelColor)
         }
 
         private func styled(_ text: String, _ font: NSFont, _ color: NSColor) -> NSAttributedString {

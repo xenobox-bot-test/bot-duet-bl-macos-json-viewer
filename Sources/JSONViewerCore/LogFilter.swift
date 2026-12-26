@@ -65,12 +65,12 @@ public struct LogFilter: Hashable, Sendable {
     }
 
     public func matches(_ entry: LogEntry) -> Bool {
-        (pattern == nil || pattern == LogPattern(of: entry)) && matches(entry, keyword: KeywordMatcher(keyword))
+        (pattern == nil || pattern == LogPattern(of: entry)) && matches(entry, keyword: KeywordMatcher(keyword, allowsExpression: true))
     }
 
     public func apply(to entries: [LogEntry]) -> [LogEntry] {
         guard !isEmpty else { return entries }
-        let matcher = KeywordMatcher(keyword)
+        let matcher = KeywordMatcher(keyword, allowsExpression: true)
         guard let pattern else { return entries.filter { matches($0, keyword: matcher) } }
         var isInPattern = false
         return entries.filter { entry in

@@ -104,6 +104,34 @@ final class FollowPerformanceTests: XCTestCase {
         }
     }
 
+    func testFollowsLargeMergedLogs() async throws {
+        func lines(_ seconds: Range<Int>) -> Data {
+            Data(seconds.map {
+                String(format: "2026-12-24 %02d:%02d:%02d INFO request %d done\n", $0 / 3600, $0 / 60 % 60, $0 % 60, $0)
+            }.joined().utf8)
+        }
+        let urls = [try logFile(lines: 0), try logFile(lines: 0)]
+        for url in urls { try lines(0..<80_000).write(to: url) }
+        let model = DocumentModel()
+        await model.open(urls[0])
+        await model.merge(with: urls[1])
+        XCTAssertNil(model.fileError)
+        let log = try XCTUnwrap(model.log)
+        XCTAssertEqual(log.entries.count, 160_000)
+        var follower = MergedLogFollower(urls: urls, merged: log.entries)
+        XCTAssertNil(try follower.readChanges())
+        let handle = try FileHandle(forWritingTo: urls[0])
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: lines(80_000..<80_050))
+        let (update, readSeconds) = try Measurement.seconds("read new lines of merged log") { try follower.readChanges() }
+        let (_, showSeconds) = Measurement.seconds("show new lines of merged log") { update.map(model.show) }
+        XCTAssertEqual(update?.records.count, 50)
+        XCTAssertEqual(log.entries.count, 160_050)
+        XCTAssertLessThan(readSeconds, 1)
+        XCTAssertLessThan(showSeconds, 0.05)
+    }
+
     func testLongSessionHoldsNoMoreMemoryThanOpeningTheFile() async throws {
         let linesPerBatch = 100
         let url = try logFile(lines: 20_000)

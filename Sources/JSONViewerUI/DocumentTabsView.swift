@@ -32,6 +32,7 @@ public struct DocumentTabsView: View {
         .background(WindowCloseGuard(tabs: tabs))
         .modifier(UnsavedTabAlert(tabs: tabs))
         .modifier(AddressAlert(tabs: tabs))
+        .modifier(UnseenErrorWatch(tabs: tabs))
     }
 }
 
@@ -81,6 +82,7 @@ struct DocumentTabItem: View {
             .keyboardShortcut(numberShortcut)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .help(model.fileURL?.path ?? title)
+            UnseenErrorBadge(count: model.unseenErrors)
             Button("Close \(title)", systemImage: "xmark") { tabs.requestClose(model) }
                 .labelStyle(.iconOnly)
                 .imageScale(.small)
