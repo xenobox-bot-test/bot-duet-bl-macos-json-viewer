@@ -210,7 +210,7 @@ final class AppWalkthroughTests: XCTestCase {
         }
         EventPump.run(for: 2)
         Keyboard.press(Keyboard.oKey, with: [.maskCommand, .maskShift])
-        _ = try find([kAXStaticTextRole], "Reads the JSON or log at a web address")
+        _ = try find([kAXStaticTextRole], "Reads the JSON or log at a web address. A curl command copied from a browser works too.")
         EventPump.run(for: 0.3)
         Keyboard.press(0, with: .maskCommand)
         Keyboard.type("localhost:\(port)/users.json")
