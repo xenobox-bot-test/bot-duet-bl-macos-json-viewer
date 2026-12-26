@@ -94,7 +94,8 @@ private final class SchemaCheck {
         case "type":
             let names = SchemaCheck.strings(rule)
             guard !names.isEmpty, !names.contains(where: value.hasSchemaType) else { return }
-            report("should be \(names.joined(separator: " or ")), not \(value.schemaTypeName)", at: place)
+            let separator = localized(" or ")
+            report("should be \(names.joined(separator: separator)), not \(value.schemaTypeName)", at: place)
         case "enum":
             guard case .array(let choices) = rule else { return }
             let normalized = value.normalized
@@ -380,12 +381,12 @@ private final class SchemaCheck {
         return expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
-    private func report(_ message: String, at place: SchemaPlace) {
+    private func report(_ message: String.LocalizationValue, at place: SchemaPlace) {
         guard !isFull else { return }
         problems.append(SchemaProblem(
             path: place.path,
             location: JSONLocation(components: place.components),
-            message: message
+            message: localized(message)
         ))
     }
 
@@ -415,7 +416,7 @@ private final class SchemaCheck {
 
     private static func list(_ choices: [JSONValue]) -> String {
         let shown = choices.prefix(8).map(text).joined(separator: ", ")
-        return choices.count > 8 ? "\(shown) and \(choices.count - 8) more" : shown
+        return choices.count > 8 ? localized("\(shown) and \(choices.count - 8) more") : shown
     }
 
     private static func text(_ value: JSONValue) -> String {

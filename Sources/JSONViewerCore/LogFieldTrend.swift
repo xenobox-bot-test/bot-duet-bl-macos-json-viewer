@@ -1,3 +1,5 @@
+import Foundation
+
 public struct LogFieldTrend: Sendable {
     public struct Bar: Hashable, Sendable {
         public let count: Int
@@ -33,6 +35,6 @@ public struct LogFieldTrend: Sendable {
 
 extension LogFieldTrend.Bar {
     public var text: String {
-        "median \(JSONColumnSummary.Numbers.shown(median)), max \(JSONColumnSummary.Numbers.shown(maximum))"
+        localized("median \(JSONColumnSummary.Numbers.shown(median)), max \(JSONColumnSummary.Numbers.shown(maximum))")
     }
 }

@@ -12,7 +12,7 @@ struct DecodedValueView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(decoded.kind.rawValue)
+                Text(LocalizedStringKey(decoded.kind.rawValue))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()

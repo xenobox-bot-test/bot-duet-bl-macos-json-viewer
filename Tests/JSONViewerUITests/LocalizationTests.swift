@@ -28,18 +28,22 @@ final class LocalizationTests: XCTestCase {
 
     func testTranslatesEveryTextOfTheScreens() throws {
         let known = Set(try korean().keys.map(withoutFormats))
-        let folder = Self.root.appendingPathComponent("Sources/JSONViewerUI")
-        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        let files = try ["JSONViewerCore", "JSONViewerUI"].flatMap { name in
+            let folder = Self.root.appendingPathComponent("Sources/\(name)")
+            return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        }
         var found: Set<String> = []
         for file in files where file.pathExtension == "swift" {
             let texts = ScreenTexts(in: try String(contentsOf: file, encoding: .utf8)).keys
             XCTAssertEqual(texts.filter { !known.contains($0) }, [], file.lastPathComponent)
             found.formUnion(texts)
         }
-        XCTAssertGreaterThan(found.count, 250)
+        XCTAssertGreaterThan(found.count, 320)
         var names = DiffTableView.Column.allCases.map(\.rawValue) + LogTableView.Column.allCases.map(\.rawValue)
         names += LogGroupTableView.Column.allCases.map(\.rawValue) + ViewMode.allCases.map(\.rawValue)
         names += JSONChange.Kind.allCases.map(\.rawValue.capitalized)
+        let decoded: [DecodedValue.Kind] = [.time, .token, .json, .base64, .percentEncoding]
+        names += decoded.map(\.rawValue) + ["a quoted key", "',' or '}'", "',' or ']'"]
         XCTAssertEqual(names.filter { !known.contains($0) }, [])
         XCTAssertEqual(known.subtracting(found).subtracting(names).sorted(), [])
     }
@@ -65,7 +69,7 @@ final class LocalizationTests: XCTestCase {
 private struct ScreenTexts {
     private static let callers: Set<String> = [
         "Text", "Button", "Label", "Toggle", "Menu", "Picker", "Section", "CommandMenu", "TextField",
-        "ContentUnavailableView", "localized", "help", "alert", "accessibilityLabel", "navigationSubtitle"
+        "ContentUnavailableView", "localized", "help", "alert", "accessibilityLabel", "navigationSubtitle", "report", "failure"
     ]
 
     private let code: [Character]
