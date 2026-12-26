@@ -42,7 +42,7 @@ struct LogFieldTrendView: View {
         let last = trend.bars.count - 1
         guard let hoveredBar, hoveredBar <= last else {
             let times = trend.timeline.times(of: 0...last)
-            return "\(times.start) to \(times.end)"
+            return localized("\(times.start) to \(times.end)")
         }
         let start = trend.timeline.times(of: hoveredBar...hoveredBar).start
         return "\(start), \(trend.bars[hoveredBar]?.text ?? "no values")"

@@ -187,38 +187,38 @@ struct TreeTableView: NSViewRepresentable {
         func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
             guard let tableView, let row = treeRow(at: tableView.clickedRow) else { return }
-            addItem("Copy Value", #selector(copyValue), for: row, to: menu)
+            addItem(localized("Copy Value"), #selector(copyValue), for: row, to: menu)
             if case .key = row.label {
-                addItem("Copy Key", #selector(copyKey), for: row, to: menu)
+                addItem(localized("Copy Key"), #selector(copyKey), for: row, to: menu)
             }
-            addItem("Copy Path", #selector(copyPath), for: row, to: menu)
+            addItem(localized("Copy Path"), #selector(copyPath), for: row, to: menu)
             if row.isExpandable {
-                addItem("Copy as Swift Type", #selector(copySwiftType), for: row, to: menu)
-                addItem("Copy as TypeScript Type", #selector(copyTypeScriptType), for: row, to: menu)
+                addItem(localized("Copy as Swift Type"), #selector(copySwiftType), for: row, to: menu)
+                addItem(localized("Copy as TypeScript Type"), #selector(copyTypeScriptType), for: row, to: menu)
             }
             if openText != nil, row.isContainer, !row.id.isEmpty || onFilter != nil {
-                addItem("Open in New Tab", #selector(openInNewTab), for: row, to: menu)
+                addItem(localized("Open in New Tab"), #selector(openInNewTab), for: row, to: menu)
             }
             if onFilter != nil, model.condition(at: row.id, isEqual: true) != nil {
                 menu.addItem(.separator())
-                addItem("Show Only Lines With This Value", #selector(showLinesWithValue), for: row, to: menu)
-                addItem("Hide Lines With This Value", #selector(hideLinesWithValue), for: row, to: menu)
+                addItem(localized("Show Only Lines With This Value"), #selector(showLinesWithValue), for: row, to: menu)
+                addItem(localized("Hide Lines With This Value"), #selector(hideLinesWithValue), for: row, to: menu)
             }
             guard actions != nil else { return }
             menu.addItem(.separator())
-            if !row.isContainer { addItem("Edit Value…", #selector(editValue), for: row, to: menu) }
-            if row.isContainer { addItem("Add Item…", #selector(addNewItem), for: row, to: menu) }
+            if !row.isContainer { addItem(localized("Edit Value…"), #selector(editValue), for: row, to: menu) }
+            if row.isContainer { addItem(localized("Add Item…"), #selector(addNewItem), for: row, to: menu) }
             switch row.label {
             case .root:
                 break
             case .key:
-                addItem("Rename Key…", #selector(renameKey), for: row, to: menu)
-                addItem("Delete", #selector(removeItem), for: row, to: menu)
+                addItem(localized("Rename Key…"), #selector(renameKey), for: row, to: menu)
+                addItem(localized("Delete"), #selector(removeItem), for: row, to: menu)
             case .index:
-                addItem("Duplicate", #selector(duplicateItem), for: row, to: menu)
-                addItem("Delete", #selector(removeItem), for: row, to: menu)
+                addItem(localized("Duplicate"), #selector(duplicateItem), for: row, to: menu)
+                addItem(localized("Delete"), #selector(removeItem), for: row, to: menu)
             }
-            addItem("Show in Raw", #selector(showInRaw), for: row, to: menu)
+            addItem(localized("Show in Raw"), #selector(showInRaw), for: row, to: menu)
         }
 
         @objc private func showLinesWithValue(_ item: NSMenuItem) {
@@ -407,7 +407,7 @@ final class TreeCellView: NSTableCellView {
         leading?.constant = 6 + CGFloat(row.depth) * Self.indentation
         disclosure.isHidden = !row.isExpandable
         disclosure.state = row.isExpanded ? .on : .off
-        disclosure.setAccessibilityLabel(row.isExpanded ? "Collapse" : "Expand")
+        disclosure.setAccessibilityLabel(row.isExpanded ? localized("Collapse") : localized("Expand"))
         let text = NSMutableAttributedString()
         switch row.label {
         case .root:

@@ -37,10 +37,10 @@ final class SchemaChecking {
     }
 
     var title: String {
-        guard let report else { return "Checking with \(name)…" }
-        guard !report.problems.isEmpty else { return "Fits \(name)" }
+        guard let report else { return localized("Checking with \(name)…") }
+        guard !report.problems.isEmpty else { return localized("Fits \(name)") }
         let count = report.isLimited ? "\(report.problems.count)+" : "\(report.problems.count)"
-        return "\(count) schema \(report.problems.count == 1 ? "problem" : "problems")"
+        return report.problems.count == 1 ? localized("1 schema problem") : localized("\(count) schema problems")
     }
 }
 

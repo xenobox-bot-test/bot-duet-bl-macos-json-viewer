@@ -91,7 +91,7 @@ struct LogTableView: NSViewRepresentable {
         @MainActor
         func makeTableColumn() -> NSTableColumn {
             let tableColumn = NSTableColumn(identifier: identifier)
-            tableColumn.title = rawValue
+            tableColumn.title = localized(String.LocalizationValue(rawValue))
             tableColumn.width = width
             tableColumn.minWidth = 40
             return tableColumn
@@ -300,16 +300,16 @@ struct LogTableView: NSViewRepresentable {
             guard let tableView, let entry = entry(at: tableView.clickedRow) else { return }
             let selectedRows = tableView.selectedRowIndexes
             let rows = selectedRows.contains(tableView.clickedRow) ? selectedRows : [tableView.clickedRow]
-            addItem(rows.count == 1 ? "Copy Line" : "Copy \(rows.count) Lines", #selector(copyLines(from:)), rows, to: menu)
+            addItem(rows.count == 1 ? localized("Copy Line") : localized("Copy \(rows.count) Lines"), #selector(copyLines(from:)), rows, to: menu)
             if openText != nil, rows.count == 2, rows.allSatisfy({ self.entry(at: $0)?.record.value?.isObject == true }) {
-                addItem("Compare 2 Lines", #selector(compareLines), rows, to: menu)
+                addItem(localized("Compare 2 Lines"), #selector(compareLines), rows, to: menu)
             }
-            addItem(log.marks.contains(entry.id) ? "Unmark Line" : "Mark Line", #selector(toggleMark), entry.id, to: menu)
-            if log.isFiltering { addItem("Show in Full Log", #selector(showInFullLog), entry.id, to: menu) }
+            addItem(log.marks.contains(entry.id) ? localized("Unmark Line") : localized("Mark Line"), #selector(toggleMark), entry.id, to: menu)
+            if log.isFiltering { addItem(localized("Show in Full Log"), #selector(showInFullLog), entry.id, to: menu) }
             guard entry.time != nil else { return }
             menu.addItem(.separator())
-            addItem("Show From This Time", #selector(startTimeRange), entry.id, to: menu)
-            addItem("Show Until This Time", #selector(endTimeRange), entry.id, to: menu)
+            addItem(localized("Show From This Time"), #selector(startTimeRange), entry.id, to: menu)
+            addItem(localized("Show Until This Time"), #selector(endTimeRange), entry.id, to: menu)
         }
 
         private func addItem(_ title: String, _ action: Selector, _ content: Any, to menu: NSMenu) {
@@ -327,7 +327,7 @@ struct LogTableView: NSViewRepresentable {
             guard let rows = item.representedObject as? IndexSet else { return }
             let lines = rows.compactMap(entry(at:))
             guard lines.count == 2, let first = lines[0].record.jsonText, let second = lines[1].record.jsonText else { return }
-            openText?.compare(first, second, "line \(lines[1].id)")
+            openText?.compare(first, second, localized("line \(lines[1].id)"))
         }
 
         @objc private func showInFullLog(_ item: NSMenuItem) {

@@ -105,10 +105,10 @@ struct LogFilterBar: View {
             }
             AdaptiveBar {
                 HStack(spacing: 8) {
-                    timeField("From 10:05", text: $log.startTime, label: "Start time")
+                    timeField(localized("From 10:05"), text: $log.startTime, label: localized("Start time"))
                     Text("to")
                         .foregroundStyle(.secondary)
-                    timeField("Until 10:10", text: $log.endTime, label: "End time")
+                    timeField(localized("Until 10:10"), text: $log.endTime, label: localized("End time"))
                     if let error = log.timeError {
                         FilterErrorIcon(message: error.message, help: error.message)
                     }
@@ -120,7 +120,7 @@ struct LogFilterBar: View {
                         .frame(minWidth: 140)
                         .accessibilityLabel("JSONPath condition")
                     if let error = log.conditionError {
-                        FilterErrorIcon(message: error.message, help: "\(error.message) at character \(error.position + 1)")
+                        FilterErrorIcon(message: error.message, help: localized("\(error.message) at character \(error.position + 1)"))
                     }
                     Toggle("Timeline", systemImage: "chart.bar.xaxis", isOn: $log.showsTimeline)
                         .toggleStyle(.button)
@@ -202,8 +202,8 @@ struct InvalidExpressionIcon: View {
     var body: some View {
         if KeywordMatcher(query).hasInvalidExpression {
             FilterErrorIcon(
-                message: "This is not a valid regular expression",
-                help: "This is not a valid regular expression, so it is searched for as text"
+                message: localized("This is not a valid regular expression"),
+                help: localized("This is not a valid regular expression, so it is searched for as text")
             )
         }
     }

@@ -62,19 +62,19 @@ extension DocumentModel {
         case .key:
             guard draft.source != tree?.keyText(at: path) else { return }
             guard !hasKey(draft.source, inObjectAt: Array(path.dropLast())) else {
-                fileError = "\(draft.place): the object already has the key \"\(draft.source)\""
+                fileError = localized("\(draft.place): the object already has the key \"\(draft.source)\"")
                 return
             }
             let source = JSONFormatter.quoted(draft.source)
-            await change("Rename Key", undoManager: undoManager) { text in
+            await change(localized("Rename Key"), undoManager: undoManager) { text in
                 JSONSource.item(at: path, in: text)?.key.map { SourceEdit(range: $0, source: source) }
             }
         case .value:
             guard let source = JSONSource.value(from: draft.source) else {
-                fileError = "\(draft.place): \(draft.source) is not a JSON value"
+                fileError = localized("\(draft.place): \(draft.source) is not a JSON value")
                 return
             }
-            await change("Edit Value", undoManager: undoManager) { text in
+            await change(localized("Edit Value"), undoManager: undoManager) { text in
                 JSONSource.utf8Range(of: path, in: text).map { SourceEdit(range: $0, source: source) }
             }
         case .newItem:
@@ -85,20 +85,20 @@ extension DocumentModel {
     private func addItem(_ draft: ValueDraft, undoManager: UndoManager?) async {
         let (path, key) = (draft.path, draft.newKey)
         guard let source = JSONSource.value(from: draft.source) else {
-            fileError = "\(draft.place): \(draft.source) is not a JSON value"
+            fileError = localized("\(draft.place): \(draft.source) is not a JSON value")
             return
         }
         guard key?.isEmpty != true else {
-            fileError = "\(draft.place): the new item needs a key"
+            fileError = localized("\(draft.place): the new item needs a key")
             return
         }
         if let key, hasKey(key, inObjectAt: path) {
-            fileError = "\(draft.place): the object already has the key \"\(key)\""
+            fileError = localized("\(draft.place): the object already has the key \"\(key)\"")
             return
         }
         guard let count = jsonValue?.value(at: path)?.childCount else { return }
         tree?.expand(path)
-        await change("Add Item", undoManager: undoManager) { text in
+        await change(localized("Add Item"), undoManager: undoManager) { text in
             JSONSource.insertion(of: source, key: key, afterItems: count, at: path, in: text).map {
                 SourceEdit(range: $0.range, source: $0.source)
             }
@@ -106,13 +106,13 @@ extension DocumentModel {
     }
 
     func removeItem(at path: TreePath, undoManager: UndoManager?) async {
-        await change("Delete Item", undoManager: undoManager) { text in
+        await change(localized("Delete Item"), undoManager: undoManager) { text in
             JSONSource.item(at: path, in: text).map { SourceEdit(range: $0.removal, source: "") }
         }
     }
 
     func duplicateItem(at path: TreePath, undoManager: UndoManager?) async {
-        await change("Duplicate Item", undoManager: undoManager) { text in
+        await change(localized("Duplicate Item"), undoManager: undoManager) { text in
             JSONSource.item(at: path, in: text).map { item in
                 let copy = "," + JSONSource.spacing(in: item.separator, of: text) + JSONSource.text(in: item.whole, of: text)
                 return SourceEdit(range: item.value.upperBound..<item.value.upperBound, source: copy)
@@ -124,7 +124,7 @@ extension DocumentModel {
         guard let neighbor = neighbor(of: path, direction) else { return }
         if case .array = jsonValue?.value(at: Array(path.dropLast())) { tree?.selection = neighbor }
         let (first, second) = direction == .up ? (neighbor, path) : (path, neighbor)
-        await change("Move Item", undoManager: undoManager) { text in
+        await change(localized("Move Item"), undoManager: undoManager) { text in
             JSONSource.exchange(first, withNext: second, in: text).map {
                 SourceEdit(range: $0.range, source: $0.source)
             }
@@ -141,7 +141,7 @@ extension DocumentModel {
 
     func applyFormat(undoManager: UndoManager?) async {
         let formatter = formatter
-        await change("Format Text", undoManager: undoManager) { text in
+        await change(localized("Format Text"), undoManager: undoManager) { text in
             guard let value = try? JSONParser().parse(text) else { return nil }
             let ending = text.utf8.last == Self.lineFeed ? "\n" : ""
             return SourceEdit(range: 0..<text.utf8.count, source: formatter.string(from: value) + ending)
@@ -223,24 +223,24 @@ struct ValueEditAlert: ViewModifier {
     private var title: String {
         switch draft?.part {
         case .key:
-            return "Rename Key"
+            return localized("Rename Key")
         case .newItem:
-            return "Add Item"
+            return localized("Add Item")
         case .value, nil:
-            return "Edit Value"
+            return localized("Edit Value")
         }
     }
 
     private func buttonName(of draft: ValueDraft) -> String {
-        draft.part == .newItem ? "Add" : "Change"
+        draft.part == .newItem ? localized("Add") : localized("Change")
     }
 
     private func fieldName(of draft: ValueDraft) -> String {
-        draft.part == .key ? "Key" : "JSON value"
+        draft.part == .key ? localized("Key") : localized("JSON value")
     }
 
     private func message(for draft: ValueDraft) -> String {
-        draft.part == .key ? draft.place : "\(draft.place)\nWords without quotes are kept as text."
+        draft.part == .key ? draft.place : localized("\(draft.place)\nWords without quotes are kept as text.")
     }
 
     private func change(_ draft: ValueDraft) {

@@ -36,7 +36,7 @@ enum WebDocumentError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .status(let code):
-            return "The server answered \(code) \(HTTPURLResponse.localizedString(forStatusCode: code))"
+            return localized("The server answered \(code) \(HTTPURLResponse.localizedString(forStatusCode: code))")
         }
     }
 }

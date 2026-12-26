@@ -8,7 +8,7 @@ public struct ViewCommands: Commands {
     public var body: some Commands {
         CommandGroup(before: .toolbar) {
             ForEach(ViewMode.allCases) { mode in
-                Button("Show \(mode.rawValue)") { tabs?.selected.mode = mode }
+                Button("Show \(mode.title)") { tabs?.selected.mode = mode }
                     .keyboardShortcut(mode.key, modifiers: [.command, .option])
                     .disabled(tabs?.selected.modes.contains(mode) != true)
             }
@@ -18,6 +18,10 @@ public struct ViewCommands: Commands {
 }
 
 extension ViewMode {
+    var title: String {
+        localized(String.LocalizationValue(rawValue))
+    }
+
     var key: KeyEquivalent {
         switch self {
         case .tree:

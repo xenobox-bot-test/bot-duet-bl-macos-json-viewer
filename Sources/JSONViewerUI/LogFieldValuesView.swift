@@ -94,8 +94,9 @@ struct LogFieldValuesView: View {
     }
 
     private func summary(of values: LogFieldValues) -> String {
-        let shown = values.items.count < values.distinctCount ? "top \(values.items.count) of " : ""
-        return "\(shown)\(values.distinctCount) values in \(values.lineCount) lines"
+        values.items.count < values.distinctCount
+            ? localized("top \(values.items.count) of \(values.distinctCount) values in \(values.lineCount) lines")
+            : localized("\(values.distinctCount) values in \(values.lineCount) lines")
     }
 
     private func numbers(_ numbers: JSONColumnSummary.Numbers, of field: LogField) -> some View {
@@ -133,7 +134,7 @@ struct LogFieldValuesView: View {
 
     private func row(_ item: LogFieldValues.Item, share: Double) -> some View {
         HStack {
-            Text(item.value == .string("") ? "(empty)" : item.value.scalarText ?? "")
+            Text(item.value == .string("") ? localized("(empty)") : item.value.scalarText ?? "")
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer()

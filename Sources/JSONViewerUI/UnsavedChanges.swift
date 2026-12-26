@@ -25,7 +25,7 @@ public enum UnsavedChanges {
     public static func shouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
         let models = models
         guard !models.isEmpty else { return .terminateNow }
-        switch alert(for: models, discardTitle: "Quit Without Saving").runModal() {
+        switch alert(for: models, discardTitle: localized("Quit Without Saving")).runModal() {
         case .alertFirstButtonReturn:
             Task { application.reply(toApplicationShouldTerminate: await save(models)) }
             return .terminateLater
@@ -42,7 +42,7 @@ public enum UnsavedChanges {
             finishClosing(window, showing: tabs)
             return
         }
-        alert(for: models, discardTitle: "Don’t Save").beginSheetModal(for: window) { response in
+        alert(for: models, discardTitle: localized("Don’t Save")).beginSheetModal(for: window) { response in
             switch response {
             case .alertFirstButtonReturn:
                 Task { if await save(models) { finishClosing(window, showing: tabs) } }
@@ -66,16 +66,16 @@ public enum UnsavedChanges {
 
     static func message(for models: [DocumentModel]) -> String {
         models.count == 1
-            ? "Do you want to save the changes to \(models[0].title)?"
-            : "Do you want to save the changes to \(models.count) files?"
+            ? localized("Do you want to save the changes to \(models[0].title)?")
+            : localized("Do you want to save the changes to \(models.count) files?")
     }
 
     private static func alert(for models: [DocumentModel], discardTitle: String) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = message(for: models)
-        alert.informativeText = "Your changes will be lost if you don’t save them."
-        alert.addButton(withTitle: models.count == 1 ? "Save" : "Save All")
-        alert.addButton(withTitle: "Cancel")
+        alert.informativeText = localized("Your changes will be lost if you don’t save them.")
+        alert.addButton(withTitle: models.count == 1 ? localized("Save") : localized("Save All"))
+        alert.addButton(withTitle: localized("Cancel"))
         alert.addButton(withTitle: discardTitle).hasDestructiveAction = true
         return alert
     }

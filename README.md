@@ -46,6 +46,8 @@ swift test
 ./Scripts/package.sh
 ```
 
+앱은 맥의 언어가 한국어면 한국어로, 아니면 영어로 나온다. 아래 글은 영어 이름으로 적었다. 로그 레벨 이름과 파서가 알려 주는 오류의 까닭은 아직 영어로만 나온다. 번역은 `Packaging/ko.lproj/Localizable.strings`에 있고, 화면의 글이 빠짐없이 번역됐는지 시험으로 확인한다. `swift run`으로 실행하면 영어로 나온다.
+
 `package.sh`는 `dist/JSON Viewer.app`과 `dist/JSONViewer.zip`을 만든다. 서명은 개발용(ad hoc)이다.
 
 | 보기 | 하는 일 |

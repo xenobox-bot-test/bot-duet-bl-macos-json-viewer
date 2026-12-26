@@ -32,9 +32,11 @@ struct LogTimelineView: View {
     }
 
     static func summary(of bar: LogTimeline.Bar) -> String {
-        var parts = ["\(bar.lines) \(bar.lines == 1 ? "line" : "lines")"]
-        if bar.errors > 0 { parts.append("\(bar.errors) \(bar.errors == 1 ? "error" : "errors")") }
-        if bar.warnings > 0 { parts.append("\(bar.warnings) \(bar.warnings == 1 ? "warning" : "warnings")") }
+        var parts = [bar.lines == 1 ? localized("1 line") : localized("\(bar.lines) lines")]
+        if bar.errors > 0 { parts.append(bar.errors == 1 ? localized("1 error") : localized("\(bar.errors) errors")) }
+        if bar.warnings > 0 {
+            parts.append(bar.warnings == 1 ? localized("1 warning") : localized("\(bar.warnings) warnings"))
+        }
         return parts.joined(separator: ", ")
     }
 

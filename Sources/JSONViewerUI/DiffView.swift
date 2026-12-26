@@ -67,7 +67,7 @@ struct DiffView: View {
                 get: { !comparison.hiddenKinds.contains(kind) },
                 set: { comparison.setHidden(!$0, kind) }
             )) {
-                Text("\(kind.rawValue.capitalized) \(comparison.diff.count(of: kind))")
+                Text("\(kind.title) \(comparison.diff.count(of: kind))")
             }
             .toggleStyle(.button)
             .tint(Color(nsColor: kind.color))
@@ -106,7 +106,7 @@ struct DiffTableView: NSViewRepresentable {
         tableView.usesAlternatingRowBackgroundColors = true
         for column in Column.allCases {
             let tableColumn = NSTableColumn(identifier: column.identifier)
-            tableColumn.title = column.rawValue
+            tableColumn.title = localized(String.LocalizationValue(column.rawValue))
             tableColumn.width = column.width
             tableColumn.minWidth = 60
             tableView.addTableColumn(tableColumn)
@@ -222,12 +222,12 @@ struct DiffTableView: NSViewRepresentable {
         func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
             guard let tableView, let change = change(at: tableView.clickedRow) else { return }
-            addCopyItem("Copy Path", change.location.description, to: menu)
-            if let value = change.left { addCopyItem("Copy Before", value, to: menu) }
-            if let value = change.right { addCopyItem("Copy After", value, to: menu) }
+            addCopyItem(localized("Copy Path"), change.location.description, to: menu)
+            if let value = change.left { addCopyItem(localized("Copy Before"), value, to: menu) }
+            if let value = change.right { addCopyItem(localized("Copy After"), value, to: menu) }
             guard onShowInTree != nil, let location = change.leftLocation else { return }
             menu.addItem(.separator())
-            let item = menu.addItem(withTitle: "Show in Tree", action: #selector(showInTree), keyEquivalent: "")
+            let item = menu.addItem(withTitle: localized("Show in Tree"), action: #selector(showInTree), keyEquivalent: "")
             item.target = self
             item.representedObject = location
         }
@@ -263,7 +263,7 @@ struct DiffTableView: NSViewRepresentable {
         private func text(for column: Column, of change: JSONChange) -> String {
             switch column {
             case .change:
-                return "\(change.kind.symbol) \(change.kind.rawValue.capitalized)"
+                return "\(change.kind.symbol) \(change.kind.title)"
             case .path:
                 return change.location.description
             case .before:
@@ -276,6 +276,10 @@ struct DiffTableView: NSViewRepresentable {
 }
 
 extension JSONChange.Kind {
+    var title: String {
+        localized(String.LocalizationValue(rawValue.capitalized))
+    }
+
     var color: NSColor {
         switch self {
         case .added:
