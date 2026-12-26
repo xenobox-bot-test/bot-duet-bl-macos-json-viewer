@@ -231,7 +231,7 @@ extension JSONNumber {
 extension ViewerDocument {
     public var rootValue: JSONValue {
         switch self {
-        case .json(let value):
+        case .json(let value), .commentedJSON(let value):
             return value
         case .lines(let records):
             return .array(records.map { $0.value ?? .string($0.rawText) })
