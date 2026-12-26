@@ -148,6 +148,36 @@ final class EnginePerformanceTests: XCTestCase {
         XCTAssertLessThan(searchSeconds, 2)
     }
 
+    func testReadsLargeLogOfFields() throws {
+        let lines = (0..<LargeInput.recordCount).map { index in
+            "time=2026-12-24T20:00:00.\(index)Z level=info msg=\"request \(index) done\" status=\(200 + index % 400) took=\(index % 977).25"
+        }
+        let plain = Data(lines.joined(separator: "\n").utf8)
+        let prefixed = Data(lines.map { "api-1  | \($0)" }.joined(separator: "\n").utf8)
+        for (name, data) in [("key=value", plain), ("docker compose", prefixed)] {
+            let (entries, seconds) = Measurement.seconds("read \(name) log of \(LargeInput.recordCount) lines") {
+                LogEntry.entries(from: NDJSONParser().parse(data))
+            }
+            XCTAssertEqual(entries.count, LargeInput.recordCount)
+            XCTAssertTrue(entries.allSatisfy { $0.level == .info && $0.record.value?["status"] != nil })
+            XCTAssertLessThan(seconds, 1.5)
+        }
+    }
+
+    func testChecksLargeDocumentWithSchema() throws {
+        let value = try JSONParser().parse(LargeInput.document)
+        let schema = try XCTUnwrap(JSONSchema(root: JSONParser().parse("""
+        {"items": {"$ref": "#/$defs/record"}, "$defs": {"record": {"type": "object", "required": ["message"],
+         "properties": {"level": {"enum": ["info", "debug", "warn", "error"]}, "tags": {"items": {"type": ["string", "null", "boolean"]}},
+          "http": {"properties": {"status": {"type": "integer", "maximum": 598}, "path": {"pattern": "^/v1/"}}}}}}}
+        """)))
+        let (report, seconds) = Measurement.seconds("check document with a schema") { schema.report(on: value) }
+        XCTAssertEqual(report.problems.count, LargeInput.recordCount / 400)
+        XCTAssertEqual(report.problems.first?.location.description, "$[399].http.status")
+        XCTAssertEqual(report.uncheckedKeywords, [])
+        XCTAssertLessThan(seconds, 5)
+    }
+
     func testComparesLargeDocuments() throws {
         let left = try JSONParser().parse(LargeInput.document)
         guard case .array(var elements) = left else { return XCTFail("expected an array") }
