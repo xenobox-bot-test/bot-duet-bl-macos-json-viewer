@@ -423,6 +423,9 @@ struct StatusBar: View {
                     }
             }
             Spacer()
+            if model.mode == .tree, let tree = model.tree {
+                SizesButton(tree: tree, onShow: model.showInTree)
+            }
             if let location = model.activeTree?.selectedLocation {
                 Text(location.description)
                     .font(.system(.callout, design: .monospaced))
