@@ -85,9 +85,9 @@ struct LogFilterBar: View {
                         .toggleStyle(.button)
                         .tint(level.color)
                     }
-                    LogNavigationButtons(log: log)
                 }
                 HStack(spacing: 8) {
+                    LogNavigationButtons(log: log)
                     TextField("Keyword", text: $log.keyword)
                         .textFieldStyle(.roundedBorder)
                         .frame(minWidth: 100)

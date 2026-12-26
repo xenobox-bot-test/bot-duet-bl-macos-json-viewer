@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct AdaptiveBar: Layout {
+    private static let roundingSlack: CGFloat = 1
+
     var spacing: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
@@ -8,9 +10,9 @@ struct AdaptiveBar: Layout {
         let heights = rows.map { row in row.map(\.size.height).max() ?? 0 }
         let widths = rows.map { row in row.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(row.count - 1, 0)) }
         let needed = widths.max() ?? 0
-        let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 0
         return CGSize(
-            width: max(needed, offered ?? 0),
+            width: needed > offered + AdaptiveBar.roundingSlack ? needed : offered,
             height: heights.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
         )
     }
