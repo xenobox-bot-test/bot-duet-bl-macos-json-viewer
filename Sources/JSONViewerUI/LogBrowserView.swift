@@ -18,8 +18,19 @@ struct LogBrowserView: View {
             VSplitView {
                 lines
                     .frame(maxWidth: .infinity, minHeight: 140)
-                detail
-                    .frame(maxWidth: .infinity, minHeight: 90, idealHeight: 160)
+                VStack(spacing: 0) {
+                    if let text = log.selectedLinesText {
+                        Text(text)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                        Divider()
+                    }
+                    detail
+                }
+                .frame(maxWidth: .infinity, minHeight: 90, idealHeight: 160)
             }
         }
     }

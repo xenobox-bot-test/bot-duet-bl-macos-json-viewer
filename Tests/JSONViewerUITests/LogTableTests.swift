@@ -45,6 +45,7 @@ final class LogTableTests: XCTestCase {
         EventPump.run(for: 0.3)
         XCTAssertEqual(table.selectedRowIndexes, [0, 1, 3])
         XCTAssertEqual(log.selection, 4)
+        XCTAssertEqual(log.selectedLinesText, "3 lines selected, 3.00 s from first to last")
         XCTAssertTrue(NSApp.sendAction(#selector(NSText.copy(_:)), to: table, from: nil))
         XCTAssertEqual(
             NSPasteboard.general.string(forType: .string),
@@ -56,6 +57,7 @@ final class LogTableTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 2)
         XCTAssertEqual(table.selectedRowIndexes, [1])
         XCTAssertEqual(log.selection, 4)
+        XCTAssertNil(log.selectedLinesText)
     }
 
     func testTintsWarningsAndErrors() async throws {

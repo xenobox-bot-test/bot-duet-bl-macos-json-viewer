@@ -27,6 +27,7 @@ public final class LogModel {
     private var filteredEntries: [LogEntry]?
     public private(set) var conditionError: JSONPathError?
     private(set) var hasInvalidKeyword = false
+    var selectionSpan: SelectionSpan?
     public private(set) var timeError: LogTimeRange.Failure?
     public private(set) var tree: TreeModel?
     public private(set) var timeline: LogTimeline?
@@ -95,6 +96,7 @@ public final class LogModel {
     public var selection: LogEntry.ID? {
         didSet {
             guard selection != oldValue else { return }
+            selectionSpan = nil
             showSelection()
         }
     }
