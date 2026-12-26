@@ -11,6 +11,11 @@ public struct JSONParseError: Error, Hashable, Sendable {
         case invalidUTF8
         case nestingTooDeep(limit: Int)
         case trailingContent
+        case badIndentation
+        case tabIndentation
+        case unknownAlias(String)
+        case tooManyAliases
+        case unsupportedKey
     }
 
     public let reason: Reason
@@ -53,6 +58,16 @@ extension JSONParseError.Reason {
             return localized("Nesting exceeds \(limit) levels")
         case .trailingContent:
             return localized("Unexpected content after the document")
+        case .badIndentation:
+            return localized("The indentation does not fit the lines above")
+        case .tabIndentation:
+            return localized("YAML cannot be indented with tabs")
+        case .unknownAlias(let name):
+            return localized("No anchor is named \(name)")
+        case .tooManyAliases:
+            return localized("The aliases repeat too many values")
+        case .unsupportedKey:
+            return localized("This kind of key cannot be shown")
         }
     }
 }

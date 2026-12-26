@@ -223,6 +223,7 @@
 "Next Error" = "다음 오류";
 "Next Mark" = "다음 표시";
 "Next Match" = "다음 결과";
+"No anchor is named %@" = "%@이라는 앵커가 없습니다";
 "No differences" = "차이 없음";
 "No document" = "문서 없음";
 "No matches" = "결과 없음";
@@ -309,6 +310,7 @@
 "Text or a regular expression like /^id$/ finds keys and values. A JSONPath such as $.items[?(@.price > 10)] finds places." = "글자나 /^id$/ 같은 정규식으로 키와 값을 찾습니다. $.items[?(@.price > 10)] 같은 JSONPath는 자리를 찾습니다.";
 "Text to look for, or a regular expression between slashes like /time(d )?out/" = "찾을 글자나 /time(d )?out/처럼 빗금 사이에 넣은 정규식";
 "Texts over 8 MB are shown without breaking lines" = "8MB가 넘는 글은 줄을 접지 않습니다";
+"The aliases repeat too many values" = "별칭이 되풀이하는 값이 너무 많습니다";
 "The compressed data is damaged." = "압축된 내용이 손상됐습니다.";
 "The compressed file ends too early. It may still be downloading." = "압축 파일이 끝까지 있지 않습니다. 아직 내려받는 중일 수 있습니다.";
 "The curl command ends inside a quote" = "curl 명령의 따옴표가 닫히지 않았습니다";
@@ -317,6 +319,7 @@
 "The end is before the start" = "끝 시각이 시작 시각보다 앞입니다";
 "The file is larger than %lld MB when unpacked." = "압축을 풀면 %lldMB가 넘습니다.";
 "The file was changed by another program" = "다른 프로그램이 파일을 바꿨습니다";
+"The indentation does not fit the lines above" = "들여쓰기가 윗줄과 맞지 않습니다";
 "The levels, keyword and condition are saved. A saved filter with the same name is replaced." = "레벨, 키워드, 조건을 저장합니다. 이름이 같은 필터는 새것으로 바뀝니다.";
 "The server answered %lld %@" = "서버의 답: %lld %@";
 "There is no text on the clipboard" = "클립보드에 글이 없습니다";
@@ -324,6 +327,7 @@
 "There is nothing in it to compare" = "비교할 내용이 없습니다";
 "This is not a valid regular expression" = "올바른 정규식이 아닙니다";
 "This is not a valid regular expression, so it is searched for as text" = "올바른 정규식이 아니어서 적힌 글자 그대로 찾습니다";
+"This kind of key cannot be shown" = "이런 형태의 키는 보여 줄 수 없습니다";
 "Time" = "시각";
 "Time Since Previous Line" = "윗줄과의 시간 차이";
 "Timeline" = "시간별 막대";
@@ -349,6 +353,7 @@
 "View" = "보기";
 "What Takes Space" = "자리를 많이 차지하는 항목";
 "Wrap Lines" = "줄 접기";
+"YAML cannot be indented with tabs" = "YAML은 탭으로 들여쓸 수 없습니다";
 "Your changes will be lost if you don’t save them." = "저장하지 않으면 변경 내용이 사라집니다.";
 "a quoted key" = "따옴표로 묶은 키";
 "average %@" = "평균 %@";

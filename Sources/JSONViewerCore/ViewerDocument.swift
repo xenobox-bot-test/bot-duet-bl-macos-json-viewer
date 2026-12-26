@@ -7,6 +7,11 @@ public enum ViewerDocument: Hashable, Sendable {
         case lines
         case text
         case csv
+        case yaml
+
+        public var isConverted: Bool {
+            self == .csv || self == .yaml
+        }
 
         public init(fileExtension: String) {
             switch fileExtension.lowercased() {
@@ -16,6 +21,8 @@ public enum ViewerDocument: Hashable, Sendable {
                 self = .text
             case "csv", "tsv", "tab":
                 self = .csv
+            case "yaml", "yml":
+                self = .yaml
             default:
                 self = .automatic
             }
@@ -53,6 +60,8 @@ public enum ViewerDocument: Hashable, Sendable {
             self = .lines(try NDJSONParser(parser: parser).parse(data, onProgress: onProgress))
         case .csv:
             self = .json(try CSVParser().parse(data, onProgress: onProgress))
+        case .yaml:
+            self = .json(try YAMLParser().parse(data, onProgress: onProgress))
         case .automatic, .text:
             do {
                 self = .json(try parser.parse(data, onProgress: onProgress))

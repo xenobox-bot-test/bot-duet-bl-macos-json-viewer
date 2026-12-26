@@ -50,6 +50,21 @@ final class FileLoadingTests: XCTestCase {
         XCTAssertEqual(model.mode, .tree)
     }
 
+    func testOpensYAMLAsTreeAndComparesItWithJSON() async throws {
+        let model = DocumentModel()
+        await model.open(try temporaryFile("deploy.yaml", "name: api\nports:\n  - 80\n  - 443\n"))
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.mode, .tree)
+        XCTAssertEqual(model.jsonValue?["ports"]?[1], .number(JSONNumber(literal: "443")))
+        XCTAssertFalse(model.canShowInRaw)
+        await model.compare(with: try temporaryFile("deploy.json", #"{"name":"api","ports":[80,8443]}"#))
+        XCTAssertEqual(model.comparison?.diff.changes.map(\.location.description), ["$.ports[1]"])
+        model.text = "name: api\n  bad: 1\n"
+        await model.waitForParse()
+        XCTAssertEqual(model.error?.line, 2)
+        XCTAssertEqual(model.error?.column, 3)
+    }
+
     func testShowsProgressOfTheModel() async throws {
         let model = DocumentModel()
         let task = await startOpening(try temporaryFile("large.json", numbers(200_000)), in: model)

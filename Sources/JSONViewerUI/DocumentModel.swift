@@ -759,7 +759,7 @@ public final class DocumentModel: Identifiable {
     }
 
     var canShowInRaw: Bool {
-        jsonValue != nil && format != .csv
+        jsonValue != nil && !format.isConverted
     }
 
     func showInRaw(_ path: TreePath) async {
