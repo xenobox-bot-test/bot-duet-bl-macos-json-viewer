@@ -87,7 +87,7 @@ final class DocumentTabsTests: XCTestCase {
         {"level":"info","path":"/a","ms":30}
         not json
         {"level":"error","path":"/b","ms":7}
-        {"level":"info","path":"/c","ms":100}
+        level=info path="/c" ms=100
         """
         await tabs.selected.waitForParse()
         let log = try XCTUnwrap(tabs.selected.log)

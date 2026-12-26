@@ -3,6 +3,7 @@ import Foundation
 public struct LogRecord: Hashable, Sendable {
     public enum Content: Hashable, Sendable {
         case json(JSONValue)
+        case fields(JSONValue)
         case invalid(JSONParseError)
     }
 
@@ -17,8 +18,23 @@ public struct LogRecord: Hashable, Sendable {
     }
 
     public var value: JSONValue? {
-        guard case .json(let value) = content else { return nil }
-        return value
+        switch content {
+        case .json(let value), .fields(let value):
+            return value
+        case .invalid:
+            return nil
+        }
+    }
+
+    public var jsonText: String? {
+        switch content {
+        case .json:
+            return rawText
+        case .fields(let value):
+            return JSONFormatter(style: .compact).string(from: value)
+        case .invalid:
+            return nil
+        }
     }
 
     public var error: JSONParseError? {
@@ -107,6 +123,9 @@ public struct NDJSONParser: Sendable {
             let value = try parser.parse(bytes: line)
             return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .json(value))
         } catch let error as JSONParseError {
+            if let fields = LogfmtParser.value(in: line) {
+                return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .fields(fields))
+            }
             let shifted = JSONParseError(
                 reason: error.reason,
                 offset: error.offset + start + baseOffset,

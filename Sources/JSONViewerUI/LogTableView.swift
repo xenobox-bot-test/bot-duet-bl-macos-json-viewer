@@ -326,8 +326,8 @@ struct LogTableView: NSViewRepresentable {
         @objc private func compareLines(_ item: NSMenuItem) {
             guard let rows = item.representedObject as? IndexSet else { return }
             let lines = rows.compactMap(entry(at:))
-            guard lines.count == 2 else { return }
-            openText?.compare(lines[0].record.rawText, lines[1].record.rawText, "line \(lines[1].id)")
+            guard lines.count == 2, let first = lines[0].record.jsonText, let second = lines[1].record.jsonText else { return }
+            openText?.compare(first, second, "line \(lines[1].id)")
         }
 
         @objc private func showInFullLog(_ item: NSMenuItem) {

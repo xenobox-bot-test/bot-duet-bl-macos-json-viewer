@@ -132,6 +132,10 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
         return entry
     }
 
+    static func hasKnownKey(_ key: String) -> Bool {
+        levelKeys.contains(key) || messageKeys.contains(key) || timestampKeys.contains(key)
+    }
+
     static func shownKeys(in value: JSONValue) -> Set<String> {
         let level = levelKeys.first { value[$0].flatMap(LogLevel.init(value:)) != nil }
         let texts = [timestampKeys, messageKeys].map { keys in
