@@ -103,6 +103,21 @@ final class JSONDiffTests: XCTestCase {
         ])
     }
 
+    func testFindsChangesByPathAndValue() throws {
+        let left = try JSONParser().parse(#"{"user":{"id":1,"tags":["x"]},"port":80}"#)
+        let right = try JSONParser().parse(#"{"user":{"id":2,"role":{"name":"Admin"}},"port":8080}"#)
+        let diff = JSONDiff(left: left, right: right)
+        func found(_ query: String) -> [String] {
+            diff.changes(hiding: [], containing: query).map(\.location.description)
+        }
+        XCTAssertEqual(found("user"), ["$.user.id", "$.user.tags", "$.user.role"])
+        XCTAssertEqual(found("admin"), ["$.user.role"])
+        XCTAssertEqual(found("80"), ["$.port"])
+        XCTAssertEqual(found("x"), ["$.user.tags"])
+        XCTAssertEqual(found("none"), [])
+        XCTAssertEqual(diff.changes(hiding: [.changed], containing: "user").count, 2)
+    }
+
     func testAlignerKeepsPairsOrdered() {
         var left = Array(0..<5_000)
         let right = Array(0..<5_000)

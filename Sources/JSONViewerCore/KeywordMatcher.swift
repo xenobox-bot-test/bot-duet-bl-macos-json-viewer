@@ -44,3 +44,18 @@ public struct KeywordMatcher: Hashable, Sendable {
         byte >= 0x41 && byte <= 0x5A ? byte | 0x20 : byte
     }
 }
+
+extension KeywordMatcher {
+    func matchesScalar(in value: JSONValue) -> Bool {
+        switch value {
+        case .array(let elements):
+            return elements.contains { matchesScalar(in: $0) }
+        case .object(let members):
+            return members.contains { matchesScalar(in: $0.value) }
+        case .null:
+            return false
+        case .bool, .number, .string:
+            return value.scalarText.map(matches) == true
+        }
+    }
+}

@@ -25,6 +25,12 @@ final class Comparison {
 
     private(set) var hiddenKinds: Set<JSONChange.Kind> = []
     private(set) var listRevision = 0
+    var filterText = "" {
+        didSet {
+            guard filterText != oldValue else { return }
+            updateVisibleChanges(after: .milliseconds(80))
+        }
+    }
 
     @ObservationIgnored private(set) var diff: JSONDiff
     @ObservationIgnored private(set) var visibleChanges: [JSONChange]
@@ -62,12 +68,20 @@ final class Comparison {
         ReplacedContent(value: other, diff: diff, changes: visibleChanges).releaseInBackground()
     }
 
-    private func updateVisibleChanges() {
+    func changesText() async -> String {
+        let changes = visibleChanges
+        return await Task.detached { JSONDiff.text(of: changes) }.value
+    }
+
+    private func updateVisibleChanges(after delay: Duration = .zero) {
         filterTask?.cancel()
         let diff = diff
         let hiddenKinds = hiddenKinds
+        let query = filterText
         filterTask = Task { [weak self] in
-            let changes = await Task.detached { diff.changes(hiding: hiddenKinds) }.value
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            guard !Task.isCancelled else { return }
+            let changes = await Task.detached { diff.changes(hiding: hiddenKinds, containing: query) }.value
             guard !Task.isCancelled, let self else { return }
             ReplacedContent(changes: visibleChanges).releaseInBackground()
             visibleChanges = changes

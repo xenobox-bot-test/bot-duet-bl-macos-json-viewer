@@ -83,6 +83,24 @@ final class DiffTableTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 3)
     }
 
+    func testFindsAndCopiesChanges() async throws {
+        let model = try await comparedModel()
+        let table = try showTable(model)
+        let comparison = try XCTUnwrap(model.comparison)
+        let everything = await comparison.changesText()
+        XCTAssertEqual(everything, "~ $.name: \"old\" → \"new\"\n- $.gone: [1]\n+ $.added: true\n")
+        comparison.filterText = "NEW"
+        await comparison.waitForFilter()
+        EventPump.run(for: 0.2)
+        XCTAssertEqual(rows(table).map { $0[1] }, ["$.name"])
+        let found = await comparison.changesText()
+        XCTAssertEqual(found, "~ $.name: \"old\" → \"new\"\n")
+        comparison.setHidden(true, .changed)
+        await comparison.waitForFilter()
+        EventPump.run(for: 0.2)
+        XCTAssertEqual(table.numberOfRows, 0)
+    }
+
     func testKeepsFilterWhenTheDocumentIsEdited() async throws {
         let model = try await comparedModel()
         let comparison = try XCTUnwrap(model.comparison)
