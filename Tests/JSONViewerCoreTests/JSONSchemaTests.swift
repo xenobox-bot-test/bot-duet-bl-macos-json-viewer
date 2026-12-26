@@ -68,7 +68,7 @@ final class JSONSchemaTests: XCTestCase {
         XCTAssertEqual(try problems(#"{"contains": {"const": 1.0}}"#, "[1]"), [])
         XCTAssertEqual(
             try problems(#"{"patternProperties": {"^x-": {"type": "string"}}, "additionalProperties": {"type": "number"}}"#, #"{"x-a": 1, "b": 2}"#),
-            ["$['x-a'] should be string, not number"]
+            ["$.x-a should be string, not number"]
         )
         XCTAssertEqual(try problems(#"{"pattern": "^[a-z]+$"}"#, #""A1""#), ["$ does not match ^[a-z]+$"])
     }
