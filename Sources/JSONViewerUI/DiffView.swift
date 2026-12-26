@@ -25,6 +25,7 @@ struct DiffView: View {
                             .opacity(0)
                             .accessibilityHidden(true)
                     }
+                InvalidExpressionIcon(query: comparison.filterText)
                 Toggle("Match Items by ID", isOn: Binding(get: { comparison.matchesByID }, set: matchByID))
                     .toggleStyle(.checkbox)
                     .help("Compare list items that have the same id, key or name, whatever their order")

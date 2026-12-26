@@ -67,6 +67,7 @@ struct ArrayTablePane: View {
                         .opacity(0)
                         .accessibilityHidden(true)
                 }
+            InvalidExpressionIcon(query: model.filterText)
             columnMenu
             Menu("Copy Rows", systemImage: "doc.on.doc") {
                 ForEach(JSONTable.TextFormat.allCases) { format in

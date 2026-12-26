@@ -139,7 +139,7 @@ struct LogTableView: NSViewRepresentable {
             let isCurrent = log === self.log && log.listRevision == displayedRevision
             let needsReload = keyword != self.keyword.query || !(isCurrent || (isNextRevision && log.changedRow != nil))
             self.log = log
-            if keyword != self.keyword.query { self.keyword = KeywordMatcher(keyword, allowsExpression: true) }
+            if keyword != self.keyword.query { self.keyword = KeywordMatcher(keyword) }
             self.isFollowing = isFollowing
             isUpdating = true
             defer { isUpdating = false }

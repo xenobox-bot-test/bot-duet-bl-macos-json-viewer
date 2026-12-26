@@ -127,6 +127,7 @@ struct TreeTableView: NSViewRepresentable {
         var actions: TreeActions?
         var onFilter: ((String) -> Void)?
         private var model: TreeModel
+        private var matcher = KeywordMatcher("")
         private var displayedRevision = -1
         private var displayedMatches: [TreePath] = []
         private var displayedMatch: Int?
@@ -171,7 +172,8 @@ struct TreeTableView: NSViewRepresentable {
             guard let treeRow = treeRow(at: row) else { return nil }
             let cell = tableView.makeView(withIdentifier: TreeCellView.reuseIdentifier, owner: self) as? TreeCellView
                 ?? TreeCellView(target: self, action: #selector(toggleRow))
-            cell.show(treeRow, query: model.highlightedText, textSize: textSize)
+            if matcher.query != model.highlightedText { matcher = KeywordMatcher(model.highlightedText) }
+            cell.show(treeRow, matcher: matcher, textSize: textSize)
             return cell
         }
 
@@ -386,10 +388,11 @@ final class TreeCellView: NSTableCellView {
         fatalError("TreeCellView is not created from a nib")
     }
 
-    func show(_ row: TreeRow, query: String, textSize: CGFloat) {
+    func show(_ row: TreeRow, matcher: KeywordMatcher, textSize: CGFloat) {
         let font = NSFont.monospacedSystemFont(ofSize: textSize, weight: .regular)
-        func styled(_ text: String, _ color: NSColor, matching query: String = "") -> NSAttributedString {
-            HighlightedText.attributed(text, matching: query, font: font, color: color)
+        func styled(_ text: String, _ color: NSColor, isSearched: Bool = false) -> NSAttributedString {
+            let segments = isSearched ? matcher.segments(of: text) : [TextSegment(text: text, isMatch: false)]
+            return HighlightedText.attributed(segments, font: font, color: color)
         }
         leading?.constant = 6 + CGFloat(row.depth) * Self.indentation
         disclosure.isHidden = !row.isExpandable
@@ -402,10 +405,10 @@ final class TreeCellView: NSTableCellView {
         case .index(let index):
             text.append(styled("\(index):", .secondaryLabelColor))
         case .key(let key):
-            text.append(styled("\(key):", SyntaxPalette.keyColor, matching: query))
+            text.append(styled("\(key):", SyntaxPalette.keyColor, isSearched: true))
         }
         text.append(styled(" ", .labelColor))
-        text.append(styled(row.text, SyntaxPalette.color(for: row.kind), matching: query))
+        text.append(styled(row.text, SyntaxPalette.color(for: row.kind), isSearched: true))
         textField?.attributedStringValue = text
     }
 }

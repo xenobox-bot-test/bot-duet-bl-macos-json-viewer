@@ -17,7 +17,7 @@ final class TextSearchTests: XCTestCase {
 
     func testMatchesRegularExpressionsBetweenSlashes() {
         func matcher(_ query: String) -> KeywordMatcher {
-            KeywordMatcher(query, allowsExpression: true)
+            KeywordMatcher(query)
         }
         XCTAssertTrue(matcher("/time(d )?out|refused/").matches("Connection Timed out"))
         XCTAssertTrue(matcher("/time(d )?out|refused/").matches("connection REFUSED"))
@@ -25,7 +25,6 @@ final class TextSearchTests: XCTestCase {
         XCTAssertTrue(matcher(#"/\b5\d\d\b/"#).matches("한글 status 503"))
         XCTAssertTrue(matcher("/api/").matches("GET /api/users"))
         XCTAssertFalse(matcher("/api/").matches("GET api"))
-        XCTAssertFalse(KeywordMatcher("/a|b/").matches("a"))
         XCTAssertFalse(matcher("/a|b/").hasInvalidExpression)
         XCTAssertTrue(matcher("/(/").hasInvalidExpression)
         XCTAssertTrue(matcher("/(/").matches("text /(/ text"))
@@ -39,6 +38,7 @@ final class TextSearchTests: XCTestCase {
         XCTAssertEqual(TreeSearch(query: "7").paths(in: root), [[0, 1]])
         XCTAssertEqual(TreeSearch(query: "nu").paths(in: root), [[1, 1]])
         XCTAssertEqual(TreeSearch(query: "").paths(in: root), [])
+        XCTAssertEqual(TreeSearch(query: "/^(id|ann)$/").paths(in: root), [[0, 0], [0, 1]])
         XCTAssertEqual(TreeSearch(query: "u", limit: 1).paths(in: root).count, 1)
     }
 

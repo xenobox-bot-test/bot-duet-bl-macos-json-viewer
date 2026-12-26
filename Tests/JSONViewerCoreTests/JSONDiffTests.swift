@@ -115,6 +115,7 @@ final class JSONDiffTests: XCTestCase {
         XCTAssertEqual(found("80"), ["$.port"])
         XCTAssertEqual(found("x"), ["$.user.tags"])
         XCTAssertEqual(found("none"), [])
+        XCTAssertEqual(found("/id$|^admin$/"), ["$.user.id", "$.user.role"])
         XCTAssertEqual(diff.changes(hiding: [.changed], containing: "user").count, 2)
     }
 

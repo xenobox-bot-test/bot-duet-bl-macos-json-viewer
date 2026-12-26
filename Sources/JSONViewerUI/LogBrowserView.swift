@@ -96,12 +96,7 @@ struct LogFilterBar: View {
                             .accessibilityHidden(true)
                     }
                     .help("Text to look for, or a regular expression between slashes like /time(d )?out/")
-                if log.hasInvalidKeyword {
-                    FilterErrorIcon(
-                        message: "This is not a valid regular expression",
-                        help: "This is not a valid regular expression, so it is searched for as text"
-                    )
-                }
+                InvalidExpressionIcon(query: log.keyword)
                 SavedFilterMenu(log: log, savedFilters: savedFilters)
             }
             HStack(spacing: 8) {
@@ -189,6 +184,19 @@ struct LogFilterBar: View {
             .textFieldStyle(.roundedBorder)
             .frame(minWidth: 90, maxWidth: 190)
             .accessibilityLabel(label)
+    }
+}
+
+struct InvalidExpressionIcon: View {
+    let query: String
+
+    var body: some View {
+        if KeywordMatcher(query).hasInvalidExpression {
+            FilterErrorIcon(
+                message: "This is not a valid regular expression",
+                help: "This is not a valid regular expression, so it is searched for as text"
+            )
+        }
     }
 }
 

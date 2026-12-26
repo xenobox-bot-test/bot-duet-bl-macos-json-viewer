@@ -7,9 +7,9 @@ public struct KeywordMatcher: Hashable, Sendable {
     private let expression: NSRegularExpression?
     public let hasInvalidExpression: Bool
 
-    public init(_ query: String, allowsExpression: Bool = false) {
+    public init(_ query: String) {
         self.query = query
-        let pattern = allowsExpression ? KeywordMatcher.pattern(in: query) : nil
+        let pattern = KeywordMatcher.pattern(in: query)
         expression = pattern.flatMap { try? NSRegularExpression(pattern: $0, options: .caseInsensitive) }
         hasInvalidExpression = pattern != nil && expression == nil
         foldedBytes = query.utf8.map(KeywordMatcher.fold)
