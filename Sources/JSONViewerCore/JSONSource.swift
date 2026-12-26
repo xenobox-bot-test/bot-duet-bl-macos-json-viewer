@@ -45,6 +45,42 @@ public enum JSONSource {
         return (end..<end, "," + spacing(in: last.separator, of: text) + member + value)
     }
 
+    public static func insertion(
+        of value: String,
+        beforeItem index: Int,
+        ofListAt path: TreePath,
+        in text: String
+    ) -> (range: Range<Int>, source: String)? {
+        guard let item = item(at: path + [index], in: text) else { return nil }
+        let start = item.whole.lowerBound
+        return (start..<start, value + "," + spacing(in: item.separator, of: text))
+    }
+
+    public static func source(for value: JSONValue, at offset: Int, in text: String) -> String {
+        guard value.childCount > 0, let unit = indentation(of: text) else {
+            return JSONFormatter(style: .compact).string(from: value)
+        }
+        let start = text.utf8.index(text.startIndex, offsetBy: min(offset, text.utf8.count))
+        let before = text.utf8[..<start]
+        let lineStart = before.lastIndex(of: Byte.lineFeed).map(before.index(after:)) ?? before.startIndex
+        let indent = blanks(in: before[lineStart...])
+        return JSONFormatter(style: .pretty(indent: unit)).string(from: value).replacing("\n", with: "\n" + indent)
+    }
+
+    private static func indentation(of text: String) -> String? {
+        var rest = text.utf8[...]
+        while let lineFeed = rest.firstIndex(of: Byte.lineFeed) {
+            rest = rest[rest.index(after: lineFeed)...]
+            let indent = blanks(in: rest)
+            if !indent.isEmpty { return indent }
+        }
+        return nil
+    }
+
+    private static func blanks(in line: Substring.UTF8View) -> String {
+        String(decoding: Array(line.prefix { $0 == Byte.space || $0 == Byte.tab }), as: UTF8.self)
+    }
+
     public static func exchange(
         _ path: TreePath,
         withNext next: TreePath,

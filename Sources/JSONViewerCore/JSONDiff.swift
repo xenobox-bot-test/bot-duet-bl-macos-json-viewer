@@ -19,9 +19,13 @@ public struct JSONChange: Identifiable, Hashable, Sendable {
     public let id: Int
     public let kind: Kind
     public let location: JSONLocation
-    public let leftLocation: JSONLocation?
+    public let leftPlace: JSONLocation
     public let left: JSONValue?
     public let right: JSONValue?
+
+    public var leftLocation: JSONLocation? {
+        left == nil ? nil : leftPlace
+    }
 }
 
 public struct JSONDiff: Hashable, Sendable {
@@ -68,7 +72,7 @@ public struct JSONDiff: Hashable, Sendable {
             id: changes.count,
             kind: kind,
             location: place.location,
-            leftLocation: left == nil ? nil : place.leftLocation,
+            leftPlace: place.leftLocation,
             left: left,
             right: right
         ))
@@ -121,7 +125,7 @@ public struct JSONDiff: Hashable, Sendable {
                 record(.removed, at: place.element(index, left: index), left: left[index], right: nil)
             }
             for index in (rightStart + shared)..<rightAnchor {
-                record(.added, at: place.element(index, left: index), left: nil, right: right[index])
+                record(.added, at: place.element(index, left: leftAnchor), left: nil, right: right[index])
             }
             leftStart = leftAnchor + 1
             rightStart = rightAnchor + 1
@@ -143,7 +147,7 @@ public struct JSONDiff: Hashable, Sendable {
             }
         }
         for position in positions.values.sorted() {
-            record(.added, at: place.element(position, left: position), left: nil, right: right[position])
+            record(.added, at: place.element(position, left: min(position, left.count)), left: nil, right: right[position])
         }
     }
 
