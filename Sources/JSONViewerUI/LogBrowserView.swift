@@ -74,7 +74,7 @@ struct LogFilterBar: View {
     var body: some View {
         VStack(spacing: 6) {
             AdaptiveBar {
-                HStack(spacing: 8) {
+                WrappingRow {
                     ForEach(LogLevel.allCases.filter { log.levelCounts[$0] != nil || log.levels.contains($0) }) { level in
                         Toggle(isOn: Binding(
                             get: { log.levels.contains(level) },

@@ -24,7 +24,7 @@ struct ArrayTablePane: View {
                     Text("\(column.name): \(summary.text)")
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 10)
