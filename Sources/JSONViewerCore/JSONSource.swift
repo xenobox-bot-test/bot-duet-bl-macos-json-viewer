@@ -30,13 +30,19 @@ public enum JSONSource {
         guard count > 0 else {
             guard let container = utf8Range(of: path, in: text), container.count >= 2 else { return nil }
             let member = key.map { JSONFormatter.quoted($0) + ": " } ?? ""
-            return ((container.lowerBound + 1)..<(container.upperBound - 1), member + value)
+            let end = container.upperBound - 1
+            let inside = (container.lowerBound + 1)..<end
+            let hasComment = self.text(in: inside, of: text).contains("/")
+            return (hasComment ? end..<end : inside, member + value)
         }
         guard let last = item(at: path + [count - 1], in: text) else { return nil }
-        let colon = last.key.map { self.text(in: $0.upperBound..<last.value.lowerBound, of: text) } ?? ""
+        let colon = last.key.map { key in
+            let source = self.text(in: key.upperBound..<last.value.lowerBound, of: text)
+            return source.contains("/") ? ": " : source
+        } ?? ""
         let member = key.map { JSONFormatter.quoted($0) + colon } ?? ""
         let end = last.value.upperBound
-        return (end..<end, "," + self.text(in: last.separator, of: text) + member + value)
+        return (end..<end, "," + spacing(in: last.separator, of: text) + member + value)
     }
 
     public static func exchange(
@@ -49,6 +55,13 @@ public enum JSONSource {
         let between = self.text(in: first.upperBound..<second.lowerBound, of: text)
         let source = self.text(in: second, of: text) + between + self.text(in: first, of: text)
         return (first.lowerBound..<second.upperBound, source)
+    }
+
+    public static func spacing(in range: Range<Int>, of text: String) -> String {
+        let source = self.text(in: range, of: text)
+        guard source.contains("/") else { return source }
+        let lastLine = source.lastIndex(where: \.isNewline).map { String(source[$0...]) } ?? " "
+        return lastLine.contains("/") ? "\n" : lastLine
     }
 
     public static func text(in range: Range<Int>, of text: String) -> String {
@@ -167,7 +180,15 @@ private struct SourceScanner {
     }
 
     private mutating func skipWhitespace() {
-        while let byte = current, SourceScanner.isWhitespace(byte) { position += 1 }
+        while let byte = current {
+            if SourceScanner.isWhitespace(byte) {
+                position += 1
+            } else if let end = SourceComment.end(in: bytes, from: position) {
+                position = end
+            } else {
+                return
+            }
+        }
     }
 
     private static func isWhitespace(_ byte: UInt8) -> Bool {
@@ -189,6 +210,14 @@ private struct SourceScanner {
             switch byte {
             case Byte.quote:
                 skipString()
+            case Byte.slash:
+                guard let end = SourceComment.end(in: bytes, from: position) else {
+                    position += 1
+                    continue
+                }
+                guard depth > 0 else { return }
+                position = end
+                continue
             case Byte.leftBrace, Byte.leftBracket:
                 depth += 1
                 position += 1

@@ -18,6 +18,7 @@ struct ParsedContent: Sendable {
     let value: JSONValue?
     let error: JSONParseError?
     let outline: TreeOutline?
+    let hasComments: Bool
     let entries: [LogEntry]?
     let levelCounts: [LogLevel: Int]
 
@@ -31,6 +32,7 @@ struct ParsedContent: Sendable {
         value = nil
         error = nil
         outline = nil
+        hasComments = false
         self.entries = entries
         levelCounts = LogModel.levelCounts(of: entries)
     }
@@ -48,6 +50,7 @@ struct ParsedContent: Sendable {
             value = nil
             error = nil
             outline = nil
+            hasComments = false
             entries = nil
             levelCounts = [:]
             return
@@ -56,14 +59,16 @@ struct ParsedContent: Sendable {
             let parsed = try ViewerDocument(data: data, format: format, onProgress: onProgress)
             error = nil
             switch parsed {
-            case .json(let value):
+            case .json(let value), .commentedJSON(let value):
                 self.value = value
                 outline = TreeOutline(root: value)
+                if case .commentedJSON = parsed { hasComments = true } else { hasComments = false }
                 entries = nil
                 levelCounts = [:]
             case .lines(let records):
                 value = nil
                 outline = nil
+                hasComments = false
                 let entries = LogEntry.entries(from: records)
                 self.entries = entries
                 levelCounts = LogModel.levelCounts(of: entries)
@@ -72,6 +77,7 @@ struct ParsedContent: Sendable {
             value = nil
             self.error = error as? JSONParseError
             outline = nil
+            hasComments = false
             entries = nil
             levelCounts = [:]
         }
@@ -126,6 +132,7 @@ public final class DocumentModel: Identifiable {
     public private(set) var errorFocusRequest = 0
     private var parsedValue = Uncompared<JSONValue?>(value: nil)
     public private(set) var error: JSONParseError?
+    private(set) var hasComments = false
     public private(set) var tree: TreeModel?
     public private(set) var log: LogModel?
     private(set) var table: TableModel?
@@ -711,6 +718,7 @@ public final class DocumentModel: Identifiable {
         ReplacedContent(value: jsonValue, outline: tree?.outline, entries: log?.entries).releaseInBackground()
         parsedValue = Uncompared(value: content.value)
         error = content.error
+        hasComments = content.hasComments
         tree = content.outline.map(TreeModel.init(outline:))
         if let state { tree?.restore(state) }
         treeState = tree == nil ? state : nil

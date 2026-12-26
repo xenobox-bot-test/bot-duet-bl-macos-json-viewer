@@ -31,6 +31,7 @@ public enum ViewerDocument: Hashable, Sendable {
     }
 
     case json(JSONValue)
+    case commentedJSON(JSONValue)
     case lines([LogRecord])
 
     public init(
@@ -41,7 +42,13 @@ public enum ViewerDocument: Hashable, Sendable {
     ) throws {
         switch format {
         case .json:
-            self = .json(try parser.parse(data, onProgress: onProgress))
+            do {
+                self = .json(try parser.parse(data, onProgress: onProgress))
+            } catch let error as JSONParseError {
+                guard ViewerDocument.mayHaveComments(data, error: error),
+                      let value = try parser.parseWithComments(data) else { throw error }
+                self = .commentedJSON(value)
+            }
         case .lines:
             self = .lines(try NDJSONParser(parser: parser).parse(data, onProgress: onProgress))
         case .csv:
@@ -49,7 +56,16 @@ public enum ViewerDocument: Hashable, Sendable {
         case .automatic, .text:
             do {
                 self = .json(try parser.parse(data, onProgress: onProgress))
-            } catch let error as JSONParseError {
+            } catch let strictError as JSONParseError {
+                var error = strictError
+                do {
+                    if ViewerDocument.mayHaveComments(data, error: error), let value = try parser.parseWithComments(data) {
+                        self = .commentedJSON(value)
+                        return
+                    }
+                } catch let commentedError as JSONParseError {
+                    error = commentedError
+                }
                 let records = try NDJSONParser(parser: parser).parse(data, onProgress: onProgress)
                 guard ViewerDocument.looksLikeLines(records)
                     || ViewerDocument.looksLikeLog(records)
@@ -57,6 +73,13 @@ public enum ViewerDocument: Hashable, Sendable {
                 self = .lines(records)
             }
         }
+    }
+
+    private static func mayHaveComments(_ data: Data, error: JSONParseError) -> Bool {
+        let rest = data.dropFirst(error.offset).prefix(2)
+        guard let first = rest.first else { return false }
+        return first == Byte.rightBrace || first == Byte.rightBracket
+            || rest.elementsEqual([Byte.slash, Byte.slash]) || rest.elementsEqual([Byte.slash, Byte.asterisk])
     }
 
     private static func looksLikeLines(_ records: [LogRecord]) -> Bool {
@@ -87,7 +110,7 @@ public enum ViewerDocument: Hashable, Sendable {
 extension ViewerDocument {
     public func formatted(with formatter: JSONFormatter) -> String {
         switch self {
-        case .json(let value):
+        case .json(let value), .commentedJSON(let value):
             return formatter.string(from: value)
         case .lines(let records):
             var log = FormattedLog(formatter: formatter)

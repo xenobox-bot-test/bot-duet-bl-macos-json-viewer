@@ -5,6 +5,7 @@ public struct SyntaxToken: Hashable, Sendable {
         case number
         case literal
         case punctuation
+        case comment
     }
 
     public let kind: Kind
@@ -19,14 +20,17 @@ public struct SyntaxToken: Hashable, Sendable {
 public enum SyntaxTokenizer {
     private static let literals: Set<String> = ["true", "false", "null"]
 
-    public static func tokens(in text: String) -> [SyntaxToken] {
+    public static func tokens(in text: String, allowsComments: Bool = false) -> [SyntaxToken] {
         let units = Array(text.utf16)
         var tokens: [SyntaxToken] = []
         var index = 0
         while index < units.count {
             let start = index
             let unit = units[index]
-            if unit == quote {
+            if allowsComments, let end = SourceComment.end(in: units, from: index) {
+                index = end
+                tokens.append(SyntaxToken(kind: .comment, range: start..<index))
+            } else if unit == quote {
                 index = endOfString(in: units, from: index)
                 let kind: SyntaxToken.Kind = isFollowedByColon(units, at: index) ? .key : .string
                 tokens.append(SyntaxToken(kind: kind, range: start..<index))

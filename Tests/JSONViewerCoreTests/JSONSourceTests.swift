@@ -30,6 +30,44 @@ final class JSONSourceTests: XCTestCase {
         }
     }
 
+    func testSkipsComments() throws {
+        let text = """
+        // top {
+        {
+          "a": 1, // one "quoted" ]
+          /* [ */ "b": [ /* , */ true, // last
+          ],
+          "c": {
+            // nothing
+          }
+        }
+        """
+        XCTAssertEqual(source(of: [0], in: text), "1")
+        XCTAssertEqual(source(of: [1, 0], in: text), "true")
+        XCTAssertEqual(source(of: [1], in: text), "[ /* , */ true, // last\n  ]")
+        func inserted(_ key: String?, after count: Int, at path: TreePath) throws -> String {
+            let edit = try XCTUnwrap(JSONSource.insertion(of: "9", key: key, afterItems: count, at: path, in: text))
+            var edited = Array(text.utf8)
+            edited.replaceSubrange(edit.range, with: Array(edit.source.utf8))
+            return String(decoding: edited, as: UTF8.self)
+        }
+        func value(_ text: String) throws -> JSONValue? {
+            try JSONParser().parseWithComments(Data(text.utf8))
+        }
+        let original = #""a":1,"b":[true],"c":"#
+        XCTAssertEqual(try value(try inserted("d", after: 3, at: [])), try JSONParser().parse("{\(original){},\"d\":9}"))
+        XCTAssertEqual(try value(try inserted(nil, after: 1, at: [1])), try JSONParser().parse(#"{"a":1,"b":[true,9],"c":{}}"#))
+        let filled = try inserted("e", after: 0, at: [2])
+        XCTAssertEqual(try value(filled), try JSONParser().parse("{\(original){\"e\":9}}"))
+        XCTAssertTrue(filled.contains("// nothing"))
+        for path in [[0], [1], [2]] {
+            let item = try XCTUnwrap(JSONSource.item(at: path, in: text))
+            var edited = Array(text.utf8)
+            edited.removeSubrange(item.removal)
+            XCTAssertEqual(try value(String(decoding: edited, as: UTF8.self))?.childCount, 2)
+        }
+    }
+
     func testReadsTypedValues() {
         XCTAssertEqual(JSONSource.value(from: " 1.50 "), "1.50")
         XCTAssertEqual(JSONSource.value(from: "null"), "null")

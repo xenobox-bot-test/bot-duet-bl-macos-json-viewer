@@ -53,6 +53,7 @@ public struct ContentView: View {
                     .id(ObjectIdentifier(loading))
             }
         }
+        .environment(\.openText, openText)
         .navigationTitle(model.title)
         .navigationSubtitle(model.isEdited ? "Edited" : "")
         .modifier(SavingAlerts(model: model, tabs: tabs))
@@ -133,6 +134,11 @@ public struct ContentView: View {
             guard response == .OK, let url = panel.url else { return }
             Task { await export(url) }
         }
+    }
+
+    private var openText: ((String) -> Void)? {
+        guard let tabs else { return nil }
+        return { tabs.openText($0) }
     }
 
     private func open(_ url: URL) {
@@ -246,7 +252,7 @@ public struct ContentView: View {
                 Task { await model.applyFormat(undoManager: undoManager) }
             }
             .help("Replace the original text with this layout")
-            .disabled(!model.canShowInRaw)
+            .disabled(!model.canShowInRaw || model.hasComments)
             wrapToggle(for: model.formattedText)
             GoToLineButton(request: $lineRequest)
             FindTextButtons(request: $findRequest)
@@ -278,6 +284,7 @@ public struct ContentView: View {
                 findRequest: findRequest,
                 lineRequest: lineRequest,
                 wrapsLines: wrapsLines,
+                hasComments: model.hasComments,
                 onFileDrop: { openDropped([$0]) },
                 onFileDropTargeted: { isDropTarget = $0 }
             )
@@ -396,7 +403,7 @@ struct StatusBar: View {
                 systemImage: "list.bullet"
             )
         } else if let value = model.jsonValue {
-            Label("Valid JSON, \(value.childCount) top-level items", systemImage: "checkmark.circle")
+            Label("\(model.hasComments ? "JSON with comments" : "Valid JSON"), \(value.childCount) top-level items", systemImage: "checkmark.circle")
         } else {
             Text("Empty")
                 .foregroundStyle(.secondary)

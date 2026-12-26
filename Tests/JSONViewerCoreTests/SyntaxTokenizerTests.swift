@@ -2,6 +2,15 @@ import XCTest
 @testable import JSONViewerCore
 
 final class SyntaxTokenizerTests: XCTestCase {
+    func testMarksComments() {
+        let text = #"{"a": "x//y", // "one" 2"# + "\n/* 3 */ 4}"
+        func kinds(_ allowsComments: Bool) -> [SyntaxToken.Kind] {
+            SyntaxTokenizer.tokens(in: text, allowsComments: allowsComments).map(\.kind).filter { $0 != .punctuation }
+        }
+        XCTAssertEqual(kinds(true), [.key, .string, .comment, .comment, .number])
+        XCTAssertEqual(kinds(false), [.key, .string, .string, .number, .number, .number])
+    }
+
     private func describe(_ text: String) -> [String] {
         let units = Array(text.utf16)
         return SyntaxTokenizer.tokens(in: text).map { token in
