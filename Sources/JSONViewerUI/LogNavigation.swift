@@ -76,6 +76,12 @@ public struct LogCommands: Commands {
             Button("Previous Error") { log?.goToPrevious(.error) }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .option])
                 .disabled(log?.hasErrors != true)
+            Button("Show Line in Full Log") {
+                guard let log, let line = log.selection else { return }
+                Task { await log.showInFullLog(line) }
+            }
+            .keyboardShortcut("l", modifiers: [.command, .shift])
+            .disabled(log?.selection == nil || log?.isFiltering != true)
             Divider()
             Button("Mark or Unmark Line") { log?.toggleMarkOfSelection() }
                 .keyboardShortcut("d", modifiers: .command)

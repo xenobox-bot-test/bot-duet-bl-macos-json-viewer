@@ -42,6 +42,32 @@ final class LogNavigationTests: XCTestCase {
         XCTAssertEqual(log.selection, 2)
     }
 
+    func testShowsALineInTheFullLogAndReturns() async throws {
+        let (_, log) = try makeLog([
+            "20:00:01 INFO ready", "20:00:02 ERROR one", "20:00:03 INFO retry", "20:00:04 ERROR two"
+        ])
+        await log.showInFullLog(2)
+        XCTAssertNil(log.selection)
+        XCTAssertNil(log.filterToReturnTo)
+        log.toggle(.error)
+        log.startTime = "20:00:03"
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [4])
+        await log.showInFullLog(4)
+        XCTAssertEqual(log.visibleEntries.count, 4)
+        XCTAssertEqual(log.selection, 4)
+        XCTAssertFalse(log.isFiltering)
+        XCTAssertNotNil(log.filterToReturnTo)
+        log.returnToFilter()
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [4])
+        XCTAssertEqual(log.startTime, "20:00:03")
+        XCTAssertNil(log.filterToReturnTo)
+        await log.showInFullLog(4)
+        log.keyword = "retry"
+        XCTAssertNil(log.filterToReturnTo)
+    }
+
     func testStaysWithoutErrorsOrMarks() throws {
         let (_, log) = try makeLog(["20:00:01 INFO ready", "20:00:02 INFO done"])
         XCTAssertFalse(log.hasErrors)

@@ -293,6 +293,7 @@ struct LogTableView: NSViewRepresentable {
             let rows = selectedRows.contains(tableView.clickedRow) ? selectedRows : [tableView.clickedRow]
             addItem(rows.count == 1 ? "Copy Line" : "Copy \(rows.count) Lines", #selector(copyLines(from:)), rows, to: menu)
             addItem(log.marks.contains(entry.id) ? "Unmark Line" : "Mark Line", #selector(toggleMark), entry.id, to: menu)
+            if log.isFiltering { addItem("Show in Full Log", #selector(showInFullLog), entry.id, to: menu) }
             guard entry.time != nil else { return }
             menu.addItem(.separator())
             addItem("Show From This Time", #selector(startTimeRange), entry.id, to: menu)
@@ -308,6 +309,11 @@ struct LogTableView: NSViewRepresentable {
         @objc private func copyLines(from item: NSMenuItem) {
             guard let rows = item.representedObject as? IndexSet else { return }
             copyLines(rows)
+        }
+
+        @objc private func showInFullLog(_ item: NSMenuItem) {
+            guard let id = item.representedObject as? LogEntry.ID else { return }
+            Task { await log.showInFullLog(id) }
         }
 
         @objc private func toggleMark(_ item: NSMenuItem) {

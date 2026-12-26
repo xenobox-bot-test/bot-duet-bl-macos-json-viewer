@@ -39,6 +39,18 @@ public enum JSONSource {
         return (end..<end, "," + self.text(in: last.separator, of: text) + member + value)
     }
 
+    public static func exchange(
+        _ path: TreePath,
+        withNext next: TreePath,
+        in text: String
+    ) -> (range: Range<Int>, source: String)? {
+        guard let first = item(at: path, in: text)?.whole, let second = item(at: next, in: text)?.whole,
+              first.upperBound <= second.lowerBound else { return nil }
+        let between = self.text(in: first.upperBound..<second.lowerBound, of: text)
+        let source = self.text(in: second, of: text) + between + self.text(in: first, of: text)
+        return (first.lowerBound..<second.upperBound, source)
+    }
+
     public static func text(in range: Range<Int>, of text: String) -> String {
         String(decoding: Array(text.utf8.dropFirst(range.lowerBound).prefix(range.count)), as: UTF8.self)
     }
