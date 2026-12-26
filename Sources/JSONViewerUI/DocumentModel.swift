@@ -388,12 +388,13 @@ public final class DocumentModel: Identifiable {
         followTask = Task.detached { [weak self] in
             var follower = first
             while !Task.isCancelled, self != nil {
+                let start = ContinuousClock.now
                 do {
                     if let update = try follower.readChanges() { await self?.showFollowed(update) }
                 } catch {
                     await self?.stopFollowing(after: error)
                 }
-                try? await Task.sleep(for: interval)
+                try? await Task.sleep(for: max(interval, start.duration(to: .now) * 4))
             }
         }
     }
