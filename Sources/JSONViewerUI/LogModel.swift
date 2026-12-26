@@ -34,6 +34,7 @@ public final class LogModel {
     public internal(set) var sourceNames: [String] = []
     public private(set) var marks: Set<LogEntry.ID> = []
     private(set) var revealRequest = 0
+    var filterToReturnTo: LogSettings?
     public var showsGaps = false
     public var showsLocalTimes = false
     @ObservationIgnored var timeZone = TimeZone.autoupdatingCurrent
@@ -361,6 +362,7 @@ public final class LogModel {
     }
 
     private func scheduleFilter() {
+        if isFiltering { filterToReturnTo = nil }
         filterTask?.cancel()
         var filter = LogFilter(levels: levels, keyword: keyword, pattern: pattern)
         do {

@@ -118,6 +118,7 @@ struct LogFilterBar: View {
                     .disabled(log.visibleEntries.isEmpty)
                     .help("Save the lines shown to a file")
             }
+            if log.filterToReturnTo != nil { ReturnToFilterBar(log: log) }
             if let pattern = log.pattern {
                 HStack(spacing: 6) {
                     Text("Only lines like")
