@@ -102,11 +102,17 @@ public struct TreeOutline: Sendable {
         rows.replaceSubrange(index..<end, with: replacement)
     }
 
-    public mutating func expandAll(rowLimit: Int = TreeOutline.defaultRowLimit) {
+    public mutating func expandAll(
+        in start: TreePath = [],
+        levels: Int = .max,
+        rowLimit: Int = TreeOutline.defaultRowLimit
+    ) {
+        guard let value = value(at: start), value.childCount > 0 else { return }
         let previouslyExpanded = expandedPaths
-        expandedPaths = []
-        var remaining = rowLimit - 1
-        var queue: [(path: TreePath, value: JSONValue)] = [([], root)]
+        let rowsOutside = start.isEmpty ? 0 : rows.lazy.filter { !$0.id.starts(with: start) }.count
+        removeExpandedPaths(in: start)
+        var remaining = rowLimit - rowsOutside - 1
+        var queue: [(path: TreePath, value: JSONValue)] = [(start, value)]
         var next = 0
         while next < queue.count {
             let (path, value) = queue[next]
@@ -114,18 +120,23 @@ public struct TreeOutline: Sendable {
             guard value.childCount > 0, value.childCount <= remaining else { continue }
             remaining -= value.childCount
             expandedPaths.insert(path)
+            guard path.count - start.count + 1 < levels else { continue }
             for position in 0..<value.childCount {
                 let child = value.child(at: position)
                 if child.isContainer { queue.append((path + [position], child)) }
             }
         }
-        if expandedPaths.isEmpty { expandedPaths = previouslyExpanded }
+        if !expandedPaths.contains(start) { expandedPaths = previouslyExpanded }
         rebuildRows()
     }
 
-    public mutating func collapseAll() {
-        expandedPaths = []
+    public mutating func collapseAll(in start: TreePath = []) {
+        removeExpandedPaths(in: start)
         rebuildRows()
+    }
+
+    private mutating func removeExpandedPaths(in start: TreePath) {
+        expandedPaths = start.isEmpty ? [] : expandedPaths.filter { !$0.starts(with: start) }
     }
 
     public var expansion: TreeExpansion? {

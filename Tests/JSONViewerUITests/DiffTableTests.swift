@@ -147,15 +147,88 @@ final class DiffTableTests: XCTestCase {
         RightClick(at: try EventPump.screenPoint(screenPlace)).start()
         EventPump.run(for: 4) { !menu.items.isEmpty }
         EventPump.run(for: 1)
-        XCTAssertEqual(menu.items.map(\.title), ["Copy Path", "Copy Before", "", "Show in Tree"])
-        guard menu.items.count == 4 else { return }
+        XCTAssertEqual(menu.items.map(\.title), ["Copy Path", "Copy Before", "", "Use This Change", "", "Show in Tree"])
+        guard menu.items.count == 6 else { return }
         menu.performActionForItem(at: 0)
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), "$.gone")
         menu.performActionForItem(at: 1)
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), "[\n  1\n]")
-        menu.performActionForItem(at: 3)
+        menu.performActionForItem(at: 5)
         XCTAssertEqual(model.mode, .tree)
         XCTAssertEqual(model.tree?.selectedLocation?.description, "$.gone")
+    }
+
+    private func useEveryChange(of text: String, from other: String, matchesByID: Bool = false) async throws -> String {
+        let model = DocumentModel(text: text)
+        await model.compare(withPasted: other)
+        model.matchComparedItemsByID(matchesByID)
+        await model.waitForParse()
+        for _ in 0..<20 {
+            guard let change = model.comparison?.diff.changes.first else { break }
+            await model.use(change, undoManager: nil)
+            await model.waitForParse()
+        }
+        XCTAssertEqual(model.comparison?.diff.changes, [])
+        return model.text
+    }
+
+    func testUsesChangesOneByOne() async throws {
+        let text = """
+        {
+          "name": "old",
+          "ports": [
+            80,
+            90
+          ],
+          "gone": true,
+          "empty": []
+        }
+
+        """
+        let other = #"{"name":"new","ports":[70,80,{"tls":[443]}],"empty":[1],"added":{"a":[]}}"#
+        let used = try await useEveryChange(of: text, from: other)
+        XCTAssertEqual(used, """
+        {
+          "name": "new",
+          "ports": [
+            70,
+            80,
+            {
+              "tls": [
+                443
+              ]
+            }
+          ],
+          "empty": [1],
+          "added": {
+            "a": []
+          }
+        }
+
+        """)
+        let compact = try await useEveryChange(of: #"{"list":[{"id":1,"a":1},{"id":2}]}"#, from: other)
+        XCTAssertEqual(try JSONParser().parse(compact), try JSONParser().parse(other))
+        XCTAssertFalse(compact.contains("\n"))
+        let matched = try await useEveryChange(
+            of: #"[{"id":1,"a":1},{"id":2,"a":2}]"#,
+            from: #"[{"id":3},{"id":2,"a":5}]"#,
+            matchesByID: true
+        )
+        XCTAssertEqual(matched, #"[{"id":3},{"id":2,"a":5}]"#)
+    }
+
+    func testUndoesAUsedChange() async throws {
+        let model = try await comparedModel()
+        let original = model.text
+        let undoManager = UndoManager()
+        let change = try XCTUnwrap(model.comparison?.diff.changes.first)
+        await model.use(change, undoManager: undoManager)
+        XCTAssertEqual(model.text, #"{"name":"new","port":80,"gone":[1]}"#)
+        await model.waitForParse()
+        await model.use(change, undoManager: undoManager)
+        XCTAssertEqual(model.text, #"{"name":"new","port":80,"gone":[1]}"#)
+        undoManager.undo()
+        XCTAssertEqual(model.text, original)
     }
 
     func testShowsMovedItemInTree() async throws {

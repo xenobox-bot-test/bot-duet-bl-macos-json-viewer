@@ -3,6 +3,8 @@ import SwiftUI
 public struct ViewCommands: Commands {
     @FocusedValue(DocumentTabs.self) private var tabs: DocumentTabs?
 
+    private static let levels = 1...5
+
     public init() {}
 
     public var body: some Commands {
@@ -12,6 +14,14 @@ public struct ViewCommands: Commands {
                     .keyboardShortcut(mode.key, modifiers: [.command, .option])
                     .disabled(tabs?.selected.modes.contains(mode) != true)
             }
+            Divider()
+            Menu("Expand to Level") {
+                ForEach(Self.levels, id: \.self) { level in
+                    Button("Level \(level)") { tabs?.selected.activeTree?.expand(toLevel: level) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(level)")), modifiers: [.command, .control])
+                }
+            }
+            .disabled(tabs?.selected.activeTree == nil || tabs?.selected.mode != .tree)
             Divider()
         }
     }

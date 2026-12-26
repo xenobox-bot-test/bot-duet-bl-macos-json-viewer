@@ -117,6 +117,13 @@ public struct ContentView: View {
         return { model.showInTree(at: $0) }
     }
 
+    private var useChange: ((JSONChange) -> Void)? {
+        guard model.canShowInRaw else { return nil }
+        return { change in
+            Task { await model.use(change, undoManager: undoManager) }
+        }
+    }
+
     private func chooseLogExportFile() {
         chooseExportFile(named: model.exportName) { await model.exportLog(to: $0) }
     }
@@ -322,7 +329,8 @@ public struct ContentView: View {
                     comparison: comparison,
                     matchByID: model.matchComparedItemsByID,
                     patchText: patchText,
-                    onShowInTree: showDifferenceInTree
+                    onShowInTree: showDifferenceInTree,
+                    onUse: useChange
                 )
             } else {
                 ContentUnavailableView(

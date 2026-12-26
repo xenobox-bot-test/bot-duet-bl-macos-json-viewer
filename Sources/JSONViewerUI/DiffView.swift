@@ -7,6 +7,7 @@ struct DiffView: View {
     let matchByID: (Bool) -> Void
     let patchText: (() async -> String?)?
     let onShowInTree: ((JSONLocation) -> Void)?
+    let onUse: ((JSONChange) -> Void)?
     @FocusState private var isFilterFocused: Bool
 
     var body: some View {
@@ -55,7 +56,8 @@ struct DiffView: View {
                 DiffTableView(
                     comparison: comparison,
                     revision: comparison.listRevision,
-                    onShowInTree: onShowInTree
+                    onShowInTree: onShowInTree,
+                    onUse: onUse
                 )
             }
         }
@@ -79,6 +81,7 @@ struct DiffTableView: NSViewRepresentable {
     let comparison: Comparison
     let revision: Int
     let onShowInTree: ((JSONLocation) -> Void)?
+    let onUse: ((JSONChange) -> Void)?
 
     enum Column: String, CaseIterable {
         case change = "Change"
@@ -130,6 +133,7 @@ struct DiffTableView: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.onShowInTree = onShowInTree
+        context.coordinator.onUse = onUse
         context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.display(comparison)
     }
@@ -139,6 +143,7 @@ struct DiffTableView: NSViewRepresentable {
         weak var tableView: NSTableView?
         var textSize = TextSize.standard
         var onShowInTree: ((JSONLocation) -> Void)?
+        var onUse: ((JSONChange) -> Void)?
         private var comparison: Comparison
         private var displayedRevision = -1
         private var selectedID: JSONChange.ID?
@@ -225,6 +230,12 @@ struct DiffTableView: NSViewRepresentable {
             addCopyItem(localized("Copy Path"), change.location.description, to: menu)
             if let value = change.left { addCopyItem(localized("Copy Before"), value, to: menu) }
             if let value = change.right { addCopyItem(localized("Copy After"), value, to: menu) }
+            if onUse != nil {
+                menu.addItem(.separator())
+                let item = menu.addItem(withTitle: localized("Use This Change"), action: #selector(useChange), keyEquivalent: "")
+                item.target = self
+                item.representedObject = change
+            }
             guard onShowInTree != nil, let location = change.leftLocation else { return }
             menu.addItem(.separator())
             let item = menu.addItem(withTitle: localized("Show in Tree"), action: #selector(showInTree), keyEquivalent: "")
@@ -235,6 +246,11 @@ struct DiffTableView: NSViewRepresentable {
         @objc func showClickedChangeInTree() {
             guard let tableView, let location = change(at: tableView.clickedRow)?.leftLocation else { return }
             onShowInTree?(location)
+        }
+
+        @objc private func useChange(_ item: NSMenuItem) {
+            guard let change = item.representedObject as? JSONChange else { return }
+            onUse?(change)
         }
 
         @objc private func showInTree(_ item: NSMenuItem) {
