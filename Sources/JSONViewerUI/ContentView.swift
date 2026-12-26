@@ -389,6 +389,7 @@ private func markedText(_ marked: String) -> Text {
 
 struct StatusBar: View {
     let model: DocumentModel
+    @State private var isChoosingSchema = false
 
     var body: some View {
         HStack {
@@ -403,6 +404,17 @@ struct StatusBar: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.orange)
                 .help("An object has the same key more than once, and most programs keep only the last one. Click to see it.")
+            }
+            if let checking = model.schemaChecking {
+                SchemaButton(model: model, checking: checking)
+            } else if model.canCheckSchema {
+                Button("Check Schema…") { isChoosingSchema = true }
+                    .buttonStyle(.link)
+                    .help("Choose a JSON Schema file and list what does not fit it")
+                    .fileImporter(isPresented: $isChoosingSchema, allowedContentTypes: [.json]) { result in
+                        guard case .success(let url) = result else { return }
+                        Task { await model.checkSchema(at: url) }
+                    }
             }
             Spacer()
             if let location = model.activeTree?.selectedLocation {

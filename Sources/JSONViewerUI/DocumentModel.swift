@@ -139,6 +139,7 @@ public final class DocumentModel: Identifiable {
     private static let longestPreviousVersion = 32 * 1_048_576
     @ObservationIgnored private var autoReloadTask: Task<Void, Never>?
     private(set) var duplicateKeys: [TreePath] = []
+    private(set) var schemaChecking: SchemaChecking?
     @ObservationIgnored private var duplicateTask: Task<Void, Never>?
     public private(set) var tree: TreeModel?
     public private(set) var log: LogModel?
@@ -270,6 +271,7 @@ public final class DocumentModel: Identifiable {
         stopFollowing()
         if isAnotherDocument {
             stopAutoReload()
+            stopSchemaCheck()
             keepPreviousVersion(nil)
         } else if file.text != text {
             keepPreviousVersion(text.utf8.count <= Self.longestPreviousVersion ? comparisonSource : nil)
@@ -759,6 +761,36 @@ public final class DocumentModel: Identifiable {
         ViewMode.allCases.filter { $0 != .table || log == nil }
     }
 
+    var canCheckSchema: Bool {
+        jsonValue != nil && format != .csv
+    }
+
+    func checkSchema(at url: URL) async {
+        do {
+            let file = try await FileLoading(url: url).file()
+            guard let schema = file.content.value.flatMap(JSONSchema.init(root:)) else {
+                fileError = "\(url.lastPathComponent) is not a JSON Schema"
+                return
+            }
+            checkSchema(schema, named: url.lastPathComponent)
+        } catch {
+            fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
+    func checkSchema(_ schema: JSONSchema, named name: String) {
+        schemaChecking?.cancel()
+        fileError = nil
+        let checking = SchemaChecking(schema: schema, name: name)
+        checking.check(jsonValue)
+        schemaChecking = checking
+    }
+
+    func stopSchemaCheck() {
+        schemaChecking?.cancel()
+        schemaChecking = nil
+    }
+
     private func findDuplicateKeys() {
         duplicateTask?.cancel()
         duplicateKeys = []
@@ -812,6 +844,7 @@ public final class DocumentModel: Identifiable {
         error = content.error
         hasComments = content.hasComments
         findDuplicateKeys()
+        schemaChecking?.check(jsonValue)
         tree = content.outline.map(TreeModel.init(outline:))
         if let state { tree?.restore(state) }
         treeState = tree == nil ? state : nil
