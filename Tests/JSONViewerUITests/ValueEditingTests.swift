@@ -27,6 +27,19 @@ final class ValueEditingTests: XCTestCase {
         XCTAssertEqual(model.tree?.outline.rows.last?.id, [1, 1])
     }
 
+    func testKeepsComments() async throws {
+        let model = DocumentModel(text: "{\n  // port\n  \"port\": 80, // old\n  \"tls\": false,\n}\n")
+        XCTAssertNil(model.error)
+        XCTAssertTrue(model.hasComments)
+        try await edit([0], to: "443", in: model)
+        XCTAssertEqual(model.text, "{\n  // port\n  \"port\": 443, // old\n  \"tls\": false,\n}\n")
+        await model.applyFormat(undoManager: nil)
+        XCTAssertTrue(model.text.contains("// old"))
+        model.text = "{\"port\": 1}"
+        await model.waitForParse()
+        XCTAssertFalse(model.hasComments)
+    }
+
     func testUndoesAndRedoes() async throws {
         let model = DocumentModel(text: "[1, 2]")
         let undoManager = UndoManager()

@@ -5,6 +5,7 @@ enum Byte {
     static let escape: UInt8 = 0x1B
     static let space: UInt8 = 0x20
     static let quote: UInt8 = 0x22
+    static let asterisk: UInt8 = 0x2A
     static let plus: UInt8 = 0x2B
     static let comma: UInt8 = 0x2C
     static let minus: UInt8 = 0x2D
@@ -34,13 +35,21 @@ struct JSONReader {
     private let bytes: UnsafeBufferPointer<UInt8>
     private let maximumDepth: Int
     private let onProgress: ParseProgressHandler?
+    private let allowsComments: Bool
+    private(set) var commentCount = 0
     private var position = 0
     private var nextReport: Int
 
-    init(bytes: UnsafeBufferPointer<UInt8>, maximumDepth: Int, onProgress: ParseProgressHandler?) {
+    init(
+        bytes: UnsafeBufferPointer<UInt8>,
+        maximumDepth: Int,
+        onProgress: ParseProgressHandler? = nil,
+        allowsComments: Bool = false
+    ) {
         self.bytes = bytes
         self.maximumDepth = maximumDepth
         self.onProgress = onProgress
+        self.allowsComments = allowsComments
         nextReport = onProgress == nil ? .max : ProgressStep.bytes
     }
 
@@ -111,6 +120,7 @@ struct JSONReader {
             if consume(Byte.rightBrace) { return .object(members) }
             try expect(Byte.comma, description: "',' or '}'")
             skipWhitespace()
+            if allowsComments, consume(Byte.rightBrace) { return .object(members) }
         }
     }
 
@@ -128,6 +138,7 @@ struct JSONReader {
             if consume(Byte.rightBracket) { return .array(elements) }
             try expect(Byte.comma, description: "',' or ']'")
             skipWhitespace()
+            if allowsComments, consume(Byte.rightBracket) { return .array(elements) }
         }
     }
 
@@ -296,6 +307,10 @@ struct JSONReader {
             switch bytes[position] {
             case Byte.space, Byte.lineFeed, Byte.carriageReturn, Byte.tab:
                 position += 1
+            case Byte.slash:
+                guard allowsComments, let end = SourceComment.end(in: bytes, from: position) else { return }
+                position = end
+                commentCount += 1
             default:
                 return
             }

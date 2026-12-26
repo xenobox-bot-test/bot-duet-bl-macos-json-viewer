@@ -70,6 +70,7 @@ struct CodeTextView: NSViewRepresentable {
     var findRequest = FindRequest()
     var lineRequest = LineRequest()
     var wrapsLines = false
+    var hasComments = false
     var onFileDrop: (URL) -> Void = { _ in }
     var onFileDropTargeted: (Bool) -> Void = { _ in }
 
@@ -90,6 +91,7 @@ struct CodeTextView: NSViewRepresentable {
 
     func updateNSView(_ view: NumberedTextView, context: Context) {
         context.coordinator.onEdit = onEdit
+        context.coordinator.hasComments = hasComments
         guard let textView = view.scrollView.documentView as? FileDroppingTextView else { return }
         textView.onFileDrop = onFileDrop
         textView.onFileDropTargeted = onFileDropTargeted
@@ -157,6 +159,7 @@ struct CodeTextView: NSViewRepresentable {
         private var placeToRestore: TextBuffer.Place?
         private var requestedMark: (range: NSRange?, focusRequest: Int) = (nil, 0)
         private var hasMark = false
+        var hasComments = false
         private var wrapsLines = false
         private var requestedLine: Int?
         private weak var textView: NSTextView?
@@ -514,7 +517,7 @@ struct CodeTextView: NSViewRepresentable {
             let lines = content.lineRange(for: visible)
             let range = lines.length <= visible.length + Self.maximumLineExpansion ? lines : visible
             layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
-            for token in SyntaxTokenizer.tokens(in: content.substring(with: range)) {
+            for token in SyntaxTokenizer.tokens(in: content.substring(with: range), allowsComments: hasComments) {
                 layoutManager.addTemporaryAttribute(
                     .foregroundColor,
                     value: SyntaxPalette.color(for: token.kind),

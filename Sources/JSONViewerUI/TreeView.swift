@@ -84,6 +84,7 @@ struct TreeTableView: NSViewRepresentable {
         context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.actions = actions
         context.coordinator.onFilter = onFilter
+        context.coordinator.openText = context.environment.openText
         context.coordinator.display(model)
     }
 
@@ -126,6 +127,7 @@ struct TreeTableView: NSViewRepresentable {
         var textSize = TextSize.standard
         var actions: TreeActions?
         var onFilter: ((String) -> Void)?
+        var openText: ((String) -> Void)?
         private var model: TreeModel
         private var matcher = KeywordMatcher("")
         private var displayedRevision = -1
@@ -193,6 +195,9 @@ struct TreeTableView: NSViewRepresentable {
             if row.isExpandable {
                 addItem("Copy as Swift Type", #selector(copySwiftType), for: row, to: menu)
                 addItem("Copy as TypeScript Type", #selector(copyTypeScriptType), for: row, to: menu)
+            }
+            if openText != nil, row.isContainer, !row.id.isEmpty || onFilter != nil {
+                addItem("Open in New Tab", #selector(openInNewTab), for: row, to: menu)
             }
             if onFilter != nil, model.condition(at: row.id, isEqual: true) != nil {
                 menu.addItem(.separator())
@@ -303,6 +308,11 @@ struct TreeTableView: NSViewRepresentable {
 
         @objc private func copyPath(_ item: NSMenuItem) {
             copy(path(of: item).flatMap(model.pathText(at:)))
+        }
+
+        @objc private func openInNewTab(_ item: NSMenuItem) {
+            guard let text = path(of: item).flatMap(model.valueText(at:)) else { return }
+            openText?(text)
         }
 
         @objc private func copySwiftType(_ item: NSMenuItem) {

@@ -43,6 +43,32 @@ final class DocumentTabsTests: XCTestCase {
         XCTAssertEqual(tabs.selected.text, "[1,2]")
     }
 
+    func testOpensPartOfADocumentInANewTab() async throws {
+        _ = NSApplication.shared
+        let tabs = DocumentTabs()
+        tabs.selected.text = "{\"user\":{\"id\":1}}"
+        await tabs.selected.waitForParse()
+        let window = NSWindow(
+            contentRect: NSRect(x: 100, y: 120, width: 760, height: 420),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: DocumentTabsView(tabs: tabs).frame(width: 760, height: 420))
+        self.window = window
+        window.orderFrontRegardless()
+        EventPump.run(for: 0.4)
+        func table(in view: NSView?) -> NSTableView? {
+            (view as? NSTableView) ?? view?.subviews.lazy.compactMap { table(in: $0) }.first
+        }
+        let tree = try XCTUnwrap(table(in: window.contentView)?.delegate as? TreeTableView.Coordinator)
+        let text = try XCTUnwrap(tabs.selected.tree?.valueText(at: [0]))
+        tree.openText?(text)
+        XCTAssertEqual(tabs.tabs.count, 2)
+        XCTAssertEqual(tabs.selected.text, "{\n  \"id\": 1\n}")
+    }
+
     func testKeepsPastedTextInItsTab() async throws {
         let tabs = DocumentTabs()
         tabs.selected.text = "[1]"

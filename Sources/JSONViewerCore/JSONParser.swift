@@ -20,6 +20,20 @@ public struct JSONParser: Sendable {
         try data.withUnsafeBytes { try parse(bytes: $0.bindMemory(to: UInt8.self), onProgress: onProgress) }
     }
 
+    public func parseWithComments(_ data: Data) throws -> JSONValue? {
+        try data.withUnsafeBytes { buffer in
+            let bytes = buffer.bindMemory(to: UInt8.self)
+            var reader = JSONReader(bytes: bytes, maximumDepth: maximumDepth, allowsComments: true)
+            do {
+                let value = try reader.readDocument()
+                return reader.commentCount > 0 ? value : nil
+            } catch {
+                guard reader.commentCount > 0 else { return nil }
+                throw error
+            }
+        }
+    }
+
     public func parse(
         bytes: UnsafeBufferPointer<UInt8>,
         onProgress: ParseProgressHandler? = nil

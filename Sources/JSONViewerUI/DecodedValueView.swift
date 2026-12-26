@@ -7,6 +7,7 @@ struct DecodedValueView: View {
 
     let decoded: DecodedValue
     @Environment(\.textSize) private var textSize
+    @Environment(\.openText) private var openText
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -15,6 +16,12 @@ struct DecodedValueView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
+                if let openText, decoded.isJSON {
+                    Button("Open in New Tab", systemImage: "plus.square.on.square") { openText(decoded.text) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Open the decoded JSON in a new tab")
+                }
                 Button("Copy Decoded Value", systemImage: "doc.on.doc") { Clipboard.copy(decoded.text) }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)

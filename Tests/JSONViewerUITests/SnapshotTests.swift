@@ -209,6 +209,28 @@ final class SnapshotTests: XCTestCase {
         try render(DocumentTabsView(tabs: tabs), name: "tabs")
     }
 
+    func testMeasuresTheNarrowestWindow() async throws {
+        let log = """
+        {"time":"2026-12-24T20:00:01Z","level":"info","msg":"one","status":200}
+        {"time":"2026-12-24T20:00:02Z","level":"warn","msg":"two","status":404}
+        {"time":"2026-12-24T20:00:03Z","level":"error","msg":"three","status":500}
+        {"time":"2026-12-24T20:00:04Z","level":"debug","msg":"four","status":200}
+        """
+        for (name, text, modes) in [("log", log, [ViewMode.tree, .raw]), ("json", sample, ViewMode.allCases)] {
+            for mode in modes {
+                let tabs = DocumentTabs()
+                tabs.selected.text = text
+                await tabs.selected.waitForParse()
+                tabs.selected.mode = mode
+                await tabs.selected.table?.waitForTable()
+                let controller = NSHostingController(rootView: DocumentTabsView(tabs: tabs))
+                let size = controller.sizeThatFits(in: NSSize(width: 640, height: 420))
+                print("[measured] \(name) in \(mode.rawValue) needs \(Int(size.width)) points of 640")
+                XCTAssertGreaterThan(size.width, 0)
+            }
+        }
+    }
+
     func testRendersMergedLogs() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

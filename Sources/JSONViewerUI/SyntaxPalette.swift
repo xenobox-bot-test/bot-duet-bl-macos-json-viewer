@@ -7,6 +7,7 @@ enum SyntaxPalette {
     static let numberColor = NSColor.systemBlue
     static let literalColor = NSColor.systemPurple
     static let punctuationColor = NSColor.secondaryLabelColor
+    static let commentColor = NSColor.systemGreen
 
     static func color(for kind: SyntaxToken.Kind) -> NSColor {
         switch kind {
@@ -20,6 +21,8 @@ enum SyntaxPalette {
             return literalColor
         case .punctuation:
             return punctuationColor
+        case .comment:
+            return commentColor
         }
     }
 

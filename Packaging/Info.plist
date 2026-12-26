@@ -47,6 +47,7 @@
                 <string>public.comma-separated-values-text</string>
                 <string>public.tab-separated-values-text</string>
                 <string>com.xenobox.bot.ndjson</string>
+                <string>com.xenobox.bot.jsonc</string>
                 <string>org.gnu.gnu-zip-archive</string>
             </array>
         </dict>
@@ -68,6 +69,23 @@
                 <array>
                     <string>ndjson</string>
                     <string>jsonl</string>
+                </array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.xenobox.bot.jsonc</string>
+            <key>UTTypeDescription</key>
+            <string>JSON with comments</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.text</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>jsonc</string>
                 </array>
             </dict>
         </dict>

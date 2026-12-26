@@ -64,6 +64,30 @@ final class ViewerDocumentTests: XCTestCase {
         try ViewerDocument(data: Data(text.utf8), format: format)
     }
 
+    func testReadsComments() throws {
+        let text = """
+        // settings
+        {
+          "url": "http://a//b", /* "x": { */
+          "list": [1, 2,], // two
+          "on": true,
+        }
+        // end
+        """
+        let value = try JSONParser().parse(#"{"url":"http://a//b","list":[1,2],"on":true}"#)
+        for format in [ViewerDocument.Format.automatic, .json, .text] {
+            XCTAssertEqual(try document(text, format), .commentedJSON(value))
+        }
+        XCTAssertThrowsError(try document("[1,2,]")) { error in
+            XCTAssertEqual((error as? JSONParseError)?.column, 6)
+        }
+        XCTAssertThrowsError(try document("{ // a\n  \"b\": oops\n}")) { error in
+            XCTAssertEqual((error as? JSONParseError)?.line, 2)
+        }
+        XCTAssertThrowsError(try document("[1, /* open"))
+        guard case .lines = try document("// notes\nplain words", .text) else { return XCTFail("Expected lines") }
+    }
+
     func testDetectsSingleDocument() throws {
         XCTAssertEqual(try document("[1,\n2]"), .json(.array([
             .number(JSONNumber(literal: "1")),
