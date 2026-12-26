@@ -128,6 +128,7 @@ public final class DocumentModel: Identifiable {
     public private(set) var fileURL: URL?
     public private(set) var webURL: URL?
     private var webName: String?
+    private var webRequest: WebRequest?
     public internal(set) var fileError: String?
     public private(set) var exportError: String?
     public private(set) var errorFocusRequest = 0
@@ -232,6 +233,7 @@ public final class DocumentModel: Identifiable {
         fileURL = nil
         webURL = nil
         webName = nil
+        webRequest = nil
         mergedURLs = []
         rawText.replace(with: "")
         apply(ParsedContent(text: ""))
@@ -255,9 +257,14 @@ public final class DocumentModel: Identifiable {
     }
 
     public func open(_ url: URL) async {
+        await open(url, request: nil)
+    }
+
+    func open(_ url: URL, request: WebRequest?) async {
         do {
-            guard let file = try await load(url) else { return }
+            guard let file = try await load(url, request: request) else { return }
             show(file, from: url)
+            webRequest = request
             if url.isFileURL { recentFiles?.add(url) }
         } catch {
             if url.isFileURL, !FileManager.default.fileExists(atPath: url.path) { recentFiles?.remove(url) }
@@ -301,7 +308,7 @@ public final class DocumentModel: Identifiable {
     }
 
     var canAutoReload: Bool {
-        webURL != nil && mergedURLs.isEmpty && !isEdited
+        webURL != nil && mergedURLs.isEmpty && !isEdited && webRequest?.method != "POST"
     }
 
     func startAutoReload(every interval: Duration = .seconds(5)) {
@@ -326,7 +333,7 @@ public final class DocumentModel: Identifiable {
     private func refresh() async {
         guard canReload, let webURL else { return }
         do {
-            let file = try await FileLoading(url: webURL).file()
+            let file = try await FileLoading(url: webURL, request: webRequest).file()
             guard isAutoReloading, canReload, webURL == self.webURL, file.text != text else {
                 ReplacedContent(file.content).releaseInBackground()
                 return
@@ -361,7 +368,7 @@ public final class DocumentModel: Identifiable {
     public func reload() async {
         guard canReload, let url = fileURL ?? webURL else { return }
         let settings = log?.settings
-        await open(url)
+        await open(url, request: webRequest)
         if let settings { log?.settings = settings }
     }
 
@@ -408,6 +415,7 @@ public final class DocumentModel: Identifiable {
             fileURL = url
             webURL = nil
             webName = nil
+            webRequest = nil
             mergedURLs = []
             saveError = nil
             recentFiles?.add(url)
@@ -429,9 +437,9 @@ public final class DocumentModel: Identifiable {
         loading = nil
     }
 
-    private func load(_ url: URL) async throws -> LoadedFile? {
+    private func load(_ url: URL, request: WebRequest? = nil) async throws -> LoadedFile? {
         cancelLoading()
-        let loading = FileLoading(url: url)
+        let loading = FileLoading(url: url, request: request)
         self.loading = loading
         defer { if self.loading === loading { self.loading = nil } }
         do {

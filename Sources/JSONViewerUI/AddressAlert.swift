@@ -18,15 +18,16 @@ struct AddressAlert: ViewModifier {
                     .keyboardShortcut(.defaultAction)
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Reads the JSON or log at a web address")
+                Text("Reads the JSON or log at a web address. A curl command copied from a browser works too.")
             }
     }
 
     private func open() {
-        guard let url = WebDocument.url(from: address) else {
-            tabs.selected.fileError = "\(address): This is not a web address"
-            return
+        do {
+            let request = try WebRequest.read(address)
+            Task { await tabs.open(request) }
+        } catch {
+            tabs.selected.fileError = error.localizedDescription
         }
-        Task { await tabs.open(url) }
     }
 }
