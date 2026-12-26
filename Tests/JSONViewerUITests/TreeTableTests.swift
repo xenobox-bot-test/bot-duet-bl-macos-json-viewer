@@ -94,7 +94,7 @@ final class TreeTableTests: XCTestCase {
         NSApp.activate(ignoringOtherApps: true)
         EventPump.run(for: 0.3)
         let menu = try XCTUnwrap(table.menu)
-        let types = ["Copy as Swift Type", "Copy as TypeScript Type", ""]
+        let types = ["Copy as Swift Type", "Copy as TypeScript Type", "Copy as YAML", ""]
         let titlesByRow = [
             (0, ["Copy Value", "Copy Path"] + types + ["Add Item…", "Show in Raw"]),
             (2, ["Copy Value", "Copy Key", "Copy Path"] + types + ["Add Item…", "Rename Key…", "Delete", "Show in Raw"])

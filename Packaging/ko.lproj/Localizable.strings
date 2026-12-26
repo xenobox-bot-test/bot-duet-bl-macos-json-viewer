@@ -107,6 +107,7 @@
 "Copy as Swift Type" = "Swift 타입으로 복사";
 "Copy as Text" = "글로 복사";
 "Copy as TypeScript Type" = "TypeScript 타입으로 복사";
+"Copy as YAML" = "YAML로 복사";
 "Copy the changes shown as text, or all of them as a JSON Patch that turns this document into the other" = "보이는 차이를 글로, 또는 모든 차이를 이 문서를 다른 문서로 바꾸는 JSON Patch로 복사";
 "Copy the decoded value" = "풀어 쓴 값 복사";
 "Copy the rows shown" = "보이는 행 복사";

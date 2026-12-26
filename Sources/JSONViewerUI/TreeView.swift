@@ -195,6 +195,7 @@ struct TreeTableView: NSViewRepresentable {
             if row.isExpandable {
                 addItem(localized("Copy as Swift Type"), #selector(copySwiftType), for: row, to: menu)
                 addItem(localized("Copy as TypeScript Type"), #selector(copyTypeScriptType), for: row, to: menu)
+                addItem(localized("Copy as YAML"), #selector(copyYAML), for: row, to: menu)
             }
             if openText != nil, row.isContainer, !row.id.isEmpty || onFilter != nil {
                 addItem(localized("Open in New Tab"), #selector(openInNewTab), for: row, to: menu)
@@ -321,6 +322,11 @@ struct TreeTableView: NSViewRepresentable {
 
         @objc private func copyTypeScriptType(_ item: NSMenuItem) {
             copyType(of: item, in: .typeScript)
+        }
+
+        @objc private func copyYAML(_ item: NSMenuItem) {
+            guard let path = path(of: item) else { return }
+            Task { copy(await model.yamlText(at: path)) }
         }
 
         private func copyType(of item: NSMenuItem, in language: TypeSketch.Language) {

@@ -171,6 +171,11 @@ public final class TreeModel {
         return await Task.detached { TypeSketch(of: value, named: name).code(in: language) }.value
     }
 
+    func yamlText(at path: TreePath) async -> String? {
+        guard let value = outline.value(at: path) else { return nil }
+        return await Task.detached { YAMLFormatter().string(from: value) }.value
+    }
+
     private func change(_ edit: (inout TreeOutline) -> Void) {
         edit(&outline)
         outlineRevision += 1
