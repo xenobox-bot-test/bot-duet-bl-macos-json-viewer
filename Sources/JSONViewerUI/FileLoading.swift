@@ -85,11 +85,13 @@ public final class FileLoading {
     public internal(set) var fraction = 0.0
 
     @ObservationIgnored let url: URL
+    @ObservationIgnored private let request: WebRequest
     @ObservationIgnored private var isCancelled = false
     @ObservationIgnored private var task: Task<LoadedFile, Error>?
 
-    init(url: URL) {
+    init(url: URL, request: WebRequest? = nil) {
         self.url = url
+        self.request = request ?? WebRequest(url: url)
         name = url.isFileURL ? url.lastPathComponent : url.host() ?? url.absoluteString
     }
 
@@ -99,12 +101,12 @@ public final class FileLoading {
     }
 
     func file() async throws -> LoadedFile {
-        let url = url
+        let (url, request) = (url, request)
         let (progress, continuation) = AsyncStream.makeStream(of: Double.self, bufferingPolicy: .bufferingNewest(1))
         let task = Task.detached(priority: .userInitiated) {
             defer { continuation.finish() }
             guard !url.isFileURL else { return try LoadedFile(url: url) { continuation.yield($0) } }
-            let document = try await WebDocument.load(url)
+            let document = try await WebDocument.load(request)
             return try LoadedFile(stored: document.data, name: document.name) { continuation.yield($0) }
         }
         self.task = task

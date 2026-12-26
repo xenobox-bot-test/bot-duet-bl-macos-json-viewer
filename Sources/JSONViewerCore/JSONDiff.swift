@@ -147,7 +147,7 @@ public struct JSONDiff: Hashable, Sendable {
         }
     }
 
-    private static func anchors(_ left: [JSONValue], _ right: [JSONValue]) -> [(Int, Int)] {
+    static func anchors(_ left: [JSONValue], _ right: [JSONValue]) -> [(Int, Int)] {
         SequenceAligner(left: left.map(\.hashValue), right: right.map(\.hashValue))
             .pairs()
             .filter { left[$0.left] == right[$0.right] }

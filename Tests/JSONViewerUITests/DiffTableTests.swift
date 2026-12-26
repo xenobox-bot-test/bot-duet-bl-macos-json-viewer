@@ -89,6 +89,10 @@ final class DiffTableTests: XCTestCase {
         let comparison = try XCTUnwrap(model.comparison)
         let everything = await comparison.changesText()
         XCTAssertEqual(everything, "~ $.name: \"old\" → \"new\"\n- $.gone: [1]\n+ $.added: true\n")
+        let patch = await model.patchText()
+        let operations = try JSONParser().parse(try XCTUnwrap(patch))
+        XCTAssertEqual(operations.childCount, 3)
+        XCTAssertEqual(operations[1]?["path"], .string("/gone"))
         comparison.filterText = "NEW"
         await comparison.waitForFilter()
         EventPump.run(for: 0.2)

@@ -5,6 +5,7 @@ import SwiftUI
 struct DiffView: View {
     @Bindable var comparison: Comparison
     let matchByID: (Bool) -> Void
+    let patchText: (() async -> String?)?
     let onShowInTree: ((JSONLocation) -> Void)?
     @FocusState private var isFilterFocused: Bool
 
@@ -30,11 +31,19 @@ struct DiffView: View {
                     .toggleStyle(.checkbox)
                     .help("Compare list items that have the same id, key or name, whatever their order")
                 counts(revision: comparison.listRevision)
-                Button("Copy Changes", systemImage: "doc.on.doc") {
-                    Task { Clipboard.copy(await comparison.changesText()) }
+                Menu("Copy Changes", systemImage: "doc.on.doc") {
+                    Button("Copy as Text") {
+                        Task { Clipboard.copy(await comparison.changesText()) }
+                    }
+                    if let patchText {
+                        Button("Copy as JSON Patch") {
+                            Task { if let text = await patchText() { Clipboard.copy(text) } }
+                        }
+                    }
                 }
                 .labelStyle(.iconOnly)
-                .help("Copy the changes shown as text")
+                .fixedSize()
+                .help("Copy the changes shown as text, or all of them as a JSON Patch that turns this document into the other")
                 .disabled(comparison.diff.changes.isEmpty)
             }
             .controlSize(.small)

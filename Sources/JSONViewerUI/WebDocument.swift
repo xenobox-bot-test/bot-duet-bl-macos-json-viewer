@@ -4,14 +4,12 @@ struct WebDocument: Sendable {
     let data: Data
     let name: String
 
-    static func load(_ url: URL) async throws -> WebDocument {
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.setValue("application/json, text/plain;q=0.9, */*;q=0.8", forHTTPHeaderField: "Accept")
-        let (data, response) = try await URLSession.shared.data(for: request)
+    static func load(_ request: WebRequest) async throws -> WebDocument {
+        let (data, response) = try await URLSession.shared.data(for: request.urlRequest)
         if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
             throw WebDocumentError.status(status)
         }
-        return WebDocument(data: data, name: response.suggestedFilename ?? url.host() ?? "download")
+        return WebDocument(data: data, name: response.suggestedFilename ?? request.url.host() ?? "download")
     }
 
     static func url(from text: String) -> URL? {
@@ -25,7 +23,9 @@ struct WebDocument: Sendable {
     }
 
     static func suggestedAddress(in clipboard: String?) -> String {
-        guard let clipboard, clipboard.count < 2_000, clipboard.contains("://") else { return "" }
+        guard let clipboard, clipboard.utf8.count < 100_000 else { return "" }
+        if CurlCommand.looksLikeCommand(clipboard) { return clipboard.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard clipboard.utf8.count < 2_000, clipboard.contains("://") else { return "" }
         return url(from: clipboard)?.absoluteString ?? ""
     }
 }

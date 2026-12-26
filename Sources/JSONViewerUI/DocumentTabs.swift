@@ -143,13 +143,22 @@ public final class DocumentTabs {
     }
 
     public func open(_ url: URL) async {
+        await open(url, request: nil)
+    }
+
+    func open(_ request: WebRequest) async {
+        await open(request.url, request: request)
+    }
+
+    private func open(_ url: URL, request: WebRequest?) async {
         if let model = tabs.first(where: { $0.shows(url) }), model !== selected {
             selected = model
+            if let request { await model.open(url, request: request) }
             return
         }
         let previous = selected
         let target = previous.isBlank || previous.shows(url) ? previous : add()
-        await target.open(url)
+        await target.open(url, request: request)
         if target.fileURL != nil { saveSession() }
         guard target !== previous, target.isBlank else { return }
         let wasSelected = selected === target

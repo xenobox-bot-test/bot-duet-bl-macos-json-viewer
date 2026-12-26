@@ -26,8 +26,27 @@ private final class StubServer: URLProtocol {
         request
     }
 
+    nonisolated(unsafe) private static var received: URLRequest?
+
+    static var lastRequest: URLRequest? {
+        lock.withLock { received }
+    }
+
+    private static func body(of request: URLRequest) -> Data? {
+        guard let stream = request.httpBodyStream else { return request.httpBody }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var bytes = [UInt8](repeating: 0, count: 1_024)
+        while case let count = stream.read(&bytes, maxLength: bytes.count), count > 0 { data.append(contentsOf: bytes[..<count]) }
+        return data
+    }
+
     override func startLoading() {
         guard let url = request.url else { return }
+        var received = request
+        received.httpBody = StubServer.body(of: request)
+        StubServer.lock.withLock { StubServer.received = received }
         let answer = StubServer.answers[url.path()] ?? Answer(status: 404)
         let response = HTTPURLResponse(
             url: url,
@@ -69,6 +88,71 @@ final class WebDocumentTests: XCTestCase {
         XCTAssertEqual(WebDocument.suggestedAddress(in: "{\"a\": \"https://example.com\"}"), "")
         XCTAssertEqual(WebDocument.suggestedAddress(in: "word"), "")
         XCTAssertEqual(WebDocument.suggestedAddress(in: nil), "")
+    }
+
+    func testReadsCurlCommands() throws {
+        let copied = """
+        curl 'https://api.example.com/search?q=a&n=1' \\
+          -H 'accept: application/json' \\
+          -H 'Accept-Encoding: gzip, br' \\
+          -H $'x-note: it\\'s \\u00e9' \\
+          -b "session=\\"abc\\"" \\
+          --compressed --data-raw '{"query":"{ me { id } }"}'
+        """
+        let request = try WebRequest.read(copied)
+        XCTAssertEqual(request.url.absoluteString, "https://api.example.com/search?q=a&n=1")
+        XCTAssertEqual(request.method, "POST")
+        XCTAssertEqual(request.body.map { String(decoding: $0, as: UTF8.self) }, #"{"query":"{ me { id } }"}"#)
+        XCTAssertEqual(request.headers.map { "\($0.name): \($0.value)" }, [
+            "accept: application/json", "x-note: it's é", "Cookie: session=\"abc\"", "Content-Type: application/x-www-form-urlencoded",
+        ])
+        let onOneLine = try WebRequest.read(copied.replacing("\n", with: " "))
+        XCTAssertEqual(onOneLine, request)
+        let short = try WebRequest.read("$ curl -sSLu me:pw -G localhost:8080/a -dq=1 -o out.json")
+        XCTAssertEqual(short.url.absoluteString, "http://localhost:8080/a?q=1")
+        XCTAssertEqual(short.method, "GET")
+        XCTAssertNil(short.body)
+        XCTAssertEqual(short.headers, [.init(name: "Authorization", value: "Basic bWU6cHc=")])
+        XCTAssertEqual(try WebRequest.read("api.example.com/a"), WebRequest(url: try XCTUnwrap(URL(string: "https://api.example.com/a"))))
+        XCTAssertEqual(WebDocument.suggestedAddress(in: " \(copied)\n"), copied)
+    }
+
+    func testRefusesCurlCommands() {
+        let commands: [(String, WebRequestError?)] = [
+            ("curl -s", .address("")), ("curlew.example", nil), ("curl https://a.b -X delete", .method("DELETE")),
+            ("curl https://a.b --form a=b", .unknownOption("--form")), ("curl https://a.b -Z", .unknownOption("-Z")),
+            ("curl https://a.b -d @secret.json", .bodyFromFile), ("curl 'https://a.b", .openQuote), ("curl https://a.b -H", .missingValue("--header")),
+        ]
+        for (text, expected) in commands { check(text, expected) }
+    }
+
+    private func check(_ text: String, _ expected: WebRequestError?) {
+        do {
+            _ = try WebRequest.read(text)
+            XCTAssertNil(expected, text)
+        } catch {
+            XCTAssertEqual(error as? WebRequestError, expected, text)
+        }
+    }
+
+    func testOpensCurlCommandAndKeepsItsHeaders() async throws {
+        StubServer.answers["/search"] = .init(body: "{\"a\":1}")
+        let tabs = DocumentTabs()
+        await tabs.open(try WebRequest.read("curl https://json-viewer.test/search -H 'Authorization: Bearer t' -d q=1"))
+        XCTAssertNil(tabs.selected.fileError)
+        XCTAssertEqual(tabs.selected.text, "{\"a\":1}")
+        XCTAssertFalse(tabs.selected.canAutoReload)
+        StubServer.answers["/search"] = .init(body: "{\"a\":2}")
+        await tabs.selected.reload()
+        XCTAssertEqual(tabs.selected.text, "{\"a\":2}")
+        XCTAssertEqual(StubServer.lastRequest?.httpMethod, "POST")
+        XCTAssertEqual(StubServer.lastRequest?.httpBody, Data("q=1".utf8))
+        XCTAssertEqual(StubServer.lastRequest?.value(forHTTPHeaderField: "Authorization"), "Bearer t")
+        await tabs.open(try WebRequest.read("curl https://json-viewer.test/search -H 'Accept: text/csv'"))
+        XCTAssertEqual(tabs.tabs.count, 1)
+        XCTAssertTrue(tabs.selected.canAutoReload)
+        XCTAssertNil(StubServer.lastRequest?.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(StubServer.lastRequest?.value(forHTTPHeaderField: "Accept"), "text/csv")
     }
 
     func testOpensAndReloadsAddress() async throws {
