@@ -18,12 +18,24 @@ final class JSONTableTests: XCTestCase {
         XCTAssertEqual(numbers.numbers.count, 3)
         XCTAssertEqual(
             numbers.text,
-            "4 values, 4 different, min -1,200, max 2.5, average -398.833, sum -1,196.5, 2 empty"
+            "4 values, 4 different, min -1,200, median 1, max 2.5, average -398.833, sum -1,196.5, 2 empty"
         )
         let texts = JSONColumnSummary(of: table.columns[1], in: table, rows: [0, 1, 2])
-        XCTAssertEqual(texts.text, "3 values, 2 different")
+        XCTAssertEqual(texts.text, "3 values, 2 different, most often a (2 times)")
         XCTAssertEqual(JSONColumnSummary(of: table.columns[1], in: table, rows: [0]).text, "1 value, 1 different")
         XCTAssertEqual(JSONColumnSummary(of: table.columns[1], in: table, rows: []).text, "0 values, 0 different")
+    }
+
+    func testSummarizesSpread() throws {
+        let rows = (1...40).map { "{\"ms\":\($0 == 40 ? 9000 : $0),\"ok\":\($0 % 4 > 0)}" }
+        let table = try table("[\(rows.joined(separator: ","))]")
+        let times = JSONColumnSummary(of: table.columns[0], in: table, rows: table.elements.indices.reversed())
+        XCTAssertEqual(times.numbers.median, 20.5)
+        XCTAssertEqual(times.numbers.percentile95, 38)
+        XCTAssertNil(times.mostFrequent)
+        XCTAssertTrue(times.text.contains("median 20.5, p95 38, max 9,000"), times.text)
+        let flags = JSONColumnSummary(of: table.columns[1], in: table, rows: table.elements.indices)
+        XCTAssertEqual(flags.text, "40 values, 2 different, most often true (30 times)")
     }
 
     func testCollectsColumnsFromEveryRow() throws {

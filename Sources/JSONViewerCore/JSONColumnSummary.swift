@@ -2,47 +2,80 @@ import Foundation
 
 public struct JSONColumnSummary: Equatable, Sendable {
     public struct Numbers: Equatable, Sendable {
-        public private(set) var count = 0
-        public private(set) var minimum = Double.infinity
-        public private(set) var maximum = -Double.infinity
-        public private(set) var sum = 0.0
+        public let count: Int
+        public let minimum: Double
+        public let maximum: Double
+        public let sum: Double
+        public let median: Double
+        public let percentile95: Double
 
         public var average: Double {
             count == 0 ? 0 : sum / Double(count)
         }
 
-        mutating func add(_ number: Double) {
-            count += 1
-            minimum = min(minimum, number)
-            maximum = max(maximum, number)
-            sum += number
+        init(_ numbers: [Double] = []) {
+            let sorted = numbers.sorted()
+            count = sorted.count
+            minimum = sorted.first ?? .infinity
+            maximum = sorted.last ?? -.infinity
+            sum = numbers.reduce(0, +)
+            let middle = sorted.count / 2
+            if sorted.isEmpty {
+                median = 0
+                percentile95 = 0
+            } else {
+                median = sorted.count.isMultiple(of: 2) ? sorted[middle - 1] / 2 + sorted[middle] / 2 : sorted[middle]
+                percentile95 = sorted[(sorted.count * 95 + 99) / 100 - 1]
+            }
         }
     }
+
+    public struct Frequent: Equatable, Sendable {
+        public let text: String
+        public let count: Int
+    }
+
+    private static let leastCountForPercentile = 20
+    private static let longestFrequentText = 40
 
     public private(set) var valueCount = 0
     public private(set) var emptyCount = 0
     public private(set) var distinctCount = 0
     public private(set) var numbers = Numbers()
+    public private(set) var mostFrequent: Frequent?
 
     public init(of column: JSONTable.Column, in table: JSONTable, rows: some Sequence<Int>) {
-        var distinct: Set<String> = []
+        var counts: [String: Int] = [:]
+        var amounts: [Double] = []
         for row in rows {
             guard let value = table.value(row: row, column: column), value != .null else {
                 emptyCount += 1
                 continue
             }
             valueCount += 1
-            if case .number(let number) = value, let amount = number.doubleValue, amount.isFinite { numbers.add(amount) }
-            distinct.insert(value.summaryText)
+            if case .number(let number) = value, let amount = number.doubleValue, amount.isFinite { amounts.append(amount) }
+            counts[value.summaryText, default: 0] += 1
         }
-        distinctCount = distinct.count
+        distinctCount = counts.count
+        numbers = Numbers(amounts)
+        if let most = counts.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), most.value > 1, counts.count > 1 {
+            mostFrequent = Frequent(text: most.key, count: most.value)
+        }
     }
 
     public var text: String {
         var parts = [JSONColumnSummary.counted(valueCount, "value"), "\(distinctCount.formatted(.number.locale(Self.locale))) different"]
+        if let mostFrequent {
+            let text = mostFrequent.text.count > Self.longestFrequentText
+                ? "\(mostFrequent.text.prefix(Self.longestFrequentText))…"
+                : mostFrequent.text
+            parts.append("most often \(text) (\(mostFrequent.count.formatted(.number.locale(Self.locale))) times)")
+        }
         if numbers.count > 0 {
+            parts += ["min \(Self.shown(numbers.minimum))", "median \(Self.shown(numbers.median))"]
+            if numbers.count >= Self.leastCountForPercentile { parts.append("p95 \(Self.shown(numbers.percentile95))") }
             parts += [
-                "min \(Self.shown(numbers.minimum))", "max \(Self.shown(numbers.maximum))",
+                "max \(Self.shown(numbers.maximum))",
                 "average \(Self.shown(numbers.average))", "sum \(Self.shown(numbers.sum))"
             ]
         }
