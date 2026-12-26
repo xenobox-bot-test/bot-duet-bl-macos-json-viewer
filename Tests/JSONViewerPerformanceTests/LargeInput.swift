@@ -58,6 +58,20 @@ enum Measurement {
         return Int(statistics.size_in_use)
     }
 
+    static func settledBytes() async throws -> Int {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        var previous = allocatedBytes()
+        var steadyReadings = 0
+        while steadyReadings < 12, ContinuousClock.now < deadline {
+            malloc_zone_pressure_relief(nil, 0)
+            try await Task.sleep(for: .milliseconds(100))
+            let current = allocatedBytes()
+            steadyReadings = abs(current - previous) < 1_048_576 ? steadyReadings + 1 : 0
+            previous = current
+        }
+        return previous
+    }
+
     @discardableResult
     static func seconds<Result>(_ name: String, _ work: () throws -> Result) rethrows -> (Result, Double) {
         let start = ContinuousClock.now

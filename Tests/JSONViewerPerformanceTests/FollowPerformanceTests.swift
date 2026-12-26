@@ -135,7 +135,7 @@ final class FollowPerformanceTests: XCTestCase {
     func testLongSessionHoldsNoMoreMemoryThanOpeningTheFile() async throws {
         let linesPerBatch = 100
         let url = try logFile(lines: 20_000)
-        let base = Measurement.allocatedBytes()
+        let base = try await Measurement.settledBytes()
         let (model, initial) = try await openLog(url, mode: .tree)
         var follower = initial
         var lines = 20_000
@@ -149,8 +149,10 @@ final class FollowPerformanceTests: XCTestCase {
             )
             lines += batches * linesPerBatch
             session.report("follow up to \(lines) lines")
-            let followed = Measurement.allocatedBytes() - base
+            let atOnce = Measurement.allocatedBytes() - base
+            let followed = try await Measurement.settledBytes() - base
             let opened = try await memoryAfterOpening(url, comparedWith: model)
+            Measurement.report("memory at \(lines) lines before settling", String(format: "%.1f MB", Measurement.megabytes(atOnce)))
             Measurement.report("memory at \(lines) lines", String(
                 format: "%.1f MB, opening the same file %.1f MB, ratio %.2f",
                 Measurement.megabytes(followed), Measurement.megabytes(opened), Double(followed) / Double(opened)
@@ -161,10 +163,12 @@ final class FollowPerformanceTests: XCTestCase {
     }
 
     private func memoryAfterOpening(_ url: URL, comparedWith followed: DocumentModel) async throws -> Int {
-        let base = Measurement.allocatedBytes()
+        let base = try await Measurement.settledBytes()
         let opened = DocumentModel()
         await opened.open(url)
-        let used = Measurement.allocatedBytes() - base
+        let atOnce = Measurement.allocatedBytes() - base
+        let used = try await Measurement.settledBytes() - base
+        Measurement.report("memory right after opening", String(format: "%.1f MB", Measurement.megabytes(atOnce)))
         XCTAssertEqual(opened.text, followed.text)
         XCTAssertEqual(opened.log?.entries, followed.log?.entries)
         return used

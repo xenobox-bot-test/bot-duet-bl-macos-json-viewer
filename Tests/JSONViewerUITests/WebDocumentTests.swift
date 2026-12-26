@@ -1,4 +1,5 @@
 import Foundation
+import JSONViewerCore
 import XCTest
 @testable import JSONViewerUI
 
@@ -9,7 +10,13 @@ private final class StubServer: URLProtocol {
         var body = ""
     }
 
-    nonisolated(unsafe) static var answers: [String: Answer] = [:]
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var currentAnswers: [String: Answer] = [:]
+
+    static var answers: [String: Answer] {
+        get { lock.withLock { currentAnswers } }
+        set { lock.withLock { currentAnswers = newValue } }
+    }
 
     override class func canInit(with request: URLRequest) -> Bool {
         request.url?.host() == "json-viewer.test"
@@ -87,6 +94,36 @@ final class WebDocumentTests: XCTestCase {
         await tabs.open(try url("/missing"))
         XCTAssertEqual(tabs.tabs.count, 1)
         XCTAssertTrue(tabs.selected.fileError?.contains("404") == true)
+    }
+
+    func testReloadsByItself() async throws {
+        func wait(until isDone: () -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+            while !isDone(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertTrue(isDone())
+        }
+        StubServer.answers["/state"] = .init(body: "{\"jobs\":{\"left\":2}}")
+        let model = DocumentModel()
+        XCTAssertFalse(model.canAutoReload)
+        await model.open(try url("/state"))
+        model.tree?.show([0, 0])
+        XCTAssertNil(model.previousVersion)
+        model.startAutoReload(every: .milliseconds(20))
+        StubServer.answers["/state"] = .init(body: "{\"jobs\":{\"left\":1}}")
+        try await wait { model.text.contains("1") }
+        XCTAssertTrue(model.isAutoReloading)
+        XCTAssertEqual(model.tree?.selection, [0, 0])
+        await model.compareWithPreviousVersion()
+        XCTAssertEqual(model.comparison?.diff.changes.map(\.location.description), ["$.jobs.left"])
+        XCTAssertEqual(model.comparison?.diff.changes.first?.right?.scalarText, "2")
+        StubServer.answers["/state"] = .init(status: 503)
+        try await wait { !model.isAutoReloading }
+        XCTAssertTrue(model.fileError?.contains("503") == true)
+        XCTAssertEqual(model.text, "{\"jobs\":{\"left\":1}}")
+        model.startAutoReload(every: .seconds(60))
+        model.text = "[]"
+        XCTAssertFalse(model.isAutoReloading)
+        XCTAssertFalse(model.canAutoReload)
     }
 
     func testKeepsFilterWhenReloadingLog() async throws {
