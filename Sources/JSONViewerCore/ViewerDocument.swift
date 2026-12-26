@@ -8,9 +8,10 @@ public enum ViewerDocument: Hashable, Sendable {
         case text
         case csv
         case yaml
+        case propertyList
 
         public var isConverted: Bool {
-            self == .csv || self == .yaml
+            self == .csv || self == .yaml || self == .propertyList
         }
 
         public init(fileExtension: String) {
@@ -23,6 +24,8 @@ public enum ViewerDocument: Hashable, Sendable {
                 self = .csv
             case "yaml", "yml":
                 self = .yaml
+            case "plist", "entitlements", "xcprivacy", "strings", "stringsdict":
+                self = .propertyList
             default:
                 self = .automatic
             }
@@ -62,6 +65,8 @@ public enum ViewerDocument: Hashable, Sendable {
             self = .json(try CSVParser().parse(data, onProgress: onProgress))
         case .yaml:
             self = .json(try YAMLParser().parse(data, onProgress: onProgress))
+        case .propertyList:
+            self = .json(try PropertyListReader().parse(data))
         case .automatic, .text:
             do {
                 self = .json(try parser.parse(data, onProgress: onProgress))

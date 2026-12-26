@@ -31,10 +31,12 @@ struct LoadedFile: Sendable {
         self.name = name
         self.stamp = stamp
         isCompressed = GzipDecoder.canDecode(stored)
-        let data = try isCompressed ? LoadedFile.unpack(stored, onProgress: onProgress) : stored
+        let unpacked = try isCompressed ? LoadedFile.unpack(stored, onProgress: onProgress) : stored
         format = ViewerDocument.Format(fileName: isCompressed ? GzipDecoder.contentName(for: name) : name)
+        let isBinaryList = format == .propertyList && PropertyListReader.isBinary(unpacked)
+        let data = try isBinaryList ? PropertyListReader.xml(from: unpacked) : unpacked
         text = String(decoding: data, as: UTF8.self)
-        isExactText = LoadedFile.isEqual(text, data)
+        isExactText = !isBinaryList && LoadedFile.isEqual(text, data)
         try Task.checkCancellation()
         let length = Double(max(data.count, 1))
         let start = LoadedFile.readingShare + (isCompressed ? LoadedFile.unpackingShare : 0)

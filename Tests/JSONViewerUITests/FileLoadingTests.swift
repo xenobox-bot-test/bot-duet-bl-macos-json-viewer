@@ -65,6 +65,23 @@ final class FileLoadingTests: XCTestCase {
         XCTAssertEqual(model.error?.column, 3)
     }
 
+    func testOpensBinaryPropertyList() async throws {
+        let content: [String: Any] = ["CFBundleName": "Viewer", "Count": 3, "On": true, "List": ["a", 1.5]]
+        let data = try PropertyListSerialization.data(fromPropertyList: content, format: .binary, options: 0)
+        let url = try temporaryFile("Info.plist", "")
+        try data.write(to: url)
+        let model = DocumentModel()
+        await model.open(url)
+        XCTAssertNil(model.error)
+        XCTAssertEqual(
+            model.jsonValue,
+            try JSONParser().parse(#"{"CFBundleName":"Viewer","Count":3,"List":["a",1.5],"On":true}"#)
+        )
+        XCTAssertTrue(model.text.contains("<key>CFBundleName</key>"))
+        XCTAssertFalse(model.canSaveInPlace)
+        XCTAssertEqual(try Data(contentsOf: url), data)
+    }
+
     func testShowsProgressOfTheModel() async throws {
         let model = DocumentModel()
         let task = await startOpening(try temporaryFile("large.json", numbers(200_000)), in: model)

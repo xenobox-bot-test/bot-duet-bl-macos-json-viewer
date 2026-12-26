@@ -16,6 +16,7 @@ public struct JSONParseError: Error, Hashable, Sendable {
         case unknownAlias(String)
         case tooManyAliases
         case unsupportedKey
+        case invalidPropertyList
     }
 
     public let reason: Reason
@@ -68,6 +69,8 @@ extension JSONParseError.Reason {
             return localized("The aliases repeat too many values")
         case .unsupportedKey:
             return localized("This kind of key cannot be shown")
+        case .invalidPropertyList:
+            return localized("This is not a valid property list")
         }
     }
 }
