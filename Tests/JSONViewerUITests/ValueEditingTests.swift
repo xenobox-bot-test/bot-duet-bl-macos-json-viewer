@@ -114,6 +114,27 @@ final class ValueEditingTests: XCTestCase {
         XCTAssertNil(scalar)
     }
 
+    func testMovesItems() async throws {
+        let model = DocumentModel(text: "{ \"a\": [1, 22,3], \"b\" : null }")
+        let undoManager = UndoManager()
+        model.tree?.show([0, 1])
+        await model.moveItem(at: [0, 1], .down, undoManager: undoManager)
+        XCTAssertEqual(model.text, "{ \"a\": [1, 3,22], \"b\" : null }")
+        await model.waitForParse()
+        XCTAssertEqual(model.tree?.selection, [0, 2])
+        await model.moveItem(at: [0, 2], .down, undoManager: undoManager)
+        XCTAssertEqual(model.text, "{ \"a\": [1, 3,22], \"b\" : null }")
+        model.tree?.selection = [1]
+        await model.moveItem(at: [1], .up, undoManager: undoManager)
+        XCTAssertEqual(model.text, "{ \"b\" : null, \"a\": [1, 3,22] }")
+        await model.waitForParse()
+        XCTAssertEqual(model.tree?.selection, [0])
+        await model.moveItem(at: [], .down, undoManager: undoManager)
+        XCTAssertEqual(model.text, "{ \"b\" : null, \"a\": [1, 3,22] }")
+        undoManager.undo()
+        XCTAssertEqual(model.text, "{ \"a\": [1, 3,22], \"b\" : null }")
+    }
+
     func testAppliesTheLayoutToTheText() async throws {
         let text = "{\"b\":3.50,\"a\":[1]}\n"
         let model = DocumentModel(text: text)

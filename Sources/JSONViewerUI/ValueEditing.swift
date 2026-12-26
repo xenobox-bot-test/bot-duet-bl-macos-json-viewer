@@ -7,6 +7,12 @@ struct TreeActions {
     let edit: (TreePath, ValueDraft.Part) -> Void
     let duplicate: (TreePath) -> Void
     let remove: (TreePath) -> Void
+    let move: (TreePath, MoveDirection) -> Void
+}
+
+enum MoveDirection: Int {
+    case up = -1
+    case down = 1
 }
 
 struct ValueDraft: Equatable {
@@ -112,6 +118,25 @@ extension DocumentModel {
                 return SourceEdit(range: item.value.upperBound..<item.value.upperBound, source: copy)
             }
         }
+    }
+
+    func moveItem(at path: TreePath, _ direction: MoveDirection, undoManager: UndoManager?) async {
+        guard let neighbor = neighbor(of: path, direction) else { return }
+        if case .array = jsonValue?.value(at: Array(path.dropLast())) { tree?.selection = neighbor }
+        let (first, second) = direction == .up ? (neighbor, path) : (path, neighbor)
+        await change("Move Item", undoManager: undoManager) { text in
+            JSONSource.exchange(first, withNext: second, in: text).map {
+                SourceEdit(range: $0.range, source: $0.source)
+            }
+        }
+    }
+
+    private func neighbor(of path: TreePath, _ direction: MoveDirection) -> TreePath? {
+        guard let position = path.last, let count = jsonValue?.value(at: Array(path.dropLast()))?.childCount else {
+            return nil
+        }
+        let moved = position + direction.rawValue
+        return (0..<count).contains(moved) ? Array(path.dropLast()) + [moved] : nil
     }
 
     func applyFormat(undoManager: UndoManager?) async {

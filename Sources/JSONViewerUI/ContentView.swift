@@ -104,6 +104,9 @@ public struct ContentView: View {
             },
             remove: { path in
                 Task { await model.removeItem(at: path, undoManager: undoManager) }
+            },
+            move: { path, direction in
+                Task { await model.moveItem(at: path, direction, undoManager: undoManager) }
             }
         )
     }

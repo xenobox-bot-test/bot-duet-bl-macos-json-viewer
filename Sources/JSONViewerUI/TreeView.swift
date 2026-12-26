@@ -48,6 +48,7 @@ struct TreeTableView: NSViewRepresentable {
         tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         let coordinator = context.coordinator
         tableView.onCopy = { [weak coordinator] in coordinator?.copySelectedValue() }
+        tableView.onMove = { [weak coordinator] in coordinator?.moveSelectedItem($0) }
         tableView.onDelete = { [weak coordinator] in coordinator?.removeSelectedItem() }
         tableView.onExpand = { [weak coordinator] in coordinator?.setSelectionExpanded($0) }
         let menu = NSMenu()
@@ -86,12 +87,18 @@ struct TreeTableView: NSViewRepresentable {
         private static let leftArrow: UInt16 = 123
         private static let rightArrow: UInt16 = 124
         private static let deleteKeys: Set<UInt16> = [51, 117]
+        private static let moveKeys: [UInt16: MoveDirection] = [126: .up, 125: .down]
 
         var onCopy: () -> Void = {}
         var onExpand: (Bool) -> Void = { _ in }
         var onDelete: () -> Void = {}
+        var onMove: (MoveDirection) -> Void = { _ in }
 
         override func keyDown(with event: NSEvent) {
+            if event.modifierFlags.contains(.option), let direction = Self.moveKeys[event.keyCode] {
+                onMove(direction)
+                return
+            }
             switch event.keyCode {
             case Self.leftArrow:
                 onExpand(false)
@@ -225,6 +232,11 @@ struct TreeTableView: NSViewRepresentable {
         @objc private func removeItem(_ item: NSMenuItem) {
             guard let path = path(of: item) else { return }
             actions?.remove(path)
+        }
+
+        func moveSelectedItem(_ direction: MoveDirection) {
+            guard let path = model.selection, !path.isEmpty else { return }
+            actions?.move(path, direction)
         }
 
         func removeSelectedItem() {
