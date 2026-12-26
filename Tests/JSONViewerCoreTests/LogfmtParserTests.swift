@@ -44,6 +44,30 @@ final class LogfmtParserTests: XCTestCase {
         XCTAssertEqual(records[0].rawText, #"api-1     | {"level":"info","msg":"start"}"#)
     }
 
+    func testReadsLinesThatStartWithATime() {
+        let text = """
+        2026-12-26T22:00:00.123456789Z {"level":"info","msg":"start"}
+        2026-12-26 22:00:01,250 level=error msg="job failed"
+        api-1  | 2026-12-26T22:00:02Z {"level":"warn","msg":"slow"}
+        2026-12-26T22:00:03Z {"ts":"2026-12-26T21:59:59Z","msg":"late"}
+        2026-99-99T22:00:04Z {"msg":"wrong date"}
+        2026-12-26T22:00:05Z ERROR disk is full
+        2026-12-26T22:00:06Z [1,2]
+        2026-12-26T22:00:07Z
+        """
+        let records = NDJSONParser().parse(text)
+        XCTAssertEqual(records.map(\.jsonText), [
+            #"{"time":"2026-12-26T22:00:00.123456789Z","level":"info","msg":"start"}"#,
+            #"{"time":"2026-12-26 22:00:01,250","level":"error","msg":"job failed"}"#,
+            #"{"service":"api-1","time":"2026-12-26T22:00:02Z","level":"warn","msg":"slow"}"#,
+            #"{"ts":"2026-12-26T21:59:59Z","msg":"late"}"#,
+            nil, nil, nil, nil,
+        ])
+        let entries = LogEntry.entries(from: records)
+        XCTAssertEqual(entries.map(\.level), [.info, .error, .warning, nil, nil, .error, nil, nil])
+        XCTAssertEqual(entries.prefix(3).filter { $0.time != nil }.count, 3)
+    }
+
     func testOpensAsLog() throws {
         let text = "level=info msg=start\nlevel=warn msg=\"slow query\" ms=812\n"
         guard case .lines(let records) = try ViewerDocument(data: Data(text.utf8)) else { return XCTFail("not lines") }

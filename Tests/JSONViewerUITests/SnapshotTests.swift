@@ -201,6 +201,23 @@ final class SnapshotTests: XCTestCase {
         try render(LogFieldValuesView(log: log), name: "field-values")
     }
 
+    func testRendersSizes() async throws {
+        let model = DocumentModel(text: #"{"small":1,"list":[1,2,3],"text":"\#(String(repeating: "x", count: 2_000))"}"#)
+        let tree = try XCTUnwrap(model.tree)
+        XCTAssertEqual(tree.sizedPath, [])
+        model.showInTree([1, 2])
+        XCTAssertEqual(tree.sizedPath, [1])
+        model.showInTree([1])
+        XCTAssertEqual(tree.sizedPath, [1])
+        let listSizes = await tree.sizes(at: [1])
+        let list = try XCTUnwrap(listSizes)
+        XCTAssertEqual(SizesView.summary(of: list), "7 bytes without spaces, 3 items")
+        let allSizes = await tree.sizes(at: [])
+        let all = try XCTUnwrap(allSizes)
+        XCTAssertEqual(all.items.map(SizesView.name), ["text", "list (3)", "small"])
+        try render(SizesView(tree: tree, path: []) { _ in }, name: "sizes")
+    }
+
     func testRendersTabs() throws {
         let tabs = DocumentTabs()
         tabs.selected.text = sample

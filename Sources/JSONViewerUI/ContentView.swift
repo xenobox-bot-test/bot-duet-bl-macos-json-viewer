@@ -414,15 +414,16 @@ struct StatusBar: View {
             if let checking = model.schemaChecking {
                 SchemaButton(model: model, checking: checking)
             } else if model.canCheckSchema {
-                Button("Check Schema…") { isChoosingSchema = true }
-                    .buttonStyle(.link)
-                    .help("Choose a JSON Schema file and list what does not fit it")
+                SchemaMenu(model: model) { isChoosingSchema = true }
                     .fileImporter(isPresented: $isChoosingSchema, allowedContentTypes: [.json]) { result in
                         guard case .success(let url) = result else { return }
                         Task { await model.checkSchema(at: url) }
                     }
             }
             Spacer()
+            if model.mode == .tree, let tree = model.tree {
+                SizesButton(tree: tree, onShow: model.showInTree)
+            }
             if let location = model.activeTree?.selectedLocation {
                 Text(location.description)
                     .font(.system(.callout, design: .monospaced))
