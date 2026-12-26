@@ -136,6 +136,11 @@ public struct ContentView: View {
         }
     }
 
+    private var patchText: (() async -> String?)? {
+        guard model.jsonValue != nil else { return nil }
+        return { await model.patchText() }
+    }
+
     private var openText: OpenTextAction? {
         guard let tabs else { return nil }
         return OpenTextAction(
@@ -316,6 +321,7 @@ public struct ContentView: View {
                 DiffView(
                     comparison: comparison,
                     matchByID: model.matchComparedItemsByID,
+                    patchText: patchText,
                     onShowInTree: showDifferenceInTree
                 )
             } else {

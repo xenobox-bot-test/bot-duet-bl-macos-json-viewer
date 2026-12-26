@@ -665,6 +665,11 @@ public final class DocumentModel: Identifiable {
         }
     }
 
+    func patchText() async -> String? {
+        guard let left = jsonValue, let right = comparison?.other else { return nil }
+        return await Task.detached { JSONFormatter().string(from: JSONPatch(from: left, to: right).value) }.value
+    }
+
     private var comparisonSource: ComparisonSource? {
         log.map { ComparisonSource.entries($0.entries) } ?? jsonValue.map(ComparisonSource.value)
     }
