@@ -222,6 +222,19 @@ final class AppWalkthroughTests: XCTestCase {
         _ = try find([kAXStaticTextRole], "name: \"second\"")
     }
 
+    func testOpensCopiedTextAndChangesViewsFromKeyboard() throws {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("{\"copied\": true}", forType: .string)
+        Keyboard.press(Keyboard.nKey, with: [.maskCommand, .maskShift])
+        _ = try find([kAXStaticTextRole], "copied: true")
+        Keyboard.press(Keyboard.fourKey, with: [.maskCommand, .maskAlternate])
+        try wait("raw text") {
+            app.element([kAXTextAreaRole]) { app.text(kAXValueAttribute, of: $0) == "{\"copied\": true}" } != nil
+        }
+        Keyboard.press(Keyboard.oneKey, with: [.maskCommand, .maskAlternate])
+        _ = try find([kAXStaticTextRole], "copied: true")
+    }
+
     func testEditsValueInTree() throws {
         let file = folder.appendingPathComponent("user.json")
         try Data("{\n  \"name\": \"first\", \"age\": 31\n}\n".utf8).write(to: file)

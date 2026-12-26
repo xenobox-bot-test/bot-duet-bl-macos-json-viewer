@@ -144,6 +144,15 @@ public final class DocumentTabs {
         close(model)
     }
 
+    func openText(_ text: String?) {
+        guard let text, text.contains(where: { !$0.isWhitespace }) else {
+            selected.fileError = "There is no text on the clipboard"
+            return
+        }
+        let target = selected.isBlank ? selected : add()
+        target.text = text
+    }
+
     public func openDropped(_ urls: [URL]) async {
         if selected.mode == .diff, selected.hasDocument, let url = urls.first {
             await selected.compare(with: url)
