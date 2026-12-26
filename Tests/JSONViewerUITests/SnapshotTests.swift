@@ -1,4 +1,5 @@
 import AppKit
+import JSONViewerCore
 import SwiftUI
 import XCTest
 @testable import JSONViewerUI
@@ -272,6 +273,14 @@ final class SnapshotTests: XCTestCase {
             if subview is NSScrollView || subview is NSControl { return [subview] }
             return (subview is NSSplitView ? [subview] : []) + controls(in: subview)
         }
+    }
+
+    func testKeepsLevelsOfALargeLogInANarrowWindow() {
+        let entries = LogEntry.entries(from: NDJSONParser().parse("INFO ready"))
+        let counts = Dictionary(uniqueKeysWithValues: LogLevel.allCases.map { ($0, 1_234_567) })
+        let bar = LogFilterBar(log: LogModel(entries: entries, levelCounts: counts), savedFilters: SavedFilters(), onExport: {})
+        let size = NSHostingController(rootView: bar).sizeThatFits(in: NSSize(width: 640, height: 420))
+        XCTAssertLessThanOrEqual(size.width, 640)
     }
 
     func testRendersMergedLogs() async throws {
