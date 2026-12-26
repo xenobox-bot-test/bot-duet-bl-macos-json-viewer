@@ -247,6 +247,12 @@ final class SnapshotTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(frame.minX, -1, "\(type(of: view)) of \(name) in \(mode.rawValue)")
                     XCTAssertLessThanOrEqual(frame.maxX, 641, "\(type(of: view)) of \(name) in \(mode.rawValue)")
                 }
+                let frames = controls(in: content).filter { $0 is NSControl }.map { $0.convert($0.bounds, to: content) }
+                for (position, frame) in frames.enumerated() {
+                    for other in frames.dropFirst(position + 1) {
+                        XCTAssertFalse(frame.insetBy(dx: 1, dy: 1).intersects(other), "\(name) in \(mode.rawValue): \(frame) and \(other)")
+                    }
+                }
                 window.close()
             }
         }

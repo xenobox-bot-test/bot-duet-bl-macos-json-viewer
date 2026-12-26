@@ -43,9 +43,8 @@ struct AdaptiveBar: Layout {
         guard let width else { return [shown.map { Item(subview: $0, size: $0.sizeThatFits(.unspecified)) }] }
         let narrowest = shown.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width }
         let needed = narrowest.reduce(0, +) + spacing * CGFloat(max(shown.count - 1, 0))
-        guard needed <= width, let first = shown.first else {
-            return shown.map { [Item(subview: $0, size: $0.sizeThatFits(ProposedViewSize(width: width, height: nil)))] }
-        }
+        let separate = { shown.map { [Item(subview: $0, size: $0.sizeThatFits(ProposedViewSize(width: width, height: nil)))] } }
+        guard needed <= width, let first = shown.first else { return separate() }
         let spare = width - needed
         let widest = min(first.sizeThatFits(.unspecified).width, narrowest[0] + spare)
         var row = [Item(subview: first, size: first.sizeThatFits(ProposedViewSize(width: widest, height: nil)))]
@@ -56,6 +55,6 @@ struct AdaptiveBar: Layout {
             remaining -= size.width
             row.append(Item(subview: subview, size: size))
         }
-        return [row]
+        return remaining < -AdaptiveBar.roundingSlack ? separate() : [row]
     }
 }
