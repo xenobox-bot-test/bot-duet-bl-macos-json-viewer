@@ -183,6 +183,7 @@ struct TreeTableView: NSViewRepresentable {
             guard actions != nil else { return }
             menu.addItem(.separator())
             if !row.isContainer { addItem("Edit Value…", #selector(editValue), for: row, to: menu) }
+            if row.isContainer { addItem("Add Item…", #selector(addNewItem), for: row, to: menu) }
             switch row.label {
             case .root:
                 break
@@ -204,6 +205,11 @@ struct TreeTableView: NSViewRepresentable {
         @objc private func editValue(_ item: NSMenuItem) {
             guard let path = path(of: item) else { return }
             actions?.edit(path, .value)
+        }
+
+        @objc private func addNewItem(_ item: NSMenuItem) {
+            guard let path = path(of: item) else { return }
+            actions?.edit(path, .newItem)
         }
 
         @objc private func renameKey(_ item: NSMenuItem) {

@@ -83,6 +83,37 @@ final class ValueEditingTests: XCTestCase {
         XCTAssertEqual(undoManager.undoActionName, "Delete Item")
     }
 
+    private func add(_ source: String, key: String?, at path: TreePath, in model: DocumentModel) async throws {
+        let found = await model.draft(at: path, part: .newItem)
+        var draft = try XCTUnwrap(found)
+        XCTAssertEqual(draft.newKey, key == nil ? nil : "")
+        draft.source = source
+        draft.newKey = key
+        await model.apply(draft, undoManager: nil)
+        await model.waitForParse()
+    }
+
+    func testAddsItems() async throws {
+        let model = DocumentModel(text: "{\n  \"list\" : [1,2],\n  \"empty\" : { }\n}")
+        try await add("셋", key: nil, at: [0], in: model)
+        XCTAssertEqual(model.text, "{\n  \"list\" : [1,2,\"셋\"],\n  \"empty\" : { }\n}")
+        XCTAssertEqual(model.tree?.outline.rows.contains { $0.id == [0, 2] }, true)
+        try await add("true", key: "a", at: [1], in: model)
+        try await add("null", key: "last", at: [], in: model)
+        XCTAssertEqual(
+            model.text,
+            "{\n  \"list\" : [1,2,\"셋\"],\n  \"empty\" : {\"a\": true},\n  \"last\" : null\n}"
+        )
+        let text = model.text
+        try await add("1", key: "list", at: [], in: model)
+        XCTAssertEqual(model.fileError, "$: the object already has the key \"list\"")
+        try await add("1", key: "", at: [], in: model)
+        XCTAssertEqual(model.fileError, "$: the new item needs a key")
+        XCTAssertEqual(model.text, text)
+        let scalar = await model.draft(at: [0, 0], part: .newItem)
+        XCTAssertNil(scalar)
+    }
+
     func testAppliesTheLayoutToTheText() async throws {
         let text = "{\"b\":3.50,\"a\":[1]}\n"
         let model = DocumentModel(text: text)
