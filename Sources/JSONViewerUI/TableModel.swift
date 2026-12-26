@@ -5,6 +5,7 @@ struct TableState: Sendable {
     let source: JSONLocation?
     let sorting: TableModel.Sorting?
     let filterText: String
+    let hiddenColumns: Set<JSONTable.Column>
 }
 
 @MainActor
@@ -20,6 +21,7 @@ final class TableModel {
     private(set) var table: JSONTable?
     private(set) var sorting: Sorting?
     private(set) var columnSummary: JSONColumnSummary?
+    private(set) var hiddenColumns: Set<JSONTable.Column> = []
     private(set) var revision = 0
     private(set) var isLoading = true
     var filterText = "" {
@@ -59,8 +61,25 @@ final class TableModel {
         let shown = revision >= 0 && rowCount < table.elements.count ? "\(rowCount) of " : ""
         let columns = table.hiddenColumnCount > 0
             ? "first \(table.columns.count) of \(table.columns.count + table.hiddenColumnCount) columns"
-            : "\(table.columns.count) columns"
+            : hiddenColumns.isEmpty ? "\(table.columns.count) columns"
+            : "\(shownColumns.count) of \(table.columns.count) columns"
         return "\(shown)\(table.elements.count) rows, \(columns)"
+    }
+
+    var shownColumns: [JSONTable.Column] {
+        table?.columns.filter { !hiddenColumns.contains($0) } ?? []
+    }
+
+    func setColumn(_ column: JSONTable.Column, isShown: Bool) {
+        if isShown {
+            hiddenColumns.remove(column)
+        } else if shownColumns.count > 1 {
+            hiddenColumns.insert(column)
+        }
+    }
+
+    func showAllColumns() {
+        hiddenColumns = []
     }
 
     func element(at row: Int) -> Int? {
@@ -76,7 +95,7 @@ final class TableModel {
     }
 
     var state: TableState {
-        pendingState ?? TableState(source: source?.location, sorting: sorting, filterText: filterText)
+        pendingState ?? TableState(source: source?.location, sorting: sorting, filterText: filterText, hiddenColumns: hiddenColumns)
     }
 
     private nonisolated static func order(of table: JSONTable, by sorting: Sorting?, containing query: String) -> [Int]? {
@@ -101,6 +120,8 @@ final class TableModel {
         self.table = table
         self.sorting = sorting
         self.order = order
+        let hidden = state?.hiddenColumns.intersection(table?.columns ?? []) ?? []
+        hiddenColumns = hidden.count < table?.columns.count ?? 0 ? hidden : []
         columnSummary = nil
         filterText = query
         isLoading = false
@@ -149,7 +170,8 @@ final class TableModel {
     func text(as format: JSONTable.TextFormat, rows: [Int]? = nil) async -> String {
         guard let table else { return "" }
         let elements = rows.map { $0.compactMap(element(at:)) } ?? order ?? Array(table.elements.indices)
-        return await Task.detached { table.text(rows: elements, as: format) }.value
+        let columns = shownColumns
+        return await Task.detached { table.text(rows: elements, columns: columns, as: format) }.value
     }
 
     func path(ofRow row: Int) -> TreePath? {

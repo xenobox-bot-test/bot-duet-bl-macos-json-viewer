@@ -63,7 +63,8 @@ public struct JSONTable: Sendable {
         return rows.filter { matcher.matchesScalar(in: elements[$0]) }
     }
 
-    public func csv(rows: some Sequence<Int>) -> String {
+    public func csv(rows: some Sequence<Int>, columns: [Column]? = nil) -> String {
+        let columns = columns ?? self.columns
         var output = columns.map { JSONTable.csvField($0.name) }.joined(separator: ",") + "\r\n"
         let formatter = JSONFormatter(style: .compact)
         for row in rows {

@@ -13,7 +13,12 @@ struct ArrayTablePane: View {
             VStack(spacing: 0) {
                 bar
                 Divider()
-                ArrayTableView(model: model, revision: model.revision, onShowInTree: onShowInTree)
+                ArrayTableView(
+                    model: model,
+                    revision: model.revision,
+                    hiddenColumns: model.hiddenColumns,
+                    onShowInTree: onShowInTree
+                )
                 if let column = model.sorting?.column, let summary = model.columnSummary {
                     Divider()
                     Text("\(column.name): \(summary.text)")
@@ -62,6 +67,7 @@ struct ArrayTablePane: View {
                         .opacity(0)
                         .accessibilityHidden(true)
                 }
+            columnMenu
             Menu("Copy Rows", systemImage: "doc.on.doc") {
                 ForEach(JSONTable.TextFormat.allCases) { format in
                     Button("Copy as \(format.rawValue)") {
@@ -81,11 +87,28 @@ struct ArrayTablePane: View {
         .controlSize(.small)
         .padding(8)
     }
+
+    private var columnMenu: some View {
+        Menu("Columns", systemImage: "tablecells") {
+            ForEach(model.table?.columns ?? []) { column in
+                Toggle(column.name, isOn: Binding(
+                    get: { !model.hiddenColumns.contains(column) },
+                    set: { model.setColumn(column, isShown: $0) }
+                ))
+            }
+            Divider()
+            Button("Show All", action: model.showAllColumns)
+                .disabled(model.hiddenColumns.isEmpty)
+        }
+        .fixedSize()
+        .help("Choose the columns to show and copy")
+    }
 }
 
 struct ArrayTableView: NSViewRepresentable {
     let model: TableModel
     let revision: Int
+    let hiddenColumns: Set<JSONTable.Column>
     let onShowInTree: (TreePath) -> Void
 
     static let indexIdentifier = NSUserInterfaceItemIdentifier("index")
@@ -148,6 +171,7 @@ struct ArrayTableView: NSViewRepresentable {
 
         func display(_ model: TableModel) {
             guard let tableView, let table = model.table else { return }
+            defer { hideColumns(model.hiddenColumns, in: tableView) }
             guard model !== self.model || model.revision != displayedRevision else { return }
             self.model = model
             displayedRevision = model.revision
@@ -158,6 +182,13 @@ struct ArrayTableView: NSViewRepresentable {
             tableView.deselectAll(nil)
             tableView.reloadData()
             tableView.scrollRowToVisible(0)
+        }
+
+        private func hideColumns(_ hidden: Set<JSONTable.Column>, in tableView: NSTableView) {
+            for tableColumn in tableView.tableColumns {
+                let isHidden = columns[tableColumn.identifier].map { hidden.contains($0) } ?? false
+                if tableColumn.isHidden != isHidden { tableColumn.isHidden = isHidden }
+            }
         }
 
         private func showSorting(in tableView: NSTableView) {
@@ -267,9 +298,9 @@ struct ArrayTableView: NSViewRepresentable {
             menu.removeAllItems()
             guard let tableView, let element = model.element(at: tableView.clickedRow),
                   let path = model.path(ofRow: tableView.clickedRow) else { return }
-            if tableView.tableColumns.indices.contains(tableView.clickedColumn),
-               let column = columns[tableView.tableColumns[tableView.clickedColumn].identifier],
-               let value = model.table?.value(row: element, column: column) {
+            let clickedColumn = tableView.tableColumns.indices.contains(tableView.clickedColumn)
+                ? columns[tableView.tableColumns[tableView.clickedColumn].identifier] : nil
+            if let column = clickedColumn, let value = model.table?.value(row: element, column: column) {
                 addItem("Copy Value", #selector(copyValue), value.scalarText ?? JSONFormatter().string(from: value), to: menu)
             }
             let selectedRows = tableView.selectedRowIndexes
@@ -277,6 +308,9 @@ struct ArrayTableView: NSViewRepresentable {
             addItem(rows.count == 1 ? "Copy Row as CSV" : "Copy \(rows.count) Rows as CSV", #selector(copyRows(from:)), rows, to: menu)
             menu.addItem(.separator())
             addItem("Show in Tree", #selector(showInTree), path, to: menu)
+            if let column = clickedColumn, model.shownColumns.count > 1 {
+                addItem("Hide Column \(column.name)", #selector(hideColumn), column, to: menu)
+            }
         }
 
         private func addItem(_ title: String, _ action: Selector, _ content: Any, to menu: NSMenu) {
@@ -293,6 +327,11 @@ struct ArrayTableView: NSViewRepresentable {
         @objc private func copyRows(from item: NSMenuItem) {
             guard let rows = item.representedObject as? IndexSet else { return }
             copyRows(rows)
+        }
+
+        @objc private func hideColumn(_ item: NSMenuItem) {
+            guard let column = item.representedObject as? JSONTable.Column else { return }
+            model.setColumn(column, isShown: false)
         }
 
         @objc private func showInTree(_ item: NSMenuItem) {
