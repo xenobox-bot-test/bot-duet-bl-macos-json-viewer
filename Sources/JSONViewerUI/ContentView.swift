@@ -17,6 +17,7 @@ public struct ContentView: View {
     @State private var findRequest = FindRequest()
     @State private var lineRequest = LineRequest()
     @State private var draft: ValueDraft?
+    @Environment(\.undoManager) private var undoManager
     @AppStorage("wrapsLines") private var wrapsLines = false
 
     public init(model: DocumentModel, savedFilters: SavedFilters? = nil, tabs: DocumentTabs? = nil) {
@@ -95,8 +96,14 @@ public struct ContentView: View {
             showInRaw: { path in
                 Task { await model.showInRaw(path) }
             },
-            edit: { path in
-                Task { draft = await model.draft(at: path) }
+            edit: { path, part in
+                Task { draft = await model.draft(at: path, part: part) }
+            },
+            duplicate: { path in
+                Task { await model.duplicateItem(at: path, undoManager: undoManager) }
+            },
+            remove: { path in
+                Task { await model.removeItem(at: path, undoManager: undoManager) }
             }
         )
     }

@@ -1,6 +1,29 @@
 import Foundation
 
+public struct JSONSourceItem: Equatable, Sendable {
+    public let key: Range<Int>?
+    public let value: Range<Int>
+    public let removal: Range<Int>
+    public let separator: Range<Int>
+
+    public var whole: Range<Int> {
+        (key?.lowerBound ?? value.lowerBound)..<value.upperBound
+    }
+}
+
 public enum JSONSource {
+    public static func item(at path: TreePath, in text: String) -> JSONSourceItem? {
+        var text = text
+        return text.withUTF8 { bytes in
+            var scanner = SourceScanner(bytes: bytes)
+            return scanner.item(at: path)
+        }
+    }
+
+    public static func text(in range: Range<Int>, of text: String) -> String {
+        String(decoding: Array(text.utf8.dropFirst(range.lowerBound).prefix(range.count)), as: UTF8.self)
+    }
+
     public static func value(from input: String) -> String? {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if (try? JSONParser().parse(trimmed)) != nil { return trimmed }
@@ -30,6 +53,10 @@ public enum JSONSource {
 private struct SourceScanner {
     let bytes: UnsafeBufferPointer<UInt8>
     private var position = 0
+    private var gapStart = 0
+    private var itemStart = 0
+    private var previousEnd: Int?
+    private var key: Range<Int>?
 
     init(bytes: UnsafeBufferPointer<UInt8>) {
         self.bytes = bytes
@@ -59,14 +86,34 @@ private struct SourceScanner {
         return position > start ? start..<position : nil
     }
 
+    mutating func item(at path: TreePath) -> JSONSourceItem? {
+        guard !path.isEmpty, let value = range(of: path) else { return nil }
+        var separator = gapStart..<itemStart
+        skipWhitespace()
+        guard current == Byte.comma else {
+            let removal = (previousEnd ?? itemStart)..<value.upperBound
+            return JSONSourceItem(key: key, value: value, removal: removal, separator: separator)
+        }
+        position += 1
+        let nextGapStart = position
+        skipWhitespace()
+        if previousEnd == nil { separator = nextGapStart..<position }
+        return JSONSourceItem(key: key, value: value, removal: itemStart..<position, separator: separator)
+    }
+
     private mutating func enterChild(at index: Int) -> Bool {
         guard let opening = current, opening == Byte.leftBrace || opening == Byte.leftBracket else { return false }
         position += 1
+        previousEnd = nil
+        gapStart = position
         skipWhitespace()
         for remaining in stride(from: index, through: 0, by: -1) {
+            itemStart = position
+            key = nil
             if opening == Byte.leftBrace {
                 guard current == Byte.quote else { return false }
                 skipString()
+                key = itemStart..<position
                 skipWhitespace()
                 guard current == Byte.colon else { return false }
                 position += 1
@@ -74,9 +121,11 @@ private struct SourceScanner {
             }
             if remaining == 0 { return current != Byte.rightBracket }
             skipValue()
+            previousEnd = position
             skipWhitespace()
             guard current == Byte.comma else { return false }
             position += 1
+            gapStart = position
             skipWhitespace()
         }
         return false

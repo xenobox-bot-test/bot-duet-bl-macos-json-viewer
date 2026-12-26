@@ -1,10 +1,16 @@
 import JSONViewerCore
 import Observation
 
+struct TableState: Sendable {
+    let source: JSONLocation?
+    let sorting: TableModel.Sorting?
+    let filterText: String
+}
+
 @MainActor
 @Observable
 final class TableModel {
-    struct Sorting: Equatable {
+    struct Sorting: Equatable, Sendable {
         let column: JSONTable.Column
         let ascending: Bool
     }
@@ -26,14 +32,17 @@ final class TableModel {
     @ObservationIgnored private(set) var order: [Int]?
     @ObservationIgnored private let root: JSONValue
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var pendingState: TableState?
 
-    init(root: JSONValue) {
+    init(root: JSONValue, state: TableState? = nil) {
         self.root = root
+        pendingState = state
         task = Task { [weak self] in
             let sources = await Task.detached { JSONTableSource.sources(in: root) }.value
             guard !Task.isCancelled, let self else { return }
             self.sources = sources
-            await load(sources.first)
+            let kept = sources.first { $0.location == state?.source }
+            await load(kept ?? sources.first, state: kept == nil ? nil : state)
         }
     }
 
@@ -62,22 +71,41 @@ final class TableModel {
     func select(_ id: JSONTableSource.ID) {
         guard id != source?.id, let source = sources.first(where: { $0.id == id }) else { return }
         task?.cancel()
+        pendingState = nil
         task = Task { [weak self] in await self?.load(source) }
     }
 
-    private func load(_ source: JSONTableSource?) async {
+    var state: TableState {
+        pendingState ?? TableState(source: source?.location, sorting: sorting, filterText: filterText)
+    }
+
+    private nonisolated static func order(of table: JSONTable, by sorting: Sorting?, containing query: String) -> [Int]? {
+        let sorted = sorting.map { table.order(by: $0.column, ascending: $0.ascending) }
+        guard !query.isEmpty else { return sorted }
+        return sorted.map { table.rows($0, containing: query) }
+            ?? table.rows(table.elements.indices, containing: query)
+    }
+
+    private func load(_ source: JSONTableSource?, state: TableState? = nil) async {
         isLoading = true
         self.source = source
         let root = root
-        let table = await Task.detached { source?.value(in: root).flatMap { JSONTable($0) } }.value
+        let query = state?.filterText ?? ""
+        let (table, sorting, order) = await Task.detached { () -> (JSONTable?, Sorting?, [Int]?) in
+            guard let table = source?.value(in: root).flatMap({ JSONTable($0) }) else { return (nil, nil, nil) }
+            let sorting = state?.sorting.flatMap { table.columns.contains($0.column) ? $0 : nil }
+            return (table, sorting, TableModel.order(of: table, by: sorting, containing: query))
+        }.value
         guard !Task.isCancelled else { return }
+        pendingState = nil
         self.table = table
-        sorting = nil
-        order = nil
+        self.sorting = sorting
+        self.order = order
         columnSummary = nil
-        filterText = ""
+        filterText = query
         isLoading = false
         revision += 1
+        await summarizeColumn()
     }
 
     func sort(_ sorting: Sorting?) {
@@ -95,22 +123,23 @@ final class TableModel {
             if delay > .zero { try? await Task.sleep(for: delay) }
             guard !Task.isCancelled else { return }
             let order = await Task.detached {
-                let sorted = sorting.map { table.order(by: $0.column, ascending: $0.ascending) }
-                guard !query.isEmpty else { return sorted }
-                return sorted.map { table.rows($0, containing: query) }
-                    ?? table.rows(table.elements.indices, containing: query)
+                TableModel.order(of: table, by: sorting, containing: query)
             }.value
             guard !Task.isCancelled, let self else { return }
             self.order = order
             revision += 1
-            guard let sorting, let order else {
-                columnSummary = nil
-                return
-            }
-            let summary = await Task.detached { JSONColumnSummary(of: sorting.column, in: table, rows: order) }.value
-            guard !Task.isCancelled else { return }
-            columnSummary = summary
+            await summarizeColumn()
         }
+    }
+
+    private func summarizeColumn() async {
+        guard let table, let sorting, let order else {
+            columnSummary = nil
+            return
+        }
+        let summary = await Task.detached { JSONColumnSummary(of: sorting.column, in: table, rows: order) }.value
+        guard !Task.isCancelled else { return }
+        columnSummary = summary
     }
 
     func csv(rows: [Int]? = nil) async -> String {

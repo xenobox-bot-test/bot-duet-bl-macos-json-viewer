@@ -48,6 +48,7 @@ struct TreeTableView: NSViewRepresentable {
         tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         let coordinator = context.coordinator
         tableView.onCopy = { [weak coordinator] in coordinator?.copySelectedValue() }
+        tableView.onDelete = { [weak coordinator] in coordinator?.removeSelectedItem() }
         tableView.onExpand = { [weak coordinator] in coordinator?.setSelectionExpanded($0) }
         let menu = NSMenu()
         menu.delegate = coordinator
@@ -84,9 +85,11 @@ struct TreeTableView: NSViewRepresentable {
     final class TreeKeyTableView: NSTableView {
         private static let leftArrow: UInt16 = 123
         private static let rightArrow: UInt16 = 124
+        private static let deleteKeys: Set<UInt16> = [51, 117]
 
         var onCopy: () -> Void = {}
         var onExpand: (Bool) -> Void = { _ in }
+        var onDelete: () -> Void = {}
 
         override func keyDown(with event: NSEvent) {
             switch event.keyCode {
@@ -94,6 +97,8 @@ struct TreeTableView: NSViewRepresentable {
                 onExpand(false)
             case Self.rightArrow:
                 onExpand(true)
+            case _ where Self.deleteKeys.contains(event.keyCode):
+                onDelete()
             default:
                 super.keyDown(with: event)
             }
@@ -178,6 +183,16 @@ struct TreeTableView: NSViewRepresentable {
             guard actions != nil else { return }
             menu.addItem(.separator())
             if !row.isContainer { addItem("Edit Value…", #selector(editValue), for: row, to: menu) }
+            switch row.label {
+            case .root:
+                break
+            case .key:
+                addItem("Rename Key…", #selector(renameKey), for: row, to: menu)
+                addItem("Delete", #selector(removeItem), for: row, to: menu)
+            case .index:
+                addItem("Duplicate", #selector(duplicateItem), for: row, to: menu)
+                addItem("Delete", #selector(removeItem), for: row, to: menu)
+            }
             addItem("Show in Raw", #selector(showInRaw), for: row, to: menu)
         }
 
@@ -188,12 +203,32 @@ struct TreeTableView: NSViewRepresentable {
 
         @objc private func editValue(_ item: NSMenuItem) {
             guard let path = path(of: item) else { return }
-            actions?.edit(path)
+            actions?.edit(path, .value)
+        }
+
+        @objc private func renameKey(_ item: NSMenuItem) {
+            guard let path = path(of: item) else { return }
+            actions?.edit(path, .key)
+        }
+
+        @objc private func duplicateItem(_ item: NSMenuItem) {
+            guard let path = path(of: item) else { return }
+            actions?.duplicate(path)
+        }
+
+        @objc private func removeItem(_ item: NSMenuItem) {
+            guard let path = path(of: item) else { return }
+            actions?.remove(path)
+        }
+
+        func removeSelectedItem() {
+            guard let path = model.selection, !path.isEmpty else { return }
+            actions?.remove(path)
         }
 
         @objc func editClickedValue() {
             guard let tableView, let row = treeRow(at: tableView.clickedRow), !row.isContainer else { return }
-            actions?.edit(row.id)
+            actions?.edit(row.id, .value)
         }
 
         private func addItem(_ title: String, _ action: Selector, for row: TreeRow, to menu: NSMenu) {

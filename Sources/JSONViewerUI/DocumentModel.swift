@@ -149,6 +149,7 @@ public final class DocumentModel: Identifiable {
     @ObservationIgnored private var format = ViewerDocument.Format.automatic
     @ObservationIgnored private var isFormattedTextStale = true
     @ObservationIgnored private var treeState: TreeState?
+    @ObservationIgnored private var tableState: TableState?
     @ObservationIgnored private var formattedLog: FormattedLog?
     @ObservationIgnored private var updatesDuringFormat: [LogUpdate] = []
     @ObservationIgnored private var isComparisonStale = false
@@ -624,7 +625,8 @@ public final class DocumentModel: Identifiable {
 
     private func refreshTable() {
         guard mode == .table, table == nil, let jsonValue else { return }
-        table = TableModel(root: jsonValue)
+        table = TableModel(root: jsonValue, state: tableState)
+        tableState = nil
     }
 
     func showInTree(_ path: TreePath) {
@@ -668,6 +670,7 @@ public final class DocumentModel: Identifiable {
 
     private func apply(_ content: ParsedContent, keepsTree: Bool = false) {
         let state = keepsTree ? tree?.state ?? treeState : nil
+        tableState = keepsTree ? table?.state ?? tableState : nil
         ReplacedContent(value: jsonValue, outline: tree?.outline, entries: log?.entries).releaseInBackground()
         parsedValue = Uncompared(value: content.value)
         error = content.error
