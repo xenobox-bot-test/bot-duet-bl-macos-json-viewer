@@ -15,6 +15,24 @@ final class TextSearchTests: XCTestCase {
         XCTAssertEqual(describe("", "x"), [""])
     }
 
+    func testMatchesRegularExpressionsBetweenSlashes() {
+        func matcher(_ query: String) -> KeywordMatcher {
+            KeywordMatcher(query, allowsExpression: true)
+        }
+        XCTAssertTrue(matcher("/time(d )?out|refused/").matches("Connection Timed out"))
+        XCTAssertTrue(matcher("/time(d )?out|refused/").matches("connection REFUSED"))
+        XCTAssertFalse(matcher("/^refused/").matches("connection refused"))
+        XCTAssertTrue(matcher(#"/\b5\d\d\b/"#).matches("한글 status 503"))
+        XCTAssertTrue(matcher("/api/").matches("GET /api/users"))
+        XCTAssertFalse(matcher("/api/").matches("GET api"))
+        XCTAssertFalse(KeywordMatcher("/a|b/").matches("a"))
+        XCTAssertFalse(matcher("/a|b/").hasInvalidExpression)
+        XCTAssertTrue(matcher("/(/").hasInvalidExpression)
+        XCTAssertTrue(matcher("/(/").matches("text /(/ text"))
+        let segments = matcher(#"/\d+|x*/"#).segments(of: "한글 12 and 345")
+        XCTAssertEqual(segments.map { $0.isMatch ? "<\($0.text)>" : $0.text }, ["한글 ", "<12>", " and ", "<345>"])
+    }
+
     func testFindsKeysAndScalarsInDocumentOrder() throws {
         let root = try JSONParser().parse(#"{"user":{"name":"Ann","id":7},"list":["USER-1",null,true]}"#)
         XCTAssertEqual(TreeSearch(query: "user").paths(in: root), [[0], [1, 0]])

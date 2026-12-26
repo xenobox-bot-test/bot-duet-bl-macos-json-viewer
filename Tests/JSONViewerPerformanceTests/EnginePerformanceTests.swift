@@ -64,6 +64,10 @@ final class EnginePerformanceTests: XCTestCase {
         let (none, keywordSeconds) = Measurement.seconds("filter log by keyword") { keyword.apply(to: entries) }
         XCTAssertTrue(none.isEmpty)
         XCTAssertLessThan(keywordSeconds, 0.6)
+        let expression = LogFilter(keyword: "/items/7[0-9]+|refused/")
+        let (found, expressionSeconds) = Measurement.seconds("filter log by regular expression") { expression.apply(to: entries) }
+        XCTAssertFalse(found.isEmpty)
+        XCTAssertLessThan(expressionSeconds, 5)
     }
 
     func testReadsLargePlainTextLog() throws {

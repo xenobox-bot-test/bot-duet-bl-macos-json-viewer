@@ -37,6 +37,7 @@ final class LogFilterTests: XCTestCase {
         XCTAssertEqual(LogFilter(levels: [.error]).apply(to: entries).map(\.id), [3, 4])
         XCTAssertEqual(LogFilter(keyword: "DISK").apply(to: entries).map(\.id), [4])
         XCTAssertEqual(LogFilter(keyword: "한글").apply(to: entries).map(\.id), [2])
+        XCTAssertEqual(LogFilter(keyword: "/^just|slow [가-힣]+/").apply(to: entries).map(\.id), [2, 5])
         XCTAssertEqual(LogFilter(levels: [.info], keyword: "disk").apply(to: entries), [])
         XCTAssertEqual(LogFilter().apply(to: entries), entries)
     }

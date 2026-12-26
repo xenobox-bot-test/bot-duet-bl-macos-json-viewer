@@ -84,6 +84,13 @@ struct LogFilterBar: View {
                             .opacity(0)
                             .accessibilityHidden(true)
                     }
+                    .help("Text to look for, or a regular expression between slashes like /time(d )?out/")
+                if log.hasInvalidKeyword {
+                    FilterErrorIcon(
+                        message: "This is not a valid regular expression",
+                        help: "This is not a valid regular expression, so it is searched for as text"
+                    )
+                }
                 SavedFilterMenu(log: log, savedFilters: savedFilters)
             }
             HStack(spacing: 8) {
