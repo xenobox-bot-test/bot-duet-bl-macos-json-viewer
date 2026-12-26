@@ -133,7 +133,11 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
     }
 
     static func hasKnownKey(_ key: String) -> Bool {
-        levelKeys.contains(key) || messageKeys.contains(key) || timestampKeys.contains(key)
+        levelKeys.contains(key) || messageKeys.contains(key) || isTimestampKey(key)
+    }
+
+    static func isTimestampKey(_ key: String) -> Bool {
+        timestampKeys.contains(key)
     }
 
     static func shownKeys(in value: JSONValue) -> Set<String> {

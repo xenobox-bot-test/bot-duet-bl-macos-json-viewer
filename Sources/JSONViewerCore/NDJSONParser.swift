@@ -123,7 +123,7 @@ public struct NDJSONParser: Sendable {
             let value = try parser.parse(bytes: line)
             return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .json(value))
         } catch let error as JSONParseError {
-            if let fields = LogfmtParser.value(in: line) ?? serviceFields(in: line) {
+            if let fields = LogfmtParser.value(in: line) ?? prefixedFields(in: line) {
                 return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .fields(fields))
             }
             let shifted = JSONParseError(
@@ -138,15 +138,22 @@ public struct NDJSONParser: Sendable {
         }
     }
 
-    private func serviceFields(in line: UnsafeBufferPointer<UInt8>) -> JSONValue? {
-        guard let name = ServicePrefix(line) else { return nil }
-        let rest = UnsafeBufferPointer(rebasing: line[name.end...])
-        guard let first = rest.first else { return nil }
+    private func prefixedFields(in line: UnsafeBufferPointer<UInt8>) -> JSONValue? {
+        var rest = line
+        let service = ServicePrefix(rest)
+        if let service { rest = UnsafeBufferPointer(rebasing: rest[service.end...]) }
+        let time = TimePrefix(rest)
+        if let time { rest = UnsafeBufferPointer(rebasing: rest[time.end...]) }
+        guard service != nil || time != nil, let first = rest.first else { return nil }
         let json = first == Byte.leftBrace ? (try? parser.parse(bytes: rest)) : nil
-        let value = json ?? LogfmtParser.value(in: rest)
-        guard case .object(let members)? = value else { return nil }
-        guard !members.contains(where: { $0.key == ServicePrefix.key }) else { return value }
-        return .object([JSONMember(key: ServicePrefix.key, value: .string(name.text))] + members)
+        guard case .object(var members)? = json ?? LogfmtParser.value(in: rest) else { return nil }
+        if let time, !members.contains(where: { LogEntry.isTimestampKey($0.key) }) {
+            members.insert(JSONMember(key: TimePrefix.key, value: .string(time.text)), at: 0)
+        }
+        if let service, !members.contains(where: { $0.key == ServicePrefix.key }) {
+            members.insert(JSONMember(key: ServicePrefix.key, value: .string(service.text)), at: 0)
+        }
+        return .object(members)
     }
 
     private func isBlank(_ byte: UInt8) -> Bool {
