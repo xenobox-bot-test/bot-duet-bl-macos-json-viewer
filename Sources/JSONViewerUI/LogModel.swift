@@ -206,7 +206,7 @@ public final class LogModel {
 
     func timeText(of entry: LogEntry) -> String {
         guard let timestamp = entry.timestamp else { return "" }
-        return showsLocalTimes ? entry.time?.text(in: timeZone) ?? timestamp : timestamp
+        return showsLocalTimes ? LogTime(timestamp)?.text(in: timeZone) ?? timestamp : timestamp
     }
 
     public var columnChoices: [LogField] {
