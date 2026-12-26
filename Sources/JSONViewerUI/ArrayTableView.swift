@@ -127,7 +127,7 @@ struct ArrayTableView: NSViewRepresentable {
         let menu = NSMenu()
         menu.delegate = context.coordinator
         tableView.menu = menu
-        tableView.toolTip = "Double-click a row to see it in the tree"
+        tableView.toolTip = localized("Double-click a row to see it in the tree")
         tableView.onCopy = { [weak coordinator = context.coordinator] in coordinator?.copySelectedRows() }
         tableView.target = context.coordinator
         tableView.doubleAction = #selector(Coordinator.showClickedRowInTree)
@@ -302,15 +302,16 @@ struct ArrayTableView: NSViewRepresentable {
             let clickedColumn = tableView.tableColumns.indices.contains(tableView.clickedColumn)
                 ? columns[tableView.tableColumns[tableView.clickedColumn].identifier] : nil
             if let column = clickedColumn, let value = model.table?.value(row: element, column: column) {
-                addItem("Copy Value", #selector(copyValue), value.scalarText ?? JSONFormatter().string(from: value), to: menu)
+                addItem(localized("Copy Value"), #selector(copyValue), value.scalarText ?? JSONFormatter().string(from: value), to: menu)
             }
             let selectedRows = tableView.selectedRowIndexes
             let rows = selectedRows.contains(tableView.clickedRow) ? selectedRows : [tableView.clickedRow]
-            addItem(rows.count == 1 ? "Copy Row as CSV" : "Copy \(rows.count) Rows as CSV", #selector(copyRows(from:)), rows, to: menu)
+            let copyTitle = rows.count == 1 ? localized("Copy Row as CSV") : localized("Copy \(rows.count) Rows as CSV")
+            addItem(copyTitle, #selector(copyRows(from:)), rows, to: menu)
             menu.addItem(.separator())
-            addItem("Show in Tree", #selector(showInTree), path, to: menu)
+            addItem(localized("Show in Tree"), #selector(showInTree), path, to: menu)
             if let column = clickedColumn, model.shownColumns.count > 1 {
-                addItem("Hide Column \(column.name)", #selector(hideColumn), column, to: menu)
+                addItem(localized("Hide Column \(column.name)"), #selector(hideColumn), column, to: menu)
             }
         }
 

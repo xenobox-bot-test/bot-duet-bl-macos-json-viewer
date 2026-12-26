@@ -107,7 +107,7 @@ enum ComparisonError: LocalizedError {
         case .unreadable(let error?):
             return error.localizedDescription
         case .unreadable(nil):
-            return "There is nothing in it to compare"
+            return localized("There is nothing in it to compare")
         }
     }
 }

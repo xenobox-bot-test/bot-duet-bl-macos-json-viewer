@@ -1,3 +1,4 @@
+import Foundation
 import JSONViewerCore
 import Observation
 
@@ -58,12 +59,14 @@ final class TableModel {
 
     var summary: String {
         guard let table else { return "" }
-        let shown = revision >= 0 && rowCount < table.elements.count ? "\(rowCount) of " : ""
+        let rows = revision >= 0 && rowCount < table.elements.count
+            ? localized("\(rowCount) of \(table.elements.count) rows")
+            : localized("\(table.elements.count) rows")
         let columns = table.hiddenColumnCount > 0
-            ? "first \(table.columns.count) of \(table.columns.count + table.hiddenColumnCount) columns"
-            : hiddenColumns.isEmpty ? "\(table.columns.count) columns"
-            : "\(shownColumns.count) of \(table.columns.count) columns"
-        return "\(shown)\(table.elements.count) rows, \(columns)"
+            ? localized("first \(table.columns.count) of \(table.columns.count + table.hiddenColumnCount) columns")
+            : hiddenColumns.isEmpty ? localized("\(table.columns.count) columns")
+            : localized("\(shownColumns.count) of \(table.columns.count) columns")
+        return "\(rows), \(columns)"
     }
 
     var shownColumns: [JSONTable.Column] {

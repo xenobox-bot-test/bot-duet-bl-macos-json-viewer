@@ -44,6 +44,8 @@ public struct LogRecord: Hashable, Sendable {
 }
 
 public struct NDJSONParser: Sendable {
+    private static let separators = CharacterSet(charactersIn: " \t-:=,|")
+
     private let parser: JSONParser
 
     public init(parser: JSONParser = JSONParser()) {
@@ -123,7 +125,7 @@ public struct NDJSONParser: Sendable {
             let value = try parser.parse(bytes: line)
             return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .json(value))
         } catch let error as JSONParseError {
-            if let fields = LogfmtParser.value(in: line) ?? prefixedFields(in: line) {
+            if let fields = LogfmtParser.value(in: line) ?? prefixedFields(in: line) ?? trailingFields(in: line) {
                 return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .fields(fields))
             }
             let shifted = JSONParseError(
@@ -153,6 +155,29 @@ public struct NDJSONParser: Sendable {
         if let service, !members.contains(where: { $0.key == ServicePrefix.key }) {
             members.insert(JSONMember(key: ServicePrefix.key, value: .string(service.text)), at: 0)
         }
+        return .object(members)
+    }
+
+    private func trailingFields(in line: UnsafeBufferPointer<UInt8>) -> JSONValue? {
+        guard line.last == Byte.rightBrace, let start = line.firstIndex(of: Byte.leftBrace), start > 0,
+              !isBlank(line[0]), line[0] != Byte.quote else { return nil }
+        let text = PlainLogLine(String(decoding: UnsafeBufferPointer(rebasing: line[..<start]), as: UTF8.self))
+        guard text.time != nil || (text.timestamp == nil && text.level != nil),
+              case .object(var members)? = try? parser.parse(bytes: UnsafeBufferPointer(rebasing: line[start...])),
+              !members.isEmpty else { return nil }
+        let keys = Set(members.map(\.key))
+        var added: [JSONMember] = []
+        if let time = text.timestamp, !keys.contains(where: LogEntry.isTimestampKey) {
+            added.append(JSONMember(key: TimePrefix.key, value: .string(time)))
+        }
+        if let level = text.level, !keys.contains(where: LogEntry.isLevelKey) {
+            added.append(JSONMember(key: LogEntry.levelKey, value: .string(level.rawValue)))
+        }
+        let message = text.message.trimmingCharacters(in: NDJSONParser.separators)
+        if !message.isEmpty, !keys.contains(where: LogEntry.isMessageKey) {
+            added.append(JSONMember(key: LogEntry.messageKey, value: .string(message)))
+        }
+        members.insert(contentsOf: added, at: 0)
         return .object(members)
     }
 

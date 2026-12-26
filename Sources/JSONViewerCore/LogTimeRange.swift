@@ -18,7 +18,7 @@ public struct LogTimeRange: Hashable, Sendable {
         init?(_ text: String, side: Side) throws {
             guard !text.allSatisfy(\.isWhitespace) else { return nil }
             guard let reading = LogTimeParser.read(text), reading.isComplete else {
-                throw Failure(side: side, message: "Enter a time such as 10:05 or 2026-12-24 10:05")
+                throw Failure(side: side, message: localized("Enter a time such as 10:05 or 2026-12-24 10:05"))
             }
             time = reading.time
             span = reading.span
@@ -81,7 +81,7 @@ public struct LogTimeRange: Hashable, Sendable {
             }
             end?.time = completed
         } else if detail == .full, first.distance(from: last) >= span {
-            throw Failure(side: .end, message: "The end is before the start")
+            throw Failure(side: .end, message: localized("The end is before the start"))
         }
     }
 

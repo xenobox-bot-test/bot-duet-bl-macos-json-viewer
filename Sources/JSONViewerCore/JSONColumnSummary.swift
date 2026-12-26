@@ -18,9 +18,9 @@ public struct JSONColumnSummary: Equatable, Sendable {
         }
 
         public var text: String {
-            var parts = ["min \(Numbers.shown(minimum))", "median \(Numbers.shown(median))"]
-            if showsPercentile { parts.append("p95 \(Numbers.shown(percentile95))") }
-            parts += ["max \(Numbers.shown(maximum))", "average \(Numbers.shown(average))", "sum \(Numbers.shown(sum))"]
+            var parts = [localized("min \(Numbers.shown(minimum))"), localized("median \(Numbers.shown(median))")]
+            if showsPercentile { parts.append(localized("p95 \(Numbers.shown(percentile95))")) }
+            parts += [localized("max \(Numbers.shown(maximum))"), localized("average \(Numbers.shown(average))"), localized("sum \(Numbers.shown(sum))")]
             return parts.joined(separator: ", ")
         }
 
@@ -79,21 +79,24 @@ public struct JSONColumnSummary: Equatable, Sendable {
     }
 
     public var text: String {
-        var parts = [JSONColumnSummary.counted(valueCount, "value"), "\(distinctCount.formatted(.number.locale(Self.locale))) different"]
+        var parts = [
+            valueCount == 1 ? localized("1 value") : localized("\(Self.shown(valueCount)) values"),
+            localized("\(Self.shown(distinctCount)) different")
+        ]
         if let mostFrequent {
             let text = mostFrequent.text.count > Self.longestFrequentText
                 ? "\(mostFrequent.text.prefix(Self.longestFrequentText))…"
                 : mostFrequent.text
-            parts.append("most often \(text) (\(mostFrequent.count.formatted(.number.locale(Self.locale))) times)")
+            parts.append(localized("most often \(text) (\(Self.shown(mostFrequent.count)) times)"))
         }
         if numbers.count > 0 { parts.append(numbers.text) }
-        if emptyCount > 0 { parts.append("\(emptyCount.formatted(.number.locale(Self.locale))) empty") }
+        if emptyCount > 0 { parts.append(localized("\(Self.shown(emptyCount)) empty")) }
         return parts.joined(separator: ", ")
     }
 
     private static let locale = Locale(identifier: "en_US")
 
-    private static func counted(_ count: Int, _ noun: String) -> String {
-        "\(count.formatted(.number.locale(locale))) \(noun)\(count == 1 ? "" : "s")"
+    private static func shown(_ count: Int) -> String {
+        count.formatted(.number.locale(locale))
     }
 }

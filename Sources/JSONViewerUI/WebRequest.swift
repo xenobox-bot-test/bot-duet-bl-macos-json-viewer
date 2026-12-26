@@ -39,17 +39,17 @@ enum WebRequestError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .address(let text):
-            return text.isEmpty ? "There is no web address" : "\(text.prefix(200)): This is not a web address"
+            return text.isEmpty ? localized("There is no web address") : localized("\(String(text.prefix(200))): This is not a web address")
         case .unknownOption(let option):
-            return "The curl option \(option) cannot be used here"
+            return localized("The curl option \(option) cannot be used here")
         case .missingValue(let option):
-            return "The curl option \(option) has no value"
+            return localized("The curl option \(option) has no value")
         case .bodyFromFile:
-            return "A curl command that sends a file cannot be used here"
+            return localized("A curl command that sends a file cannot be used here")
         case .method(let name):
-            return "Only GET and POST can be opened, because \(name) may change something on the server"
+            return localized("Only GET and POST can be opened, because \(name) may change something on the server")
         case .openQuote:
-            return "The curl command ends inside a quote"
+            return localized("The curl command ends inside a quote")
         }
     }
 }

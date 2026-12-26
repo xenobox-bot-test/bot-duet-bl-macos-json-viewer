@@ -8,11 +8,11 @@ public enum LogMergeError: LocalizedError, Hashable, Sendable {
     public var errorDescription: String? {
         switch self {
         case .notALog:
-            return "Only log files can be merged."
+            return localized("Only log files can be merged.")
         case .noTimes:
-            return "Both logs need times to be put in order."
+            return localized("Both logs need times to be put in order.")
         case .differentTimes:
-            return "One log writes dates and the other does not, so their lines cannot be put in order."
+            return localized("One log writes dates and the other does not, so their lines cannot be put in order.")
         }
     }
 }

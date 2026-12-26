@@ -249,7 +249,7 @@ public final class DocumentModel: Identifiable {
     }
 
     private var mergedNames: [String] {
-        let names = mergedURLs.map { $0?.lastPathComponent ?? "Untitled" }
+        let names = mergedURLs.map { $0?.lastPathComponent ?? localized("Untitled") }
         return zip(mergedURLs, names).map { url, name in
             guard let url, names.filter({ $0 == name }).count > 1 else { return name }
             return "\(url.deletingLastPathComponent().lastPathComponent)/\(name)"
@@ -304,7 +304,7 @@ public final class DocumentModel: Identifiable {
     }
 
     func compareWithPreviousVersion() async {
-        await compare(with: previousVersion, named: "Version Before Reload", error: nil)
+        await compare(with: previousVersion, named: localized("Version Before Reload"), error: nil)
     }
 
     var canAutoReload: Bool {
@@ -558,7 +558,7 @@ public final class DocumentModel: Identifiable {
         await compare(with: model.comparisonSource, named: model.title, error: model.error)
     }
 
-    func compare(withPasted text: String?, named name: String = "Clipboard") async {
+    func compare(withPasted text: String?, named name: String = localized("Clipboard")) async {
         let content = await Task.detached { ParsedContent(text: text ?? "") }.value
         await compare(with: content.comparisonSource, named: name, error: content.error)
     }
@@ -635,7 +635,7 @@ public final class DocumentModel: Identifiable {
 
     private func write(to url: URL, _ data: @escaping @Sendable () -> Data) async {
         guard !isOpenFile(url) else {
-            exportError = "\(url.lastPathComponent) is the file you are viewing. Choose another name."
+            exportError = localized("\(url.lastPathComponent) is the file you are viewing. Choose another name.")
             return
         }
         do {
@@ -801,12 +801,12 @@ public final class DocumentModel: Identifiable {
     }
 
     func checkSchema(withPasted text: String?) async {
-        checkSchema(await Task.detached { ParsedContent(text: text ?? "") }.value, named: "Clipboard")
+        checkSchema(await Task.detached { ParsedContent(text: text ?? "") }.value, named: localized("Clipboard"))
     }
 
     private func checkSchema(_ content: ParsedContent, named name: String) {
         guard let schema = content.value.flatMap(JSONSchema.init(root:)) else {
-            fileError = "\(name) is not a JSON Schema"
+            fileError = localized("\(name) is not a JSON Schema")
             return
         }
         schemaChecking?.cancel()

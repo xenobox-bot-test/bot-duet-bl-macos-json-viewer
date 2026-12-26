@@ -188,7 +188,7 @@ public struct ContentView: View {
                 }
                 Picker("View", selection: $model.mode) {
                     ForEach(model.modes) { mode in
-                        Text(mode.rawValue).tag(mode)
+                        Text(mode.title).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -403,7 +403,7 @@ struct StatusBar: View {
             if !model.duplicateKeys.isEmpty {
                 Button(action: model.showNextDuplicateKey) {
                     Label(
-                        "\(model.duplicateKeys.count) repeated \(model.duplicateKeys.count == 1 ? "key" : "keys")",
+                        model.duplicateKeys.count == 1 ? "1 repeated key" : "\(model.duplicateKeys.count) repeated keys",
                         systemImage: "exclamationmark.triangle"
                     )
                 }
@@ -448,7 +448,12 @@ struct StatusBar: View {
                 systemImage: "list.bullet"
             )
         } else if let value = model.jsonValue {
-            Label("\(model.hasComments ? "JSON with comments" : "Valid JSON"), \(value.childCount) top-level items", systemImage: "checkmark.circle")
+            Label(
+                model.hasComments
+                    ? "JSON with comments, \(value.childCount) top-level items"
+                    : "Valid JSON, \(value.childCount) top-level items",
+                systemImage: "checkmark.circle"
+            )
         } else {
             Text("Empty")
                 .foregroundStyle(.secondary)

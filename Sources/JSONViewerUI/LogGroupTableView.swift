@@ -42,7 +42,7 @@ struct LogGroupTableView: NSViewRepresentable {
         tableView.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         for column in Column.allCases {
             let tableColumn = NSTableColumn(identifier: column.identifier)
-            tableColumn.title = column.rawValue
+            tableColumn.title = localized(String.LocalizationValue(column.rawValue))
             tableColumn.width = column.width
             tableColumn.minWidth = 40
             tableView.addTableColumn(tableColumn)
@@ -54,7 +54,7 @@ struct LogGroupTableView: NSViewRepresentable {
         tableView.doubleAction = #selector(Coordinator.openClickedGroup)
         tableView.dataSource = context.coordinator
         tableView.delegate = context.coordinator
-        tableView.toolTip = "Double-click a group to see its lines"
+        tableView.toolTip = localized("Double-click a group to see its lines")
         context.coordinator.tableView = tableView
         context.coordinator.prepare(tableView, textSize: context.environment.textSize)
         let scrollView = NSScrollView()
@@ -129,8 +129,8 @@ struct LogGroupTableView: NSViewRepresentable {
         func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
             guard let tableView, let group = group(at: tableView.clickedRow) else { return }
-            addItem("Show These Lines", #selector(openGroup), group, to: menu)
-            addItem("Copy Message", #selector(copyMessage), group, to: menu)
+            addItem(localized("Show These Lines"), #selector(openGroup), group, to: menu)
+            addItem(localized("Copy Message"), #selector(copyMessage), group, to: menu)
         }
 
         private func addItem(_ title: String, _ action: Selector, _ group: LogGroup, to menu: NSMenu) {

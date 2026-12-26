@@ -70,10 +70,10 @@ public final class TreeModel {
     }
 
     public var searchSummary: String {
-        guard !matches.isEmpty else { return "No matches" }
+        guard !matches.isEmpty else { return localized("No matches") }
         let total = matches.count == TreeSearch.defaultLimit ? "\(matches.count)+" : "\(matches.count)"
         guard let currentMatch else { return total }
-        return "\(currentMatch + 1) of \(total)"
+        return localized("\(currentMatch + 1) of \(total)")
     }
 
     public func toggle(_ path: TreePath) {

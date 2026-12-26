@@ -10,7 +10,14 @@ struct SelectionSpan: Equatable {
         self.revision = revision
         let gap = first.flatMap { first in last.flatMap { LogGap(from: first, to: $0) } }
         let length = gap.map { $0.description.trimmingCharacters(in: ["+", "−"]) }
-        text = "\(lines) lines selected" + (length.map { $0 == "0" ? ", all at the same time" : ", \($0) from first to last" } ?? "")
+        switch length {
+        case nil:
+            text = localized("\(lines) lines selected")
+        case "0"?:
+            text = localized("\(lines) lines selected, all at the same time")
+        case let length?:
+            text = localized("\(lines) lines selected, \(length) from first to last")
+        }
     }
 }
 

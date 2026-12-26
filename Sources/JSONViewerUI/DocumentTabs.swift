@@ -173,7 +173,7 @@ public final class DocumentTabs {
 
     func openText(_ text: String?, as mode: ViewMode = .tree) {
         guard let text, text.contains(where: { !$0.isWhitespace }) else {
-            selected.fileError = "There is no text on the clipboard"
+            selected.fileError = localized("There is no text on the clipboard")
             return
         }
         let target = selected.isBlank ? selected : add()
@@ -199,7 +199,7 @@ public final class DocumentTabs {
     public func title(of model: DocumentModel) -> String {
         if model.isUntitled {
             if let loading = model.loading, !model.hasDocument { return loading.name }
-            return model.isBlank ? "New Tab" : "Untitled"
+            return model.isBlank ? localized("New Tab") : localized("Untitled")
         }
         let title = model.title
         guard let url = model.fileURL, tabs.filter({ $0.title == title }).count > 1 else { return title }

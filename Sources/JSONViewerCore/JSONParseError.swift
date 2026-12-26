@@ -36,23 +36,23 @@ extension JSONParseError.Reason {
     public var message: String {
         switch self {
         case .unexpectedEnd:
-            return "Unexpected end of input"
+            return localized("Unexpected end of input")
         case .unexpectedCharacter(let character):
-            return "Unexpected character '\(character)'"
+            return localized("Unexpected character '\(character)'")
         case .expected(let token):
-            return "Expected \(token)"
+            return localized("Expected \(localized(String.LocalizationValue(token)))")
         case .invalidNumber:
-            return "Invalid number"
+            return localized("Invalid number")
         case .invalidEscape:
-            return "Invalid escape sequence"
+            return localized("Invalid escape sequence")
         case .unescapedControlCharacter:
-            return "Unescaped control character in string"
+            return localized("Unescaped control character in string")
         case .invalidUTF8:
-            return "Invalid UTF-8"
+            return localized("Invalid UTF-8")
         case .nestingTooDeep(let limit):
-            return "Nesting exceeds \(limit) levels"
+            return localized("Nesting exceeds \(limit) levels")
         case .trailingContent:
-            return "Unexpected content after the document"
+            return localized("Unexpected content after the document")
         }
     }
 }

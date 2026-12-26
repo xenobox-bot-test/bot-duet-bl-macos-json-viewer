@@ -9,11 +9,11 @@ public enum GzipError: LocalizedError, Hashable, Sendable {
     public var errorDescription: String? {
         switch self {
         case .damaged:
-            return "The compressed data is damaged."
+            return localized("The compressed data is damaged.")
         case .cutOff:
-            return "The compressed file ends too early. It may still be downloading."
+            return localized("The compressed file ends too early. It may still be downloading.")
         case .tooLarge(let limit):
-            return "The file is larger than \(limit / 1_048_576) MB when unpacked."
+            return localized("The file is larger than \(limit / 1_048_576) MB when unpacked.")
         }
     }
 }

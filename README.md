@@ -46,6 +46,8 @@ swift test
 ./Scripts/package.sh
 ```
 
+앱은 맥의 언어가 한국어면 한국어로, 아니면 영어로 나온다. 아래 글은 영어 이름으로 적었다. 로그 레벨 이름은 영어 그대로 나온다. 번역은 `Packaging/ko.lproj/Localizable.strings`에 있고, 화면의 글이 빠짐없이 번역됐는지 시험으로 확인한다. `swift run`으로 실행하면 영어로 나온다.
+
 `package.sh`는 `dist/JSON Viewer.app`과 `dist/JSONViewer.zip`을 만든다. 서명은 개발용(ad hoc)이다.
 
 | 보기 | 하는 일 |
@@ -82,7 +84,7 @@ swift test
 
 로그 파일에서 Follow를 켜면 파일에 새로 쌓이는 줄을 0.5초마다 이어서 보여 준다. 파일이 비워지거나 새 파일로 바뀌면 처음부터 다시 읽고, 줄을 고르면 그 자리에 머문다. 다른 탭이나 다른 앱을 보는 동안 새로 쌓인 오류 줄(ERROR, FATAL)은 그 탭과 Dock 아이콘에 빨간 숫자로 나오고, 그 탭을 보면 사라진다.
 
-JSON이 아닌 텍스트 로그도 같은 표로 열린다. `.log`, `.out`, `.err`, `.txt`, `server.log.1` 같은 묵은 로그, 확장자 없는 파일을 읽고, 줄 앞의 시각과 `ERROR`, `[warn]`, `error:`, `level=info` 꼴의 레벨을 찾는다. 스택 트레이스처럼 이어지는 줄은 앞줄의 레벨을 따르므로 레벨로 걸러도 함께 남는다. 터미널 색상 코드는 지우고 보여 준다. `time=… level=info msg="…" status=500`처럼 줄 전체가 `키=값`으로 된 로그(logfmt)는 JSON 로그처럼 필드로 읽어서, 조건으로 거르고 열로 보고 표로 연다. `docker compose logs`처럼 줄 앞에 `api-1  | `이 붙은 JSON과 logfmt 줄도 필드로 읽고, 앞의 이름을 `service` 필드로 넣는다. `kubectl logs --timestamps`처럼 줄 앞에 날짜와 시각이 붙은 JSON과 logfmt 줄도 읽고, 줄 안에 시각이 따로 없으면 앞의 시각을 `time` 필드로 넣는다. 그 밖의 글자가 앞에 붙어 있으면 일반 텍스트로 읽는다.
+JSON이 아닌 텍스트 로그도 같은 표로 열린다. `.log`, `.out`, `.err`, `.txt`, `server.log.1` 같은 묵은 로그, 확장자 없는 파일을 읽고, 줄 앞의 시각과 `ERROR`, `[warn]`, `error:`, `level=info` 꼴의 레벨을 찾는다. 스택 트레이스처럼 이어지는 줄은 앞줄의 레벨을 따르므로 레벨로 걸러도 함께 남는다. 터미널 색상 코드는 지우고 보여 준다. `time=… level=info msg="…" status=500`처럼 줄 전체가 `키=값`으로 된 로그(logfmt)는 JSON 로그처럼 필드로 읽어서, 조건으로 거르고 열로 보고 표로 연다. `docker compose logs`처럼 줄 앞에 `api-1  | `이 붙은 JSON과 logfmt 줄도 필드로 읽고, 앞의 이름을 `service` 필드로 넣는다. `kubectl logs --timestamps`처럼 줄 앞에 날짜와 시각이 붙은 JSON과 logfmt 줄도 읽고, 줄 안에 시각이 따로 없으면 앞의 시각을 `time` 필드로 넣는다. `2026-12-26 22:00:00 INFO 요청 끝 {"ms":12}`처럼 시각이나 레벨이 있는 글 뒤에 JSON 객체가 붙은 줄은 앞의 시각, 레벨, 글도 필드로 넣는다. 그 밖의 줄은 일반 텍스트로 읽는다.
 
 `server.log.2.gz`처럼 gzip으로 압축된 파일은 풀지 않고 그대로 연다. 압축을 풀었을 때 1GB가 넘으면 열지 않고, 압축된 로그에서는 Follow를 쓸 수 없다. zip, bz2, xz, zst는 아직 열지 못한다.
 

@@ -1,3 +1,5 @@
+import Foundation
+
 struct JSONPathParser {
     private let characters: [Character]
     private var position = 0
@@ -17,13 +19,13 @@ struct JSONPathParser {
         }
         segments += try parseSegments()
         skipSpaces()
-        guard peek() == nil else { throw failure("Unexpected '\(characters[position])'") }
+        guard peek() == nil else { throw failure("Unexpected '\(String(characters[position]))'") }
         return segments
     }
 
     mutating func parsePredicate() throws -> FilterExpression {
         let expression = try parseAlternatives()
-        guard peek() == nil else { throw failure("Unexpected '\(characters[position])'") }
+        guard peek() == nil else { throw failure("Unexpected '\(String(characters[position]))'") }
         return expression
     }
 
@@ -221,7 +223,7 @@ struct JSONPathParser {
         }
     }
 
-    private func failure(_ message: String) -> JSONPathError {
-        JSONPathError(message: message, position: position)
+    private func failure(_ message: String.LocalizationValue) -> JSONPathError {
+        JSONPathError(message: localized(message), position: position)
     }
 }

@@ -79,9 +79,11 @@ struct SizesView: View {
     }
 
     static func summary(of sizes: JSONSizes) -> String {
-        let count = "\(sizes.childCount) \(sizes.childCount == 1 ? "item" : "items")"
-        let shown = sizes.items.count < sizes.childCount ? ", largest \(sizes.items.count) shown" : ""
-        return "\(text(of: sizes.byteCount)) without spaces, \(count)\(shown)"
+        let size = text(of: sizes.byteCount)
+        if sizes.childCount == 1 { return localized("\(size) without spaces, 1 item") }
+        return sizes.items.count < sizes.childCount
+            ? localized("\(size) without spaces, \(sizes.childCount) items, largest \(sizes.items.count) shown")
+            : localized("\(size) without spaces, \(sizes.childCount) items")
     }
 
     static func text(of byteCount: Int) -> String {

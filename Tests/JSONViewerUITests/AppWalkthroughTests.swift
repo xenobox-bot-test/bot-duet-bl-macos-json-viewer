@@ -4,8 +4,11 @@ import XCTest
 
 @MainActor
 final class AppWalkthroughTests: XCTestCase {
-    private static let defaultsDomain = "JSONViewer"
     private static let logText = "20:00:01 INFO ready\n20:00:02 ERROR payment timeout\n20:00:03 INFO done\n"
+
+    private static var builtExecutable: URL {
+        Bundle(for: AppWalkthroughTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("JSONViewer")
+    }
 
     private var app = AppInspector(processIdentifier: 0)
     private var folder = URL(fileURLWithPath: "/")
@@ -22,7 +25,11 @@ final class AppWalkthroughTests: XCTestCase {
         try launch()
     }
 
-    private func launch() throws {
+    private func launch(
+        _ appExecutable: URL? = nil,
+        defaultsDomain: String = "JSONViewer",
+        arguments: [String] = []
+    ) throws {
         _ = NSApplication.shared
         folder = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("JSONViewer-\(UUID().uuidString)")
@@ -34,9 +41,9 @@ final class AppWalkthroughTests: XCTestCase {
         let otherLog = folder.appendingPathComponent("access.log")
         try Data("20:00:01 INFO GET /\n".utf8).write(to: otherLog)
 
-        let executable = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("JSONViewer")
+        let executable = appExecutable ?? Self.builtExecutable
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: executable.path), executable.path)
-        let settings = UserDefaults.standard.persistentDomain(forName: Self.defaultsDomain)
+        let settings = UserDefaults.standard.persistentDomain(forName: defaultsDomain)
         process = Process()
         let process = process
         process.executableURL = executable
@@ -44,15 +51,15 @@ final class AppWalkthroughTests: XCTestCase {
             "-recentFiles", "(\"\(log.path)\", \"\(otherLog.path)\")",
             "-lastOpenFiles", "(\"\(log.path)\", \"\(otherLog.path)\")",
             "-ApplePersistenceIgnoreState", "YES"
-        ]
+        ] + arguments
         try process.run()
         addTeardownBlock {
             process.terminate()
             process.waitUntilExit()
             if let settings {
-                UserDefaults.standard.setPersistentDomain(settings, forName: Self.defaultsDomain)
+                UserDefaults.standard.setPersistentDomain(settings, forName: defaultsDomain)
             } else {
-                UserDefaults.standard.removePersistentDomain(forName: Self.defaultsDomain)
+                UserDefaults.standard.removePersistentDomain(forName: defaultsDomain)
             }
         }
         app = AppInspector(processIdentifier: process.processIdentifier)
@@ -191,6 +198,33 @@ final class AppWalkthroughTests: XCTestCase {
         }
         _ = app.press(try XCTUnwrap(item))
         _ = try find([kAXStaticTextRole], "Compared with server.log")
+    }
+
+    func testShowsKorean() throws {
+        process.terminate()
+        process.waitUntilExit()
+        let files = FileManager.default
+        let home = files.temporaryDirectory.appendingPathComponent("JSONViewer-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: home) }
+        let contents = home.appendingPathComponent("JSON Viewer.app/Contents")
+        let executable = contents.appendingPathComponent("MacOS/JSONViewer")
+        for folder in ["MacOS", "Resources"] {
+            try files.createDirectory(at: contents.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
+        try files.copyItem(at: Self.builtExecutable, to: executable)
+        let packaging = LocalizationTests.packaging
+        try files.copyItem(at: packaging.appendingPathComponent("Info.plist"), to: contents.appendingPathComponent("Info.plist"))
+        for language in ["en.lproj", "ko.lproj"] {
+            try files.copyItem(
+                at: packaging.appendingPathComponent(language),
+                to: contents.appendingPathComponent("Resources/\(language)")
+            )
+        }
+        try launch(executable, defaultsDomain: "com.xenobox.bot.json-viewer", arguments: ["-AppleLanguages", "(ko)"])
+        _ = try find([kAXStaticTextRole], "문서 없음")
+        try press([kAXButtonRole, "AXLink"], "server.log")
+        _ = try find([kAXStaticTextRole], "3줄 가운데 3줄")
+        _ = try find([kAXButtonRole, kAXCheckBoxRole], "이어 보기")
     }
 
     func testOpensAndReloadsAddress() throws {

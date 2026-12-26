@@ -13,7 +13,7 @@ struct TreeSearchBar: View {
                 .onSubmit { tree.selectNextMatch() }
                 .help("Text or a regular expression like /^id$/ finds keys and values. A JSONPath such as $.items[?(@.price > 10)] finds places.")
             if let error = tree.searchError {
-                FilterErrorIcon(message: error.message, help: "\(error.message) at character \(error.position + 1)")
+                FilterErrorIcon(message: error.message, help: localized("\(error.message) at character \(error.position + 1)"))
             } else if !tree.searchText.isEmpty {
                 if !tree.isPathSearch { InvalidExpressionIcon(query: tree.searchText) }
                 Text(tree.searchSummary)
