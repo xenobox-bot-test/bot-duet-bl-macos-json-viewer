@@ -138,6 +138,7 @@
 "Enter a time such as 10:05 or 2026-12-24 10:05" = "10:05나 2026-12-24 10:05처럼 시각을 넣으세요";
 "Expand" = "펼치기";
 "Expand All" = "모두 펼치기";
+"Expand to Level" = "단계까지 펼치기";
 "Expected %@" = "다음이 있어야 합니다: %@";
 "Expected ')'" = "')'가 있어야 합니다";
 "Expected ']'" = "']'가 있어야 합니다";
@@ -199,6 +200,7 @@
 "Last" = "마지막";
 "Layout" = "모양";
 "Level" = "레벨";
+"Level %lld" = "%lld단계";
 "Line" = "줄";
 "Line %lld, column %lld: %@" = "%lld줄 %lld칸: %@";
 "Line number" = "줄 번호";

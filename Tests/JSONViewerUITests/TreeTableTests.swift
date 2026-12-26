@@ -54,9 +54,9 @@ final class TreeTableTests: XCTestCase {
         }
     }
 
-    private func press(_ keyCode: UInt16, in table: NSTableView) throws {
+    private func press(_ keyCode: UInt16, _ modifiers: NSEvent.ModifierFlags = [], in table: NSTableView) throws {
         table.keyDown(with: try XCTUnwrap(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
             windowNumber: table.window?.windowNumber ?? 0, context: nil,
             characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: keyCode
         )))
@@ -78,6 +78,14 @@ final class TreeTableTests: XCTestCase {
         XCTAssertEqual(table.selectedRow, 3)
         try press(123, in: table)
         XCTAssertEqual(table.numberOfRows, 4)
+        try press(124, .option, in: table)
+        XCTAssertEqual(texts(table).suffix(4), ["b: [2]", "0: {1}", "id: \"two\"", "1: 3.50"])
+        XCTAssertEqual(model.tree?.selection, [1])
+        try press(123, .option, in: table)
+        XCTAssertEqual(table.numberOfRows, 4)
+        model.tree?.expand(toLevel: 1)
+        settle()
+        XCTAssertEqual(texts(table), ["$ {2}", "a: {1}", "b: [2]"])
     }
 
     func testCopiesSelection() throws {

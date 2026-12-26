@@ -85,6 +85,20 @@ public final class TreeModel {
         change { $0.setExpanded(expanded, at: selection) }
     }
 
+    func setExpanded(_ expanded: Bool, inside path: TreePath) {
+        change { outline in
+            if expanded {
+                outline.expandAll(in: path)
+            } else {
+                outline.collapseAll(in: path)
+            }
+        }
+    }
+
+    func expand(toLevel level: Int) {
+        change { $0.expandAll(levels: level) }
+    }
+
     func expand(_ path: TreePath) {
         change { $0.setExpanded(true, at: path) }
     }

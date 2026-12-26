@@ -112,6 +112,34 @@ final class TreeOutlineTests: XCTestCase {
         XCTAssertTrue(outline.isExpanded([]))
     }
 
+    func testExpandsAndCollapsesOnePart() throws {
+        var outline = try outline(#"{"a":{"b":{"c":{"d":1}}},"e":{"f":{"g":2}}}"#)
+        outline.expandAll(in: [0])
+        XCTAssertEqual(outline.rows.map(\.id), [[], [0], [0, 0], [0, 0, 0], [0, 0, 0, 0], [1]])
+        outline.setExpanded(true, at: [1])
+        outline.collapseAll(in: [0])
+        XCTAssertEqual(outline.rows.map(\.id), [[], [0], [1], [1, 0]])
+        outline.setExpanded(true, at: [0])
+        XCTAssertEqual(outline.rows.map(\.id), [[], [0], [0, 0], [1], [1, 0]])
+        outline.expandAll(in: [0], rowLimit: 6)
+        XCTAssertEqual(outline.rows.map(\.id), [[], [0], [0, 0], [0, 0, 0], [1], [1, 0]])
+        outline.expandAll(in: [0], rowLimit: 4)
+        XCTAssertEqual(outline.rows.count, 6)
+        outline.expandAll(in: [0, 0, 0, 0])
+        XCTAssertEqual(outline.rows.count, 6)
+    }
+
+    func testExpandsToALevel() throws {
+        var outline = try outline(#"{"a":{"b":{"c":{"d":1}}},"e":{"f":{"g":2}}}"#)
+        outline.expandAll()
+        outline.expandAll(levels: 2)
+        XCTAssertEqual(outline.rows.map(\.id), [[], [0], [0, 0], [1], [1, 0]])
+        outline.expandAll(levels: 1)
+        XCTAssertEqual(outline.rows.map(\.id), [[], [0], [1]])
+        outline.expandAll(levels: 9)
+        XCTAssertEqual(outline.rows.count, 8)
+    }
+
     func testFindsRowsByPath() throws {
         var outline = try outline(sample)
         outline.expandAll()

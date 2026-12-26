@@ -53,7 +53,7 @@ struct TreeTableView: NSViewRepresentable {
         tableView.onCopy = { [weak coordinator] in coordinator?.copySelectedValue() }
         tableView.onMove = { [weak coordinator] in coordinator?.moveSelectedItem($0) }
         tableView.onDelete = { [weak coordinator] in coordinator?.removeSelectedItem() }
-        tableView.onExpand = { [weak coordinator] in coordinator?.setSelectionExpanded($0) }
+        tableView.onExpand = { [weak coordinator] in coordinator?.setSelectionExpanded($0, inside: $1) }
         let menu = NSMenu()
         menu.delegate = coordinator
         tableView.menu = menu
@@ -95,20 +95,21 @@ struct TreeTableView: NSViewRepresentable {
         private static let moveKeys: [UInt16: MoveDirection] = [126: .up, 125: .down]
 
         var onCopy: () -> Void = {}
-        var onExpand: (Bool) -> Void = { _ in }
+        var onExpand: (Bool, Bool) -> Void = { _, _ in }
         var onDelete: () -> Void = {}
         var onMove: (MoveDirection) -> Void = { _ in }
 
         override func keyDown(with event: NSEvent) {
-            if event.modifierFlags.contains(.option), let direction = Self.moveKeys[event.keyCode] {
+            let holdsOption = event.modifierFlags.contains(.option)
+            if holdsOption, let direction = Self.moveKeys[event.keyCode] {
                 onMove(direction)
                 return
             }
             switch event.keyCode {
             case Self.leftArrow:
-                onExpand(false)
+                onExpand(false, holdsOption)
             case Self.rightArrow:
-                onExpand(true)
+                onExpand(true, holdsOption)
             case _ where Self.deleteKeys.contains(event.keyCode):
                 onDelete()
             default:
@@ -290,13 +291,21 @@ struct TreeTableView: NSViewRepresentable {
             copy(model.selection.flatMap(model.valueText(at:)))
         }
 
-        func setSelectionExpanded(_ expanded: Bool) {
-            model.setSelectionExpanded(expanded)
+        func setSelectionExpanded(_ expanded: Bool, inside: Bool) {
+            if inside, let selection = model.selection {
+                model.setExpanded(expanded, inside: selection)
+            } else {
+                model.setSelectionExpanded(expanded)
+            }
         }
 
         @objc private func toggleRow(_ sender: NSView) {
             guard let tableView, let row = treeRow(at: tableView.row(for: sender)) else { return }
-            model.toggle(row.id)
+            if NSApp.currentEvent?.modifierFlags.contains(.option) == true {
+                model.setExpanded(!row.isExpanded, inside: row.id)
+            } else {
+                model.toggle(row.id)
+            }
         }
 
         @objc private func copyValue(_ item: NSMenuItem) {
