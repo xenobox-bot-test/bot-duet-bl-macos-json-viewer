@@ -378,6 +378,17 @@ struct StatusBar: View {
     var body: some View {
         HStack {
             summary
+            if !model.duplicateKeys.isEmpty {
+                Button(action: model.showNextDuplicateKey) {
+                    Label(
+                        "\(model.duplicateKeys.count) repeated \(model.duplicateKeys.count == 1 ? "key" : "keys")",
+                        systemImage: "exclamationmark.triangle"
+                    )
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.orange)
+                .help("An object has the same key more than once, and most programs keep only the last one. Click to see it.")
+            }
             Spacer()
             if let location = model.activeTree?.selectedLocation {
                 Text(location.description)
