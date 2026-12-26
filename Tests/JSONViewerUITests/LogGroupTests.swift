@@ -111,4 +111,36 @@ final class LogGroupTests: XCTestCase {
         await log.waitForSummaries()
         XCTAssertEqual(log.groups.map(\.pattern.text), ["WARN slow #"])
     }
+
+    func testHidesLinesAndShowsThemAgain() async throws {
+        let model = DocumentModel(text: text)
+        let log = try XCTUnwrap(model.log)
+        log.hide(try XCTUnwrap(log.linePattern(of: 3)))
+        await log.waitForFilter()
+        XCTAssertTrue(log.isFiltering)
+        XCTAssertEqual(log.visibleEntries.map(\.id), [1, 4])
+        log.replaceRecords(
+            from: 5,
+            with: NDJSONParser().parse(Data("20:00:05 ERROR order 333 failed\n\tat Api.run\n20:00:06 WARN slow".utf8), firstLine: 5)
+        )
+        XCTAssertEqual(log.visibleEntries.map(\.id), [1, 4, 7])
+        log.replaceRecords(from: 6, with: NDJSONParser().parse(Data("\tat Other.run\n20:00:07 WARN slow".utf8), firstLine: 6))
+        XCTAssertEqual(log.visibleEntries.map(\.id), [1, 4, 7])
+        XCTAssertEqual(log.linePattern(of: 6)?.text, log.linePattern(of: 5)?.text)
+        log.hide(try XCTUnwrap(log.linePattern(of: 7)))
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [1, 4])
+        log.selection = 1
+        await log.showInFullLog(1)
+        XCTAssertEqual(log.visibleEntries.count, 7)
+        log.returnToFilter()
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [1, 4])
+        log.showAgain(try XCTUnwrap(log.linePattern(of: 7)))
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [1, 4, 7])
+        log.clearFilter()
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.count, 7)
+    }
 }

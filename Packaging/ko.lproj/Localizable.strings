@@ -73,6 +73,7 @@
 "Checking with %@…" = "%@ 기준으로 검사하는 중…";
 "Choose File…" = "파일 선택…";
 "Choose the columns to show and copy" = "보고 복사할 열 고르기";
+"Choose which hidden lines to show again" = "숨긴 줄 가운데 다시 볼 것 고르기";
 "Clear Menu" = "메뉴 지우기";
 "Click a bar or drag across several to show only those times" = "막대를 누르거나 여러 개를 끌면 그 시간만 보여 줍니다";
 "Clipboard" = "클립보드";
@@ -177,9 +178,11 @@
 "Group lines that differ only in numbers and identifiers" = "숫자와 ID만 다른 줄을 하나로 묶기";
 "Hide All" = "모두 숨기기";
 "Hide Column %@" = "%@ 열 숨기기";
+"Hide Lines Like This" = "이런 줄 숨기기";
 "Hide Lines With This Value" = "이 값의 줄 숨기기";
 "Hide These Lines" = "이 줄들 숨기기";
 "Hide everything in the tree but the matches and what contains them" = "찾은 항목과 그 위 항목만 트리에 남기기";
+"Hiding lines like" = "숨긴 줄";
 "Invalid UTF-8" = "UTF-8이 아닙니다";
 "Invalid escape sequence" = "역슬래시로 적은 글자가 올바르지 않습니다";
 "Invalid index" = "번호가 올바르지 않습니다";
@@ -270,6 +273,7 @@
 "See what does not fit %@" = "%@에 맞지 않는 값 보기";
 "Select a line to see its fields" = "줄을 고르면 필드가 나옵니다";
 "Show %@" = "%@ 보기";
+"Show Again" = "다시 보기";
 "Show All" = "모두 보기";
 "Show All Lines" = "모든 줄 보기";
 "Show All Times" = "모든 시간 보기";

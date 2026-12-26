@@ -45,38 +45,52 @@ public struct LogFilter: Hashable, Sendable {
     public var condition: Condition?
     public var timeRange: LogTimeRange?
     public var pattern: LogPattern?
+    public var hiddenPatterns: Set<LogPattern>
 
     public init(
         levels: Set<LogLevel> = [],
         keyword: String = "",
         condition: Condition? = nil,
         timeRange: LogTimeRange? = nil,
-        pattern: LogPattern? = nil
+        pattern: LogPattern? = nil,
+        hiddenPatterns: Set<LogPattern> = []
     ) {
         self.levels = levels
         self.keyword = keyword
         self.condition = condition
         self.timeRange = timeRange
         self.pattern = pattern
+        self.hiddenPatterns = hiddenPatterns
     }
 
     public var isEmpty: Bool {
-        levels.isEmpty && keyword.isEmpty && condition == nil && timeRange == nil && pattern == nil
+        levels.isEmpty && keyword.isEmpty && condition == nil && timeRange == nil && !limitsPatterns
     }
 
     public func matches(_ entry: LogEntry) -> Bool {
-        (pattern == nil || pattern == LogPattern(of: entry)) && matches(entry, keyword: KeywordMatcher(keyword))
+        showsPattern(of: entry) && matches(entry, keyword: KeywordMatcher(keyword))
     }
 
-    public func apply(to entries: [LogEntry]) -> [LogEntry] {
+    public func apply(to entries: [LogEntry], after previous: LogEntry? = nil) -> [LogEntry] {
         guard !isEmpty else { return entries }
         let matcher = KeywordMatcher(keyword)
-        guard let pattern else { return entries.filter { matches($0, keyword: matcher) } }
-        var isInPattern = false
+        guard limitsPatterns else { return entries.filter { matches($0, keyword: matcher) } }
+        var isShown = previous.map(showsPattern) ?? (pattern == nil)
         return entries.filter { entry in
-            if !entry.isContinuation { isInPattern = entry.level == pattern.level && LogPattern(of: entry) == pattern }
-            return isInPattern && matches(entry, keyword: matcher)
+            if !entry.isContinuation { isShown = showsPattern(of: entry) }
+            return isShown && matches(entry, keyword: matcher)
         }
+    }
+
+    private var limitsPatterns: Bool {
+        pattern != nil || !hiddenPatterns.isEmpty
+    }
+
+    private func showsPattern(of entry: LogEntry) -> Bool {
+        if let pattern, pattern.level != entry.level { return false }
+        guard pattern != nil || hiddenPatterns.contains(where: { $0.level == entry.level }) else { return true }
+        let own = LogPattern(of: entry)
+        return (pattern == nil || pattern == own) && !hiddenPatterns.contains(own)
     }
 
     private func matches(_ entry: LogEntry, keyword matcher: KeywordMatcher) -> Bool {

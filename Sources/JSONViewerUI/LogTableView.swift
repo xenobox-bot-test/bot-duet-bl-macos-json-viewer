@@ -305,6 +305,9 @@ struct LogTableView: NSViewRepresentable {
                 addItem(localized("Compare 2 Lines"), #selector(compareLines), rows, to: menu)
             }
             addItem(log.marks.contains(entry.id) ? localized("Unmark Line") : localized("Mark Line"), #selector(toggleMark), entry.id, to: menu)
+            if log.linePattern(of: entry.id) != nil {
+                addItem(localized("Hide Lines Like This"), #selector(hideLines), entry.id, to: menu)
+            }
             if log.isFiltering { addItem(localized("Show in Full Log"), #selector(showInFullLog), entry.id, to: menu) }
             guard entry.time != nil else { return }
             menu.addItem(.separator())
@@ -338,6 +341,11 @@ struct LogTableView: NSViewRepresentable {
         @objc private func toggleMark(_ item: NSMenuItem) {
             guard let id = item.representedObject as? LogEntry.ID else { return }
             log.toggleMark(of: id)
+        }
+
+        @objc private func hideLines(_ item: NSMenuItem) {
+            guard let id = item.representedObject as? LogEntry.ID, let pattern = log.linePattern(of: id) else { return }
+            log.hide(pattern)
         }
 
         @objc private func startTimeRange(_ item: NSMenuItem) {

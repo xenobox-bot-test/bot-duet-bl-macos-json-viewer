@@ -60,4 +60,22 @@ final class LogGroupingTests: XCTestCase {
         XCTAssertTrue(filter.matches(log[4]))
         XCTAssertFalse(filter.matches(log[5]))
     }
+
+    func testFilterHidesPatternsWithTheirStackTraces() {
+        let log = entries([
+            "20:00:01 ERROR order 1 failed", "\tat Api.run", "20:00:02 ERROR login 7 failed", "\tat Login.run",
+            "20:00:03 ERROR order 2 failed", "20:00:04 WARN order 3 failed", "20:00:05 INFO ready"
+        ])
+        let order = LogPattern(of: log[0])
+        var filter = LogFilter(hiddenPatterns: [order])
+        XCTAssertFalse(filter.isEmpty)
+        XCTAssertEqual(filter.apply(to: log).map(\.id), [3, 4, 6, 7])
+        XCTAssertFalse(filter.matches(log[4]))
+        XCTAssertEqual(filter.apply(to: Array(log[1...]), after: log[0]).map(\.id), [3, 4, 6, 7])
+        XCTAssertEqual(filter.apply(to: Array(log[3...]), after: log[2]).map(\.id), [4, 6, 7])
+        filter.hiddenPatterns.insert(LogPattern(of: log[5]))
+        filter.levels = [.error, .warning]
+        XCTAssertEqual(filter.apply(to: log).map(\.id), [3, 4])
+        XCTAssertEqual(LogFilter(pattern: order).apply(to: [log[1]], after: log[0]).map(\.id), [2])
+    }
 }

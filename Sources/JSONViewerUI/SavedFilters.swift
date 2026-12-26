@@ -101,5 +101,6 @@ extension LogModel {
         keyword = ""
         conditionText = ""
         pattern = nil
+        hiddenPatterns = []
     }
 }

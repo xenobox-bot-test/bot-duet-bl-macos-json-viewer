@@ -256,6 +256,10 @@ final class SnapshotTests: XCTestCase {
                 await tabs.selected.waitForParse()
                 tabs.selected.mode = mode
                 await tabs.selected.table?.waitForTable()
+                if let lines = tabs.selected.log, let pattern = lines.linePattern(of: 1) {
+                    lines.hide(pattern)
+                    await lines.waitForFilter()
+                }
                 let size = narrowestSize(of: DocumentTabsView(tabs: tabs))
                 print("[measured] \(name) in \(mode.rawValue) asks for \(size.width) points of 640")
                 let window = NSWindow(
