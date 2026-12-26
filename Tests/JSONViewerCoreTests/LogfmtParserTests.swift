@@ -77,6 +77,7 @@ final class LogfmtParserTests: XCTestCase {
         ready {"port":80}
         2026-12-26 22:00:02 INFO empty {}
         2026-12-26 22:00:03 INFO broken {"a":}
+        2026-99-99 22:00:04 ERROR wrong date {"a":1}
         """
         let records = NDJSONParser().parse(text)
         XCTAssertEqual(records.map(\.jsonText), [
@@ -84,11 +85,11 @@ final class LogfmtParserTests: XCTestCase {
             nil,
             #"{"time":"2026-12-26T22:00:01Z","level":"fatal","msg":"declined","order":{"id":7}}"#,
             #"{"level":"warning","message":"WARN","queue":9}"#,
-            nil, nil, nil,
+            nil, nil, nil, nil,
         ])
         let entries = LogEntry.entries(from: records)
-        XCTAssertEqual(entries.map(\.level), [.info, .info, .fatal, .warning, nil, .info, .info])
-        XCTAssertEqual(entries.map(\.isContinuation), [false, true, false, false, false, false, false])
+        XCTAssertEqual(entries.map(\.level), [.info, .info, .fatal, .warning, nil, .info, .info, .error])
+        XCTAssertEqual(entries.map(\.isContinuation), [false, true, false, false, false, false, false, false])
         XCTAssertNotNil(entries[0].time)
         XCTAssertEqual(records[3].rawText, #"WARN {"queue":9}"#)
     }

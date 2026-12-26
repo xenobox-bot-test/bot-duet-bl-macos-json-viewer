@@ -162,7 +162,7 @@ public struct NDJSONParser: Sendable {
         guard line.last == Byte.rightBrace, let start = line.firstIndex(of: Byte.leftBrace), start > 0,
               !isBlank(line[0]), line[0] != Byte.quote else { return nil }
         let text = PlainLogLine(String(decoding: UnsafeBufferPointer(rebasing: line[..<start]), as: UTF8.self))
-        guard text.timestamp != nil || text.level != nil,
+        guard text.time != nil || (text.timestamp == nil && text.level != nil),
               case .object(var members)? = try? parser.parse(bytes: UnsafeBufferPointer(rebasing: line[start...])),
               !members.isEmpty else { return nil }
         let keys = Set(members.map(\.key))
