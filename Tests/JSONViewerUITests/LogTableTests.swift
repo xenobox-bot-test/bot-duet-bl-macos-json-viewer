@@ -135,6 +135,28 @@ final class LogTableTests: XCTestCase {
         XCTAssertEqual(table.numberOfColumns, 4)
     }
 
+    func testShowsTimesInAnotherTimeZone() async throws {
+        let model = DocumentModel(text: """
+        {"time":"2026-12-25T15:30:00.250Z","level":"info","msg":"one"}
+        {"time":"2026-12-25T18:30:01+03:00","level":"info","msg":"two"}
+        {"time":"soon","level":"info","msg":"three"}
+        """)
+        let log = try XCTUnwrap(model.log)
+        log.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Seoul"))
+        let table = try showTable(model)
+        XCTAssertTrue(log.hasTimeZones)
+        let original = ["2026-12-25T15:30:00.250Z", "2026-12-25T18:30:01+03:00", "soon"]
+        XCTAssertEqual(cells(table).map { $0[2] }, original)
+        log.showsLocalTimes = true
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(cells(table).map { $0[2] }, ["2026-12-26 00:30:00.250", "2026-12-26 00:30:01", "soon"])
+        log.showsLocalTimes = false
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(cells(table).map { $0[2] }, original)
+        let plain = DocumentModel(text: "20:00:01 INFO one\n20:00:02 INFO two\n")
+        XCTAssertEqual(plain.log?.hasTimeZones, false)
+    }
+
     func testRightClickLimitsTheTimeRange() async throws {
         try XCTSkipUnless(CGPreflightPostEventAccess(), "This Mac does not allow tests to post mouse events")
         let model = DocumentModel(text: """

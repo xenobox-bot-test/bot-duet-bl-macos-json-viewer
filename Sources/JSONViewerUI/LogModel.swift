@@ -1,3 +1,4 @@
+import Foundation
 import JSONViewerCore
 import Observation
 
@@ -10,6 +11,7 @@ struct LogSettings {
     let pattern: LogPattern?
     let columns: [LogField]
     let showsGaps: Bool
+    let showsLocalTimes: Bool
 }
 
 @MainActor
@@ -33,6 +35,8 @@ public final class LogModel {
     public private(set) var marks: Set<LogEntry.ID> = []
     private(set) var revealRequest = 0
     public var showsGaps = false
+    public var showsLocalTimes = false
+    @ObservationIgnored var timeZone = TimeZone.autoupdatingCurrent
 
     public var showsTimeline = false {
         didSet {
@@ -196,6 +200,15 @@ public final class LogModel {
         entries.prefix(LogField.sampleSize).contains { $0.time != nil }
     }
 
+    public var hasTimeZones: Bool {
+        entries.prefix(LogField.sampleSize).contains { $0.time?.hasTimeZone == true }
+    }
+
+    func timeText(of entry: LogEntry) -> String {
+        guard let timestamp = entry.timestamp else { return "" }
+        return showsLocalTimes ? entry.time?.text(in: timeZone) ?? timestamp : timestamp
+    }
+
     public var columnChoices: [LogField] {
         let selected = selection.flatMap(visibleRow(of:)).map { LogField.fields(of: visibleEntries[$0]) } ?? []
         return (columns + selected).reduce(into: fields) { choices, field in
@@ -217,7 +230,8 @@ public final class LogModel {
         get {
             LogSettings(
                 levels: levels, keyword: keyword, conditionText: conditionText, startTime: startTime,
-                endTime: endTime, pattern: pattern, columns: columns, showsGaps: showsGaps
+                endTime: endTime, pattern: pattern, columns: columns, showsGaps: showsGaps,
+                showsLocalTimes: showsLocalTimes
             )
         }
         set {
@@ -229,6 +243,7 @@ public final class LogModel {
             pattern = newValue.pattern
             columns = newValue.columns
             showsGaps = newValue.showsGaps
+            showsLocalTimes = newValue.showsLocalTimes
         }
     }
 

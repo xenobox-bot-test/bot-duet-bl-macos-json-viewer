@@ -9,6 +9,7 @@ struct LogTableView: NSViewRepresentable {
     let keyword: String
     let columns: [LogField]
     let showsGaps: Bool
+    let showsLocalTimes: Bool
     let marks: Set<LogEntry.ID>
     let revealRequest: Int
     let isFollowing: Bool
@@ -119,6 +120,7 @@ struct LogTableView: NSViewRepresentable {
         private var isFollowing = false
         private var displayedRevision = -1
         private var displayedRows = 0
+        private var displayedLocalTimes = false
         private var displayedMarks: Set<LogEntry.ID>
         private var displayedRevealRequest: Int
         private var isUpdating = false
@@ -145,7 +147,9 @@ struct LogTableView: NSViewRepresentable {
             let changedColumns = showColumns(columns, in: tableView)
             let changedFileColumn = show(.file, !log.sourceNames.isEmpty, after: .line, in: tableView)
             let changedGapColumn = show(.gap, log.showsGaps, after: .time, in: tableView)
-            if needsReload || changedColumns || changedFileColumn || changedGapColumn {
+            let changedTimes = log.showsLocalTimes != displayedLocalTimes
+            displayedLocalTimes = log.showsLocalTimes
+            if needsReload || changedColumns || changedFileColumn || changedGapColumn || changedTimes {
                 tableView.reloadData()
             } else if !isCurrent, let changedRow = log.changedRow {
                 let replaced = changedRow..<max(changedRow, min(displayedRows, rows))
@@ -364,7 +368,7 @@ struct LogTableView: NSViewRepresentable {
                     entry.level?.nsColor ?? .secondaryLabelColor
                 )
             case .time:
-                return styled(entry.timestamp ?? "", .systemFont(ofSize: textSize), .secondaryLabelColor)
+                return styled(log.timeText(of: entry), .systemFont(ofSize: textSize), .secondaryLabelColor)
             case .gap:
                 let gap = self.entry(at: row - 1).flatMap { LogGap(from: $0, to: entry) }
                 return styled(
