@@ -134,6 +134,7 @@ public final class DocumentModel: Identifiable {
     public private(set) var isFollowing = false
     public private(set) var isEdited = false
     public private(set) var isCompressed = false
+    private var canFollowMerged = false
     public private(set) var isChangedOnDisk = false
     public private(set) var isOutdated = false
     public private(set) var saveError: String?
@@ -367,33 +368,44 @@ public final class DocumentModel: Identifiable {
     }
 
     public var canFollow: Bool {
-        fileURL != nil && log != nil && !isEdited && !isCompressed
+        log != nil && !isEdited && (mergedURLs.isEmpty ? fileURL != nil && !isCompressed : canFollowMerged)
     }
 
     public func startFollowing(interval: Duration = .milliseconds(500)) {
-        guard canFollow, !isFollowing, let fileURL else { return }
+        guard canFollow, !isFollowing, let log else { return }
         isFollowing = true
         isOutdated = false
-        followTask = Task { [weak self] in
-            var follower = LogFollower(url: fileURL)
-            while !Task.isCancelled {
-                let current = follower
-                let result = await Task.detached { () -> Result<(LogFollower, LogUpdate?), Error> in
-                    var next = current
-                    return Result { try next.readChanges() }.map { (next, $0) }
-                }.value
-                guard !Task.isCancelled, self != nil else { return }
-                switch result {
-                case .success(let (next, update)):
-                    follower = next
-                    if let update { self?.show(update) }
-                case .failure(let error):
-                    self?.stopFollowing()
-                    self?.fileError = "\(fileURL.lastPathComponent): \(error.localizedDescription)"
+        if mergedURLs.isEmpty, let fileURL {
+            follow(LogFollower(url: fileURL), every: interval)
+        } else {
+            follow(MergedLogFollower(urls: mergedURLs.compactMap { $0 }, merged: log.entries), every: interval)
+        }
+    }
+
+    private func follow<Follower: LogFollowing>(_ first: Follower, every interval: Duration) {
+        followTask = Task.detached { [weak self] in
+            var follower = first
+            while !Task.isCancelled, self != nil {
+                do {
+                    if let update = try follower.readChanges() { await self?.showFollowed(update) }
+                } catch {
+                    await self?.stopFollowing(after: error)
                 }
                 try? await Task.sleep(for: interval)
             }
         }
+    }
+
+    private func showFollowed(_ update: LogUpdate) {
+        guard !Task.isCancelled else { return }
+        show(update)
+        if update.restartsFile { restoreMarks() }
+    }
+
+    private func stopFollowing(after error: Error) {
+        guard !Task.isCancelled else { return }
+        stopFollowing()
+        fileError = "\(title): \(error.localizedDescription)"
     }
 
     public func stopFollowing() {
@@ -407,7 +419,11 @@ public final class DocumentModel: Identifiable {
     func show(_ update: LogUpdate) {
         guard let log else { return }
         rawText.replaceTail(after: update.keptTextLength, with: update.text)
-        log.replaceRecords(from: update.firstLine, with: update.records)
+        if let entries = update.entries {
+            log.replaceEntries(from: update.firstLine, with: entries)
+        } else {
+            log.replaceRecords(from: update.firstLine, with: update.records)
+        }
         if mode != .formatted || isFormattedTextStale {
             isFormattedTextStale = true
         } else if formattedLog == nil {
@@ -486,6 +502,7 @@ public final class DocumentModel: Identifiable {
             }.value
             guard self.log === log else { return }
             parseTask?.cancel()
+            canFollowMerged = canFollow && url.isFileURL && !file.isCompressed
             rawText.replace(with: text)
             isEdited = false
             isCompressed = false

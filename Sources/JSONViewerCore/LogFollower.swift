@@ -5,13 +5,18 @@ public struct LogUpdate: Hashable, Sendable {
     public let records: [LogRecord]
     public let keptTextLength: Int
     public let text: String
+    public let entries: [LogEntry]?
 
     public var restartsFile: Bool {
         firstLine == 1
     }
 }
 
-public struct LogFollower: Sendable {
+public protocol LogFollowing: Sendable {
+    mutating func readChanges() throws -> LogUpdate?
+}
+
+public struct LogFollower: LogFollowing {
     private struct FileState: Hashable, Sendable {
         let identifier: UInt64
         let size: UInt64
@@ -51,7 +56,8 @@ public struct LogFollower: Sendable {
             firstLine: nextLine,
             records: parser.parse(data, firstLine: nextLine, baseOffset: Int(completeBytes)),
             keptTextLength: completeTextLength,
-            text: String(decoding: data, as: UTF8.self)
+            text: String(decoding: data, as: UTF8.self),
+            entries: nil
         )
         advance(past: data)
         return update

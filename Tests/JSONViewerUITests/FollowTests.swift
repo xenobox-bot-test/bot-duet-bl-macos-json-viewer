@@ -69,6 +69,35 @@ final class FollowTests: XCTestCase {
         }
     }
 
+    func testFollowsMergedLogs() async throws {
+        let api = try logFile("20:00:01 INFO api one\n20:00:04 INFO api two\n")
+        let worker = try logFile("20:00:02 INFO worker one\n")
+        let model = DocumentModel()
+        await model.open(api)
+        await model.merge(with: worker)
+        let log = try XCTUnwrap(model.log)
+        log.toggleMark(of: 2)
+        XCTAssertTrue(model.canFollow)
+        model.startFollowing(interval: .milliseconds(20))
+        try append("20:00:03 ERROR worker two\n  at Job.run\n", to: worker)
+        try await wait { log.entries.count == 5 }
+        XCTAssertEqual(log.entries.map(\.source), [0, 1, 1, 1, 0])
+        XCTAssertEqual(log.entries.map(\.id), Array(1...5))
+        XCTAssertEqual(log.levelCounts, [.info: 3, .error: 1])
+        try append("20:00:05 INFO api three\n", to: api)
+        try await wait { log.entries.count == 6 }
+        XCTAssertEqual(
+            model.text,
+            "20:00:01 INFO api one\n20:00:02 INFO worker one\n20:00:03 ERROR worker two\n  at Job.run\n"
+                + "20:00:04 INFO api two\n20:00:05 INFO api three\n"
+        )
+        XCTAssertEqual(log.marks, [2])
+        XCTAssertTrue(model.log === log)
+        XCTAssertEqual(log.sourceNames, [api.lastPathComponent, worker.lastPathComponent])
+        model.stopFollowing()
+        XCTAssertNil(model.fileError)
+    }
+
     func testFollowsLogThatStartsEmpty() async throws {
         let url = try logFile("")
         let model = DocumentModel()
