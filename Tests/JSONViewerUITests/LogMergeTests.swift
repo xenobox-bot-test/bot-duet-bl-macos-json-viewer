@@ -23,7 +23,7 @@ final class LogMergeTests: XCTestCase {
         XCTAssertNil(model.fileError)
         XCTAssertEqual(model.title, "api.log + worker.log")
         XCTAssertEqual(model.text, "20:00:01 INFO api one\n20:00:02 ERROR worker one\n20:00:03 ERROR api two\n20:00:04 INFO worker two\n")
-        XCTAssertFalse(model.canFollow)
+        XCTAssertTrue(model.canFollow)
         let log = try XCTUnwrap(model.log)
         XCTAssertEqual(log.sourceNames, ["api.log", "worker.log"])
         XCTAssertEqual(log.levelCounts, [.info: 2, .error: 2])

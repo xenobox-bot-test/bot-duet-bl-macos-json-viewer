@@ -171,6 +171,27 @@ public final class LogModel {
         }
     }
 
+    func insertMergedEntries(from firstLine: Int, with newEntries: [LogEntry]) {
+        let tracked = marks.union([selection].compactMap { $0 }).filter { $0 >= firstLine }
+        guard !tracked.isEmpty else { return replaceEntries(from: firstLine, with: newEntries) }
+        let linesBySource = Dictionary(grouping: newEntries, by: \.source)
+        var positions: [Int: Int] = [:]
+        var moved: [LogEntry.ID: LogEntry.ID] = [:]
+        for entry in entries[LogModel.count(of: entries, before: firstLine)...] {
+            let position = positions[entry.source, default: 0]
+            positions[entry.source] = position + 1
+            guard tracked.contains(entry.id), let lines = linesBySource[entry.source], position < lines.count,
+                  lines[position].record.rawText.hasPrefix(entry.record.rawText) else { continue }
+            moved[entry.id] = lines[position].id
+        }
+        let movedMarks = marks.filter { $0 < firstLine }.union(marks.compactMap { moved[$0] })
+        let movedSelection = selection.flatMap { $0 < firstLine ? $0 : moved[$0] }
+        selection = nil
+        replaceEntries(from: firstLine, with: newEntries)
+        marks = movedMarks
+        selection = movedSelection.flatMap { visibleRow(of: $0) == nil ? nil : $0 }
+    }
+
     func visibleRow(of id: LogEntry.ID) -> Int? {
         LogModel.rowIndex(of: id, in: visibleEntries)
     }
