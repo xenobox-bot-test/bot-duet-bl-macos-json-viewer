@@ -114,7 +114,7 @@ extension DocumentModel {
     func duplicateItem(at path: TreePath, undoManager: UndoManager?) async {
         await change("Duplicate Item", undoManager: undoManager) { text in
             JSONSource.item(at: path, in: text).map { item in
-                let copy = "," + JSONSource.text(in: item.separator, of: text) + JSONSource.text(in: item.whole, of: text)
+                let copy = "," + JSONSource.spacing(in: item.separator, of: text) + JSONSource.text(in: item.whole, of: text)
                 return SourceEdit(range: item.value.upperBound..<item.value.upperBound, source: copy)
             }
         }

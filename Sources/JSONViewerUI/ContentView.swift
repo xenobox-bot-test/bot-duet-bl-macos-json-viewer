@@ -252,7 +252,7 @@ public struct ContentView: View {
                 Task { await model.applyFormat(undoManager: undoManager) }
             }
             .help("Replace the original text with this layout")
-            .disabled(!model.canShowInRaw)
+            .disabled(!model.canShowInRaw || model.hasComments)
             wrapToggle(for: model.formattedText)
             GoToLineButton(request: $lineRequest)
             FindTextButtons(request: $findRequest)
@@ -284,6 +284,7 @@ public struct ContentView: View {
                 findRequest: findRequest,
                 lineRequest: lineRequest,
                 wrapsLines: wrapsLines,
+                hasComments: model.hasComments,
                 onFileDrop: { openDropped([$0]) },
                 onFileDropTargeted: { isDropTarget = $0 }
             )
@@ -402,7 +403,7 @@ struct StatusBar: View {
                 systemImage: "list.bullet"
             )
         } else if let value = model.jsonValue {
-            Label("Valid JSON, \(value.childCount) top-level items", systemImage: "checkmark.circle")
+            Label("\(model.hasComments ? "JSON with comments" : "Valid JSON"), \(value.childCount) top-level items", systemImage: "checkmark.circle")
         } else {
             Text("Empty")
                 .foregroundStyle(.secondary)
