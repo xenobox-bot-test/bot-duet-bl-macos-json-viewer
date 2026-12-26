@@ -420,7 +420,7 @@ public final class DocumentModel: Identifiable {
         guard let log else { return }
         rawText.replaceTail(after: update.keptTextLength, with: update.text)
         if let entries = update.entries {
-            log.replaceEntries(from: update.firstLine, with: entries)
+            log.insertMergedEntries(from: update.firstLine, with: entries)
         } else {
             log.replaceRecords(from: update.firstLine, with: update.records)
         }

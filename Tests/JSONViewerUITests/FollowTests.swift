@@ -77,6 +77,8 @@ final class FollowTests: XCTestCase {
         await model.merge(with: worker)
         let log = try XCTUnwrap(model.log)
         log.toggleMark(of: 2)
+        log.toggleMark(of: 3)
+        log.selection = 3
         XCTAssertTrue(model.canFollow)
         model.startFollowing(interval: .milliseconds(20))
         try append("20:00:03 ERROR worker two\n  at Job.run\n", to: worker)
@@ -91,7 +93,8 @@ final class FollowTests: XCTestCase {
             "20:00:01 INFO api one\n20:00:02 INFO worker one\n20:00:03 ERROR worker two\n  at Job.run\n"
                 + "20:00:04 INFO api two\n20:00:05 INFO api three\n"
         )
-        XCTAssertEqual(log.marks, [2])
+        XCTAssertEqual(log.marks, [2, 5])
+        XCTAssertEqual(log.selection, 5)
         XCTAssertTrue(model.log === log)
         XCTAssertEqual(log.sourceNames, [api.lastPathComponent, worker.lastPathComponent])
         model.stopFollowing()
