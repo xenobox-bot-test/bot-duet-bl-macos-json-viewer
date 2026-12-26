@@ -215,6 +215,8 @@ final class SnapshotTests: XCTestCase {
         {"time":"2026-12-24T20:00:02Z","level":"warn","msg":"two","status":404}
         {"time":"2026-12-24T20:00:03Z","level":"error","msg":"three","status":500}
         {"time":"2026-12-24T20:00:04Z","level":"debug","msg":"four","status":200}
+        {"time":"2026-12-24T20:00:05Z","level":"trace","msg":"five","status":200}
+        {"time":"2026-12-24T20:00:06Z","level":"fatal","msg":"six","status":500}
         """
         for (name, text, modes) in [("log", log, [ViewMode.tree, .raw]), ("json", sample, ViewMode.allCases)] {
             for mode in modes {
@@ -227,6 +229,7 @@ final class SnapshotTests: XCTestCase {
                 let size = controller.sizeThatFits(in: NSSize(width: 640, height: 420))
                 print("[measured] \(name) in \(mode.rawValue) needs \(Int(size.width)) points of 640")
                 XCTAssertGreaterThan(size.width, 0)
+                XCTAssertLessThanOrEqual(size.width, 640, "\(name) in \(mode.rawValue)")
             }
         }
     }

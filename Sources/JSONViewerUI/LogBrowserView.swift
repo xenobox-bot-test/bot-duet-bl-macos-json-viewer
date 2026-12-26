@@ -73,64 +73,72 @@ struct LogFilterBar: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 8) {
-                ForEach(LogLevel.allCases.filter { log.levelCounts[$0] != nil || log.levels.contains($0) }) { level in
-                    Toggle(isOn: Binding(
-                        get: { log.levels.contains(level) },
-                        set: { _ in log.toggle(level) }
-                    )) {
-                        Text("\(level.rawValue.capitalized) \(log.levelCounts[level] ?? 0)")
+            AdaptiveBar {
+                HStack(spacing: 8) {
+                    ForEach(LogLevel.allCases.filter { log.levelCounts[$0] != nil || log.levels.contains($0) }) { level in
+                        Toggle(isOn: Binding(
+                            get: { log.levels.contains(level) },
+                            set: { _ in log.toggle(level) }
+                        )) {
+                            Text("\(level.rawValue.capitalized) \(log.levelCounts[level] ?? 0)")
+                        }
+                        .toggleStyle(.button)
+                        .tint(level.color)
                     }
-                    .toggleStyle(.button)
-                    .tint(level.color)
+                    LogNavigationButtons(log: log)
                 }
-                LogNavigationButtons(log: log)
-                TextField("Keyword", text: $log.keyword)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(minWidth: 100)
-                    .focused($isKeywordFocused)
-                    .background {
-                        Button("Find") { isKeywordFocused = true }
-                            .keyboardShortcut("f", modifiers: .command)
-                            .opacity(0)
-                            .accessibilityHidden(true)
-                    }
-                    .help("Text to look for, or a regular expression between slashes like /time(d )?out/")
-                InvalidExpressionIcon(query: log.keyword)
-                SavedFilterMenu(log: log, savedFilters: savedFilters)
+                HStack(spacing: 8) {
+                    TextField("Keyword", text: $log.keyword)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(minWidth: 100)
+                        .focused($isKeywordFocused)
+                        .background {
+                            Button("Find") { isKeywordFocused = true }
+                                .keyboardShortcut("f", modifiers: .command)
+                                .opacity(0)
+                                .accessibilityHidden(true)
+                        }
+                        .help("Text to look for, or a regular expression between slashes like /time(d )?out/")
+                    InvalidExpressionIcon(query: log.keyword)
+                    SavedFilterMenu(log: log, savedFilters: savedFilters)
+                }
             }
-            HStack(spacing: 8) {
-                timeField("From 10:05", text: $log.startTime, label: "Start time")
-                Text("to")
-                    .foregroundStyle(.secondary)
-                timeField("Until 10:10", text: $log.endTime, label: "End time")
-                if let error = log.timeError {
-                    FilterErrorIcon(message: error.message, help: error.message)
+            AdaptiveBar {
+                HStack(spacing: 8) {
+                    timeField("From 10:05", text: $log.startTime, label: "Start time")
+                    Text("to")
+                        .foregroundStyle(.secondary)
+                    timeField("Until 10:10", text: $log.endTime, label: "End time")
+                    if let error = log.timeError {
+                        FilterErrorIcon(message: error.message, help: error.message)
+                    }
                 }
-                TextField("@.status >= 500", text: $log.conditionText)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(.body, design: .monospaced))
-                    .frame(minWidth: 140)
-                    .accessibilityLabel("JSONPath condition")
-                if let error = log.conditionError {
-                    FilterErrorIcon(message: error.message, help: "\(error.message) at character \(error.position + 1)")
+                HStack(spacing: 8) {
+                    TextField("@.status >= 500", text: $log.conditionText)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
+                        .frame(minWidth: 140)
+                        .accessibilityLabel("JSONPath condition")
+                    if let error = log.conditionError {
+                        FilterErrorIcon(message: error.message, help: "\(error.message) at character \(error.position + 1)")
+                    }
+                    Toggle("Timeline", systemImage: "chart.bar.xaxis", isOn: $log.showsTimeline)
+                        .toggleStyle(.button)
+                        .labelStyle(.iconOnly)
+                        .help("Show how many lines were written over time")
+                    Toggle("Group Similar Lines", systemImage: "square.stack.3d.up", isOn: $log.showsGroups)
+                        .toggleStyle(.button)
+                        .labelStyle(.iconOnly)
+                        .help("Group lines that differ only in numbers and identifiers")
+                    LogFieldValuesButton(log: log)
+                    columnMenu
+                    OpenAsTableButton(log: log)
+                    Button("Export…", systemImage: "square.and.arrow.up", action: onExport)
+                        .labelStyle(.iconOnly)
+                        .keyboardShortcut("s", modifiers: [.command, .shift])
+                        .disabled(log.visibleEntries.isEmpty)
+                        .help("Save the lines shown to a file")
                 }
-                Toggle("Timeline", systemImage: "chart.bar.xaxis", isOn: $log.showsTimeline)
-                    .toggleStyle(.button)
-                    .labelStyle(.iconOnly)
-                    .help("Show how many lines were written over time")
-                Toggle("Group Similar Lines", systemImage: "square.stack.3d.up", isOn: $log.showsGroups)
-                    .toggleStyle(.button)
-                    .labelStyle(.iconOnly)
-                    .help("Group lines that differ only in numbers and identifiers")
-                LogFieldValuesButton(log: log)
-                columnMenu
-                OpenAsTableButton(log: log)
-                Button("Export…", systemImage: "square.and.arrow.up", action: onExport)
-                    .labelStyle(.iconOnly)
-                    .keyboardShortcut("s", modifiers: [.command, .shift])
-                    .disabled(log.visibleEntries.isEmpty)
-                    .help("Save the lines shown to a file")
             }
             if log.filterToReturnTo != nil { ReturnToFilterBar(log: log) }
             if let pattern = log.pattern {
@@ -183,7 +191,7 @@ struct LogFilterBar: View {
     private func timeField(_ prompt: String, text: Binding<String>, label: String) -> some View {
         TextField(prompt, text: text)
             .textFieldStyle(.roundedBorder)
-            .frame(minWidth: 90, maxWidth: 190)
+            .frame(minWidth: 90, idealWidth: 150, maxWidth: 190)
             .accessibilityLabel(label)
     }
 }

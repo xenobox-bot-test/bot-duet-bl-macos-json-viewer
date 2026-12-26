@@ -169,27 +169,30 @@ public struct ContentView: View {
     }
 
     private var header: some View {
-        HStack {
-            Button("Open", systemImage: "folder") { isChoosingFile = true }
-                .keyboardShortcut("o", modifiers: .command)
-            if let recentFiles = model.recentFiles, !recentFiles.urls.isEmpty {
-                Menu("Open Recent", systemImage: "clock") {
-                    RecentFileItems(recentFiles: recentFiles, onOpen: open)
+        AdaptiveBar {
+            HStack {
+                Button("Open", systemImage: "folder") { isChoosingFile = true }
+                    .keyboardShortcut("o", modifiers: .command)
+                if let recentFiles = model.recentFiles, !recentFiles.urls.isEmpty {
+                    Menu("Open Recent", systemImage: "clock") {
+                        RecentFileItems(recentFiles: recentFiles, onOpen: open)
+                    }
+                    .labelStyle(.iconOnly)
+                    .fixedSize()
+                    .help("Open Recent")
                 }
-                .labelStyle(.iconOnly)
+                Picker("View", selection: $model.mode) {
+                    ForEach(model.modes) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
                 .fixedSize()
-                .help("Open Recent")
             }
-            Picker("View", selection: $model.mode) {
-                ForEach(model.modes) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
+            HStack {
+                modeControls
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Spacer()
-            modeControls
         }
         .padding(8)
     }
