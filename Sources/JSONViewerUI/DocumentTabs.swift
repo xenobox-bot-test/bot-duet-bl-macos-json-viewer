@@ -162,13 +162,21 @@ public final class DocumentTabs {
         close(model)
     }
 
-    func openText(_ text: String?) {
+    func openText(_ text: String?, as mode: ViewMode = .tree) {
         guard let text, text.contains(where: { !$0.isWhitespace }) else {
             selected.fileError = "There is no text on the clipboard"
             return
         }
         let target = selected.isBlank ? selected : add()
         target.text = text
+        target.mode = mode
+    }
+
+    func openComparison(of text: String, with other: String, named name: String) async {
+        openText(text)
+        let model = selected
+        await model.waitForParse()
+        await model.compare(withPasted: other, named: name)
     }
 
     public func openDropped(_ urls: [URL]) async {

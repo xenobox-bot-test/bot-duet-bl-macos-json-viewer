@@ -69,6 +69,41 @@ final class DocumentTabsTests: XCTestCase {
         XCTAssertEqual(tabs.selected.text, "{\n  \"id\": 1\n}")
     }
 
+    func testComparesTwoLines() async throws {
+        let tabs = DocumentTabs()
+        tabs.selected.text = "{\"id\":1,\"ms\":30}\n{\"id\":2,\"ms\":30}\n"
+        await tabs.selected.waitForParse()
+        let lines = try XCTUnwrap(tabs.selected.log).entries.map(\.record.rawText)
+        await tabs.openComparison(of: lines[0], with: lines[1], named: "line 2")
+        XCTAssertEqual(tabs.tabs.count, 2)
+        XCTAssertEqual(tabs.selected.mode, .diff)
+        XCTAssertEqual(tabs.selected.comparison?.title, "line 2")
+        XCTAssertEqual(tabs.selected.comparison?.diff.changes.map(\.location.description), ["$.id"])
+    }
+
+    func testOpensShownLinesAsATable() async throws {
+        let tabs = DocumentTabs()
+        tabs.selected.text = """
+        {"level":"info","path":"/a","ms":30}
+        not json
+        {"level":"error","path":"/b","ms":7}
+        {"level":"info","path":"/c","ms":100}
+        """
+        await tabs.selected.waitForParse()
+        let log = try XCTUnwrap(tabs.selected.log)
+        log.toggle(.info)
+        await log.waitForFilter()
+        tabs.openText(await log.objectListText(), as: .table)
+        XCTAssertEqual(tabs.tabs.count, 2)
+        await tabs.selected.waitForParse()
+        let table = try XCTUnwrap(tabs.selected.table)
+        await table.waitForTable()
+        XCTAssertEqual(table.summary, "2 rows, 3 columns")
+        table.sort(TableModel.Sorting(column: try XCTUnwrap(table.shownColumns.last), ascending: false))
+        await table.waitForTable()
+        XCTAssertEqual(table.columnSummary?.numbers.sum, 130)
+    }
+
     func testKeepsPastedTextInItsTab() async throws {
         let tabs = DocumentTabs()
         tabs.selected.text = "[1]"

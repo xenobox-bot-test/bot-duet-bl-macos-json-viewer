@@ -27,6 +27,25 @@ final class ValueEditingTests: XCTestCase {
         XCTAssertEqual(model.tree?.outline.rows.last?.id, [1, 1])
     }
 
+    func testShowsRepeatedKeys() async throws {
+        let model = DocumentModel(text: #"{"port":1,"list":[{"id":1,"id":2}],"port":2}"#)
+        await model.waitForDuplicateKeys()
+        XCTAssertEqual(model.duplicateKeys, [[1, 0, 1], [2]])
+        model.mode = .formatted
+        for path in [[1, 0, 1], [2], [1, 0, 1]] {
+            model.showNextDuplicateKey()
+            XCTAssertEqual(model.mode, .tree)
+            XCTAssertEqual(model.tree?.selection, path)
+        }
+        await model.removeItem(at: [2], undoManager: nil)
+        await model.waitForParse()
+        await model.waitForDuplicateKeys()
+        XCTAssertEqual(model.duplicateKeys, [[1, 0, 1]])
+        model.text = "20:00:01 INFO one\n20:00:02 INFO two\n"
+        await model.waitForParse()
+        XCTAssertEqual(model.duplicateKeys, [])
+    }
+
     func testKeepsComments() async throws {
         let model = DocumentModel(text: "{\n  // port\n  \"port\": 80, // old\n  \"tls\": false,\n}\n")
         XCTAssertNil(model.error)

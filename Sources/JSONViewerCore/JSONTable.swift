@@ -192,7 +192,7 @@ public struct JSONTableSource: Hashable, Identifiable, Sendable {
 extension JSONValue {
     private static let listedItems = 20
 
-    var isObject: Bool {
+    public var isObject: Bool {
         if case .object = self { return true }
         return false
     }

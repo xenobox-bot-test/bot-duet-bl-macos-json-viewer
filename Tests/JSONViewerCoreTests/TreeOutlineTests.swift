@@ -21,6 +21,13 @@ final class TreeOutlineTests: XCTestCase {
 
     private let sample = #"{"a":[1,{"b":null}],"c":"x","d":{}}"#
 
+    func testFindsRepeatedKeys() throws {
+        let value = try JSONParser().parse(#"{"a":1,"b":{"c":1,"d":2,"c":{"x":1,"x":2}},"a":[{"y":1},{"y":1,"y":2,"y":3}]}"#)
+        XCTAssertEqual(value.duplicateKeys(), [[1, 2], [1, 2, 1], [2], [2, 1, 1], [2, 1, 2]])
+        XCTAssertEqual(value.duplicateKeys(limit: 2), [[1, 2], [1, 2, 1]])
+        XCTAssertEqual(try JSONParser().parse(sample).duplicateKeys(), [])
+    }
+
     func testExpandsAnotherDocumentAlike() throws {
         var old = try outline(#"{"a":[1,{"b":[2]}],"c":{"d":{"e":1}},"f":{}}"#)
         old.reveal([0, 1, 0, 0])

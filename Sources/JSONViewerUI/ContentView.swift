@@ -136,9 +136,12 @@ public struct ContentView: View {
         }
     }
 
-    private var openText: ((String) -> Void)? {
+    private var openText: OpenTextAction? {
         guard let tabs else { return nil }
-        return { tabs.openText($0) }
+        return OpenTextAction(
+            open: { tabs.openText($0, as: $1) },
+            compare: { text, other, name in Task { await tabs.openComparison(of: text, with: other, named: name) } }
+        )
     }
 
     private func open(_ url: URL) {
@@ -166,27 +169,30 @@ public struct ContentView: View {
     }
 
     private var header: some View {
-        HStack {
-            Button("Open", systemImage: "folder") { isChoosingFile = true }
-                .keyboardShortcut("o", modifiers: .command)
-            if let recentFiles = model.recentFiles, !recentFiles.urls.isEmpty {
-                Menu("Open Recent", systemImage: "clock") {
-                    RecentFileItems(recentFiles: recentFiles, onOpen: open)
+        AdaptiveBar {
+            HStack {
+                Button("Open", systemImage: "folder") { isChoosingFile = true }
+                    .keyboardShortcut("o", modifiers: .command)
+                if let recentFiles = model.recentFiles, !recentFiles.urls.isEmpty {
+                    Menu("Open Recent", systemImage: "clock") {
+                        RecentFileItems(recentFiles: recentFiles, onOpen: open)
+                    }
+                    .labelStyle(.iconOnly)
+                    .fixedSize()
+                    .help("Open Recent")
                 }
-                .labelStyle(.iconOnly)
+                Picker("View", selection: $model.mode) {
+                    ForEach(model.modes) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
                 .fixedSize()
-                .help("Open Recent")
             }
-            Picker("View", selection: $model.mode) {
-                ForEach(model.modes) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
+            HStack {
+                modeControls
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Spacer()
-            modeControls
         }
         .padding(8)
     }
@@ -378,6 +384,17 @@ struct StatusBar: View {
     var body: some View {
         HStack {
             summary
+            if !model.duplicateKeys.isEmpty {
+                Button(action: model.showNextDuplicateKey) {
+                    Label(
+                        "\(model.duplicateKeys.count) repeated \(model.duplicateKeys.count == 1 ? "key" : "keys")",
+                        systemImage: "exclamationmark.triangle"
+                    )
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.orange)
+                .help("An object has the same key more than once, and most programs keep only the last one. Click to see it.")
+            }
             Spacer()
             if let location = model.activeTree?.selectedLocation {
                 Text(location.description)

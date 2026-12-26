@@ -133,6 +133,8 @@ public final class DocumentModel: Identifiable {
     private var parsedValue = Uncompared<JSONValue?>(value: nil)
     public private(set) var error: JSONParseError?
     private(set) var hasComments = false
+    private(set) var duplicateKeys: [TreePath] = []
+    @ObservationIgnored private var duplicateTask: Task<Void, Never>?
     public private(set) var tree: TreeModel?
     public private(set) var log: LogModel?
     private(set) var table: TableModel?
@@ -479,9 +481,9 @@ public final class DocumentModel: Identifiable {
         await compare(with: model.comparisonSource, named: model.title, error: model.error)
     }
 
-    func compare(withPasted text: String?) async {
+    func compare(withPasted text: String?, named name: String = "Clipboard") async {
         let content = await Task.detached { ParsedContent(text: text ?? "") }.value
-        await compare(with: content.comparisonSource, named: "Clipboard", error: content.error)
+        await compare(with: content.comparisonSource, named: name, error: content.error)
     }
 
     private func compare(with other: ComparisonSource?, named title: String, error: JSONParseError?) async {
@@ -690,6 +692,29 @@ public final class DocumentModel: Identifiable {
         ViewMode.allCases.filter { $0 != .table || log == nil }
     }
 
+    private func findDuplicateKeys() {
+        duplicateTask?.cancel()
+        duplicateKeys = []
+        guard let value = jsonValue, format != .csv else { return }
+        duplicateTask = Task { [weak self] in
+            let search = Task.detached(priority: .utility) { value.duplicateKeys() }
+            let found = await withTaskCancellationHandler { await search.value } onCancel: { search.cancel() }
+            guard !Task.isCancelled else { return }
+            self?.duplicateKeys = found
+        }
+    }
+
+    func waitForDuplicateKeys() async {
+        await duplicateTask?.value
+    }
+
+    func showNextDuplicateKey() {
+        guard let first = duplicateKeys.first else { return }
+        let shown = mode == .tree ? tree?.selection.flatMap { duplicateKeys.firstIndex(of: $0) } : nil
+        let next = shown.map { ($0 + 1) % duplicateKeys.count } ?? 0
+        showInTree(duplicateKeys.indices.contains(next) ? duplicateKeys[next] : first)
+    }
+
     private func scheduleParse() {
         parseTask?.cancel()
         let text = text
@@ -719,6 +744,7 @@ public final class DocumentModel: Identifiable {
         parsedValue = Uncompared(value: content.value)
         error = content.error
         hasComments = content.hasComments
+        findDuplicateKeys()
         tree = content.outline.map(TreeModel.init(outline:))
         if let state { tree?.restore(state) }
         treeState = tree == nil ? state : nil

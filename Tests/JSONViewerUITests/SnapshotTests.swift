@@ -215,6 +215,8 @@ final class SnapshotTests: XCTestCase {
         {"time":"2026-12-24T20:00:02Z","level":"warn","msg":"two","status":404}
         {"time":"2026-12-24T20:00:03Z","level":"error","msg":"three","status":500}
         {"time":"2026-12-24T20:00:04Z","level":"debug","msg":"four","status":200}
+        {"time":"2026-12-24T20:00:05Z","level":"trace","msg":"five","status":200}
+        {"time":"2026-12-24T20:00:06Z","level":"fatal","msg":"six","status":500}
         """
         for (name, text, modes) in [("log", log, [ViewMode.tree, .raw]), ("json", sample, ViewMode.allCases)] {
             for mode in modes {
@@ -223,11 +225,52 @@ final class SnapshotTests: XCTestCase {
                 await tabs.selected.waitForParse()
                 tabs.selected.mode = mode
                 await tabs.selected.table?.waitForTable()
-                let controller = NSHostingController(rootView: DocumentTabsView(tabs: tabs))
-                let size = controller.sizeThatFits(in: NSSize(width: 640, height: 420))
-                print("[measured] \(name) in \(mode.rawValue) needs \(Int(size.width)) points of 640")
-                XCTAssertGreaterThan(size.width, 0)
+                let size = narrowestSize(of: DocumentTabsView(tabs: tabs))
+                print("[measured] \(name) in \(mode.rawValue) asks for \(size.width) points of 640")
+                let window = NSWindow(
+                    contentRect: NSRect(x: 100, y: 120, width: 640, height: 420),
+                    styleMask: [.titled, .resizable],
+                    backing: .buffered,
+                    defer: false
+                )
+                window.isReleasedWhenClosed = false
+                window.contentView = NSHostingView(rootView: DocumentTabsView(tabs: tabs).frame(minWidth: 640, minHeight: 420))
+                window.setContentSize(NSSize(width: 640, height: 420))
+                window.orderFrontRegardless()
+                EventPump.run(for: 0.3)
+                let content = try XCTUnwrap(window.contentView)
+                print("[measured] \(name) in \(mode.rawValue) window is \(content.frame.width) points wide")
+                XCTAssertEqual(content.frame.width, 640, accuracy: 1, "\(name) in \(mode.rawValue)")
+                for view in controls(in: content) {
+                    let frame = view.convert(view.bounds, to: content)
+                    print("[measured] \(name) in \(mode.rawValue) \(type(of: view)) \(frame.minX) to \(frame.maxX)")
+                    XCTAssertGreaterThanOrEqual(frame.minX, -1, "\(type(of: view)) of \(name) in \(mode.rawValue)")
+                    XCTAssertLessThanOrEqual(frame.maxX, 641, "\(type(of: view)) of \(name) in \(mode.rawValue)")
+                }
+                let frames = controls(in: content).filter { $0 is NSControl }.map { $0.convert($0.bounds, to: content) }
+                for (position, frame) in frames.enumerated() {
+                    for other in frames.dropFirst(position + 1) {
+                        XCTAssertFalse(frame.insetBy(dx: 1, dy: 1).intersects(other), "\(name) in \(mode.rawValue): \(frame) and \(other)")
+                    }
+                }
+                window.close()
             }
+        }
+        let logModel = try XCTUnwrap(DocumentModel(text: log).log)
+        let bar = narrowestSize(of: LogFilterBar(log: logModel, savedFilters: SavedFilters(), onExport: {}))
+        print("[measured] log filter bar asks for \(bar.width) points of 640")
+        XCTAssertLessThanOrEqual(bar.width, 640)
+    }
+
+    private func narrowestSize(of view: some View) -> NSSize {
+        NSHostingController(rootView: view).sizeThatFits(in: NSSize(width: 640, height: 420))
+    }
+
+    private func controls(in view: NSView) -> [NSView] {
+        view.subviews.flatMap { subview -> [NSView] in
+            if subview.isHidden { return [] }
+            if subview is NSScrollView || subview is NSControl { return [subview] }
+            return (subview is NSSplitView ? [subview] : []) + controls(in: subview)
         }
     }
 

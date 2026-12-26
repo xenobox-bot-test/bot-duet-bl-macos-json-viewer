@@ -51,6 +51,7 @@ struct LogTableView: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.resizeText(to: context.environment.textSize)
+        context.coordinator.openText = context.environment.openText
         context.coordinator.display(log, keyword: keyword, columns: columns, isFollowing: isFollowing)
     }
 
@@ -118,6 +119,7 @@ struct LogTableView: NSViewRepresentable {
         private var keyword = KeywordMatcher("")
         private var fields: [NSUserInterfaceItemIdentifier: LogField] = [:]
         private var isFollowing = false
+        var openText: OpenTextAction?
         private var displayedRevision = -1
         private var displayedRows = 0
         private var displayedLocalTimes = false
@@ -299,6 +301,9 @@ struct LogTableView: NSViewRepresentable {
             let selectedRows = tableView.selectedRowIndexes
             let rows = selectedRows.contains(tableView.clickedRow) ? selectedRows : [tableView.clickedRow]
             addItem(rows.count == 1 ? "Copy Line" : "Copy \(rows.count) Lines", #selector(copyLines(from:)), rows, to: menu)
+            if openText != nil, rows.count == 2, rows.allSatisfy({ self.entry(at: $0)?.record.value?.isObject == true }) {
+                addItem("Compare 2 Lines", #selector(compareLines), rows, to: menu)
+            }
             addItem(log.marks.contains(entry.id) ? "Unmark Line" : "Mark Line", #selector(toggleMark), entry.id, to: menu)
             if log.isFiltering { addItem("Show in Full Log", #selector(showInFullLog), entry.id, to: menu) }
             guard entry.time != nil else { return }
@@ -316,6 +321,13 @@ struct LogTableView: NSViewRepresentable {
         @objc private func copyLines(from item: NSMenuItem) {
             guard let rows = item.representedObject as? IndexSet else { return }
             copyLines(rows)
+        }
+
+        @objc private func compareLines(_ item: NSMenuItem) {
+            guard let rows = item.representedObject as? IndexSet else { return }
+            let lines = rows.compactMap(entry(at:))
+            guard lines.count == 2 else { return }
+            openText?.compare(lines[0].record.rawText, lines[1].record.rawText, "line \(lines[1].id)")
         }
 
         @objc private func showInFullLog(_ item: NSMenuItem) {
