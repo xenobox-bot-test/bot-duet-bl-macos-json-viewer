@@ -137,7 +137,11 @@ public struct ContentView: View {
     }
 
     private var openText: OpenTextAction? {
-        tabs.map { tabs in OpenTextAction { tabs.openText($0, as: $1) } }
+        guard let tabs else { return nil }
+        return OpenTextAction(
+            open: { tabs.openText($0, as: $1) },
+            compare: { text, other, name in Task { await tabs.openComparison(of: text, with: other, named: name) } }
+        )
     }
 
     private func open(_ url: URL) {

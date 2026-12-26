@@ -172,6 +172,13 @@ public final class DocumentTabs {
         target.mode = mode
     }
 
+    func openComparison(of text: String, with other: String, named name: String) async {
+        openText(text)
+        let model = selected
+        await model.waitForParse()
+        await model.compare(withPasted: other, named: name)
+    }
+
     public func openDropped(_ urls: [URL]) async {
         if selected.mode == .diff, selected.hasDocument, let url = urls.first {
             await selected.compare(with: url)

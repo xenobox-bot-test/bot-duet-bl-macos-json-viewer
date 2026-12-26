@@ -481,9 +481,9 @@ public final class DocumentModel: Identifiable {
         await compare(with: model.comparisonSource, named: model.title, error: model.error)
     }
 
-    func compare(withPasted text: String?) async {
+    func compare(withPasted text: String?, named name: String = "Clipboard") async {
         let content = await Task.detached { ParsedContent(text: text ?? "") }.value
-        await compare(with: content.comparisonSource, named: "Clipboard", error: content.error)
+        await compare(with: content.comparisonSource, named: name, error: content.error)
     }
 
     private func compare(with other: ComparisonSource?, named title: String, error: JSONParseError?) async {

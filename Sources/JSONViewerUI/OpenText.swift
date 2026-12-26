@@ -3,6 +3,7 @@ import SwiftUI
 
 struct OpenTextAction {
     let open: (String, ViewMode) -> Void
+    let compare: (_ text: String, _ other: String, _ name: String) -> Void
 
     func callAsFunction(_ text: String, as mode: ViewMode = .tree) {
         open(text, mode)
