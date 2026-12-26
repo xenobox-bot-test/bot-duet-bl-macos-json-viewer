@@ -3,9 +3,10 @@ import JSONViewerCore
 import SwiftUI
 
 struct DiffView: View {
-    let comparison: Comparison
+    @Bindable var comparison: Comparison
     let matchByID: (Bool) -> Void
     let onShowInTree: ((JSONLocation) -> Void)?
+    @FocusState private var isFilterFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,10 +15,26 @@ struct DiffView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
+                TextField("Filter changes", text: $comparison.filterText)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(minWidth: 90, maxWidth: 200)
+                    .focused($isFilterFocused)
+                    .background {
+                        Button("Find") { isFilterFocused = true }
+                            .keyboardShortcut("f", modifiers: .command)
+                            .opacity(0)
+                            .accessibilityHidden(true)
+                    }
                 Toggle("Match Items by ID", isOn: Binding(get: { comparison.matchesByID }, set: matchByID))
                     .toggleStyle(.checkbox)
                     .help("Compare list items that have the same id, key or name, whatever their order")
                 counts(revision: comparison.listRevision)
+                Button("Copy Changes", systemImage: "doc.on.doc") {
+                    Task { Clipboard.copy(await comparison.changesText()) }
+                }
+                .labelStyle(.iconOnly)
+                .help("Copy the changes shown as text")
+                .disabled(comparison.diff.changes.isEmpty)
             }
             .controlSize(.small)
             .padding(8)

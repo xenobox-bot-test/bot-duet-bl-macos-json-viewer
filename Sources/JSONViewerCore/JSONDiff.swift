@@ -3,6 +3,17 @@ public struct JSONChange: Identifiable, Hashable, Sendable {
         case added
         case removed
         case changed
+
+        var sign: String {
+            switch self {
+            case .added:
+                return "+"
+            case .removed:
+                return "-"
+            case .changed:
+                return "~"
+            }
+        }
     }
 
     public let id: Int
@@ -27,8 +38,23 @@ public struct JSONDiff: Hashable, Sendable {
         counts[kind, default: 0]
     }
 
-    public func changes(hiding kinds: Set<JSONChange.Kind>) -> [JSONChange] {
-        kinds.isEmpty ? changes : changes.filter { !kinds.contains($0.kind) }
+    public func changes(hiding kinds: Set<JSONChange.Kind>, containing query: String = "") -> [JSONChange] {
+        let shown = kinds.isEmpty ? changes : changes.filter { !kinds.contains($0.kind) }
+        guard !query.isEmpty else { return shown }
+        let matcher = KeywordMatcher(query)
+        return shown.filter { change in
+            matcher.matches(change.location.description)
+                || change.left.map(matcher.matchesScalar) == true
+                || change.right.map(matcher.matchesScalar) == true
+        }
+    }
+
+    public static func text(of changes: [JSONChange]) -> String {
+        let formatter = JSONFormatter(style: .compact)
+        return changes.map { change in
+            let values = [change.left, change.right].compactMap { $0.map(formatter.string(from:)) }
+            return "\(change.kind.sign) \(change.location): \(values.joined(separator: " → "))\n"
+        }.joined()
     }
 
     private mutating func record(

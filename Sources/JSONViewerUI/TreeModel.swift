@@ -85,6 +85,10 @@ public final class TreeModel {
         change { $0.setExpanded(expanded, at: selection) }
     }
 
+    func expand(_ path: TreePath) {
+        change { $0.setExpanded(true, at: path) }
+    }
+
     public func expandAll() {
         change { $0.expandAll() }
     }

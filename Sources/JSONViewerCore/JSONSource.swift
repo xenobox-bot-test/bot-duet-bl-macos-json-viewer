@@ -20,6 +20,25 @@ public enum JSONSource {
         }
     }
 
+    public static func insertion(
+        of value: String,
+        key: String?,
+        afterItems count: Int,
+        at path: TreePath,
+        in text: String
+    ) -> (range: Range<Int>, source: String)? {
+        guard count > 0 else {
+            guard let container = utf8Range(of: path, in: text), container.count >= 2 else { return nil }
+            let member = key.map { JSONFormatter.quoted($0) + ": " } ?? ""
+            return ((container.lowerBound + 1)..<(container.upperBound - 1), member + value)
+        }
+        guard let last = item(at: path + [count - 1], in: text) else { return nil }
+        let colon = last.key.map { self.text(in: $0.upperBound..<last.value.lowerBound, of: text) } ?? ""
+        let member = key.map { JSONFormatter.quoted($0) + colon } ?? ""
+        let end = last.value.upperBound
+        return (end..<end, "," + self.text(in: last.separator, of: text) + member + value)
+    }
+
     public static func text(in range: Range<Int>, of text: String) -> String {
         String(decoding: Array(text.utf8.dropFirst(range.lowerBound).prefix(range.count)), as: UTF8.self)
     }

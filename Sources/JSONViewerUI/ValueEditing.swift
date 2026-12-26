@@ -13,12 +13,14 @@ struct ValueDraft: Equatable {
     enum Part {
         case key
         case value
+        case newItem
     }
 
     let path: TreePath
     let place: String
     var source: String
     var part = Part.value
+    var newKey: String?
 }
 
 private struct SourceEdit: Sendable {
@@ -29,8 +31,16 @@ private struct SourceEdit: Sendable {
 extension DocumentModel {
     func draft(at path: TreePath, part: ValueDraft.Part = .value) async -> ValueDraft? {
         guard canShowInRaw, let place = tree?.pathText(at: path) else { return nil }
-        if part == .key {
+        switch part {
+        case .key:
             return tree?.keyText(at: path).map { ValueDraft(path: path, place: place, source: $0, part: .key) }
+        case .newItem:
+            guard let container = jsonValue?.value(at: path), container.isContainer else { return nil }
+            var draft = ValueDraft(path: path, place: place, source: "", part: .newItem)
+            if case .object = container { draft.newKey = "" }
+            return draft
+        case .value:
+            break
         }
         let text = text
         return await Task.detached {
@@ -45,7 +55,7 @@ extension DocumentModel {
         switch draft.part {
         case .key:
             guard draft.source != tree?.keyText(at: path) else { return }
-            guard !hasKey(draft.source, besideItemAt: path) else {
+            guard !hasKey(draft.source, inObjectAt: Array(path.dropLast())) else {
                 fileError = "\(draft.place): the object already has the key \"\(draft.source)\""
                 return
             }
@@ -60,6 +70,31 @@ extension DocumentModel {
             }
             await change("Edit Value", undoManager: undoManager) { text in
                 JSONSource.utf8Range(of: path, in: text).map { SourceEdit(range: $0, source: source) }
+            }
+        case .newItem:
+            await addItem(draft, undoManager: undoManager)
+        }
+    }
+
+    private func addItem(_ draft: ValueDraft, undoManager: UndoManager?) async {
+        let (path, key) = (draft.path, draft.newKey)
+        guard let source = JSONSource.value(from: draft.source) else {
+            fileError = "\(draft.place): \(draft.source) is not a JSON value"
+            return
+        }
+        guard key?.isEmpty != true else {
+            fileError = "\(draft.place): the new item needs a key"
+            return
+        }
+        if let key, hasKey(key, inObjectAt: path) {
+            fileError = "\(draft.place): the object already has the key \"\(key)\""
+            return
+        }
+        guard let count = jsonValue?.value(at: path)?.childCount else { return }
+        tree?.expand(path)
+        await change("Add Item", undoManager: undoManager) { text in
+            JSONSource.insertion(of: source, key: key, afterItems: count, at: path, in: text).map {
+                SourceEdit(range: $0.range, source: $0.source)
             }
         }
     }
@@ -92,8 +127,8 @@ extension DocumentModel {
         10
     }
 
-    private func hasKey(_ key: String, besideItemAt path: TreePath) -> Bool {
-        guard case .object(let members)? = jsonValue?.value(at: Array(path.dropLast())) else { return false }
+    private func hasKey(_ key: String, inObjectAt path: TreePath) -> Bool {
+        guard case .object(let members)? = jsonValue?.value(at: path) else { return false }
         return members.contains { $0.key == key }
     }
 
@@ -134,19 +169,25 @@ struct ValueEditAlert: ViewModifier {
     @Binding var draft: ValueDraft?
     @Environment(\.undoManager) private var undoManager
     @State private var source = ""
+    @State private var newKey = ""
 
     func body(content: Content) -> some View {
         content
             .onChange(of: draft) { _, draft in
-                if let draft { source = draft.source }
+                guard let draft else { return }
+                source = draft.source
+                newKey = draft.newKey ?? ""
             }
             .alert(
                 title,
                 isPresented: Binding(get: { draft != nil }, set: { if !$0 { draft = nil } }),
                 presenting: draft
             ) { draft in
+                if draft.newKey != nil {
+                    TextField("Key", text: $newKey)
+                }
                 TextField(fieldName(of: draft), text: $source)
-                Button("Change") { change(draft) }
+                Button(buttonName(of: draft)) { change(draft) }
                     .keyboardShortcut(.defaultAction)
                 Button("Cancel", role: .cancel) {}
             } message: { draft in
@@ -155,7 +196,18 @@ struct ValueEditAlert: ViewModifier {
     }
 
     private var title: String {
-        draft?.part == .key ? "Rename Key" : "Edit Value"
+        switch draft?.part {
+        case .key:
+            return "Rename Key"
+        case .newItem:
+            return "Add Item"
+        case .value, nil:
+            return "Edit Value"
+        }
+    }
+
+    private func buttonName(of draft: ValueDraft) -> String {
+        draft.part == .newItem ? "Add" : "Change"
     }
 
     private func fieldName(of draft: ValueDraft) -> String {
@@ -169,6 +221,7 @@ struct ValueEditAlert: ViewModifier {
     private func change(_ draft: ValueDraft) {
         var edited = draft
         edited.source = source
+        if draft.newKey != nil { edited.newKey = newKey }
         Task { await model.apply(edited, undoManager: undoManager) }
     }
 }
