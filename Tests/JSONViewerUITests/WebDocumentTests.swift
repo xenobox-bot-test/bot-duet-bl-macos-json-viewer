@@ -10,7 +10,13 @@ private final class StubServer: URLProtocol {
         var body = ""
     }
 
-    nonisolated(unsafe) static var answers: [String: Answer] = [:]
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var currentAnswers: [String: Answer] = [:]
+
+    static var answers: [String: Answer] {
+        get { lock.withLock { currentAnswers } }
+        set { lock.withLock { currentAnswers = newValue } }
+    }
 
     override class func canInit(with request: URLRequest) -> Bool {
         request.url?.host() == "json-viewer.test"
