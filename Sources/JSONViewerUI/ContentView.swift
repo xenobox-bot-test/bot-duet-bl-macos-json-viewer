@@ -189,6 +189,15 @@ public struct ContentView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
+                if model.canAutoReload {
+                    Toggle("Reload Every 5 Seconds", systemImage: "arrow.triangle.2.circlepath", isOn: Binding(
+                        get: { model.isAutoReloading },
+                        set: { $0 ? model.startAutoReload() : model.stopAutoReload() }
+                    ))
+                    .toggleStyle(.button)
+                    .labelStyle(.iconOnly)
+                    .help("Ask the server again every 5 seconds and show what it answers")
+                }
             }
             HStack {
                 modeControls

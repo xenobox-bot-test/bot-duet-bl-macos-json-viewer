@@ -99,6 +99,7 @@ public final class DocumentModel: Identifiable {
             rawText.replace(with: newValue)
             isEdited = true
             stopFollowing()
+            stopAutoReload()
             scheduleParse()
         }
     }
@@ -133,6 +134,10 @@ public final class DocumentModel: Identifiable {
     private var parsedValue = Uncompared<JSONValue?>(value: nil)
     public private(set) var error: JSONParseError?
     private(set) var hasComments = false
+    private(set) var isAutoReloading = false
+    private(set) var previousVersion: ComparisonSource?
+    private static let longestPreviousVersion = 32 * 1_048_576
+    @ObservationIgnored private var autoReloadTask: Task<Void, Never>?
     private(set) var duplicateKeys: [TreePath] = []
     @ObservationIgnored private var duplicateTask: Task<Void, Never>?
     public private(set) var tree: TreeModel?
@@ -217,6 +222,8 @@ public final class DocumentModel: Identifiable {
     func close() {
         cancelLoading()
         stopFollowing()
+        stopAutoReload()
+        keepPreviousVersion(nil)
         parseTask?.cancel()
         formatTask?.cancel()
         comparison?.releaseInBackground()
@@ -249,26 +256,86 @@ public final class DocumentModel: Identifiable {
     public func open(_ url: URL) async {
         do {
             guard let file = try await load(url) else { return }
-            parseTask?.cancel()
-            stopFollowing()
-            rawText.replace(with: file.text)
-            isEdited = false
-            format = file.format
-            isCompressed = file.isCompressed
-            isExactText = file.isExactText
-            stamp = file.stamp
-            let isAnotherDocument = url != fileURL && url != webURL
-            fileURL = url.isFileURL ? url : nil
-            webURL = url.isFileURL ? nil : url
-            webName = url.isFileURL ? nil : file.name
-            mergedURLs = []
-            fileError = nil
-            apply(file.content, keepsTree: !isAnotherDocument)
-            if format == .csv, isAnotherDocument, mode == .tree { mode = .table }
+            show(file, from: url)
             if url.isFileURL { recentFiles?.add(url) }
         } catch {
             if url.isFileURL, !FileManager.default.fileExists(atPath: url.path) { recentFiles?.remove(url) }
             fileError = "\(url.isFileURL ? url.lastPathComponent : url.absoluteString): \(error.localizedDescription)"
+        }
+    }
+
+    private func show(_ file: LoadedFile, from url: URL) {
+        let isAnotherDocument = url != fileURL && url != webURL
+        parseTask?.cancel()
+        stopFollowing()
+        if isAnotherDocument {
+            stopAutoReload()
+            keepPreviousVersion(nil)
+        } else if file.text != text {
+            keepPreviousVersion(text.utf8.count <= Self.longestPreviousVersion ? comparisonSource : nil)
+        }
+        rawText.replace(with: file.text)
+        isEdited = false
+        format = file.format
+        isCompressed = file.isCompressed
+        isExactText = file.isExactText
+        stamp = file.stamp
+        fileURL = url.isFileURL ? url : nil
+        webURL = url.isFileURL ? nil : url
+        webName = url.isFileURL ? nil : file.name
+        mergedURLs = []
+        fileError = nil
+        apply(file.content, keepsTree: !isAnotherDocument)
+        if format == .csv, isAnotherDocument, mode == .tree { mode = .table }
+    }
+
+    private func keepPreviousVersion(_ source: ComparisonSource?) {
+        previousVersion?.releaseInBackground()
+        previousVersion = source
+    }
+
+    func compareWithPreviousVersion() async {
+        await compare(with: previousVersion, named: "Version Before Reload", error: nil)
+    }
+
+    var canAutoReload: Bool {
+        webURL != nil && mergedURLs.isEmpty && !isEdited
+    }
+
+    func startAutoReload(every interval: Duration = .seconds(5)) {
+        guard canAutoReload, !isAutoReloading else { return }
+        isAutoReloading = true
+        autoReloadTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled else { return }
+                await self?.refresh()
+            }
+        }
+    }
+
+    func stopAutoReload() {
+        guard isAutoReloading else { return }
+        isAutoReloading = false
+        autoReloadTask?.cancel()
+        autoReloadTask = nil
+    }
+
+    private func refresh() async {
+        guard canReload, let webURL else { return }
+        do {
+            let file = try await FileLoading(url: webURL).file()
+            guard isAutoReloading, canReload, webURL == self.webURL, file.text != text else {
+                ReplacedContent(file.content).releaseInBackground()
+                return
+            }
+            let settings = log?.settings
+            show(file, from: webURL)
+            if let settings { log?.settings = settings }
+        } catch {
+            guard isAutoReloading, webURL == self.webURL else { return }
+            stopAutoReload()
+            fileError = "\(webURL.absoluteString): \(error.localizedDescription)"
         }
     }
 

@@ -14,6 +14,15 @@ enum ComparisonSource: Sendable {
             return ViewerDocument.lines(entries.map(\.record)).rootValue
         }
     }
+
+    func releaseInBackground() {
+        switch self {
+        case .value(let value):
+            ReplacedContent(value: value).releaseInBackground()
+        case .entries(let entries):
+            ReplacedContent(entries: entries).releaseInBackground()
+        }
+    }
 }
 
 @MainActor

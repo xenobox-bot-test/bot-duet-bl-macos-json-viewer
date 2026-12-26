@@ -12,6 +12,9 @@ struct CompareMenu: View {
                 let text = Clipboard.text()
                 Task { await model.compare(withPasted: text) }
             }
+            if model.previousVersion != nil {
+                Button("Version Before Reload") { Task { await model.compareWithPreviousVersion() } }
+            }
             if let others = tabs?.comparable(with: model), !others.isEmpty {
                 Section("Open Tabs") {
                     ForEach(others) { other in
