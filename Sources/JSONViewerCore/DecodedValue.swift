@@ -16,6 +16,10 @@ public struct DecodedValue: Hashable, Sendable {
     public let kind: Kind
     public let text: String
 
+    public var isJSON: Bool {
+        kind == .json || kind == .token
+    }
+
     private init(_ kind: Kind, _ text: String) {
         self.kind = kind
         self.text = text

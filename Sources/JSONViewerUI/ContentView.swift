@@ -53,6 +53,7 @@ public struct ContentView: View {
                     .id(ObjectIdentifier(loading))
             }
         }
+        .environment(\.openText, openText)
         .navigationTitle(model.title)
         .navigationSubtitle(model.isEdited ? "Edited" : "")
         .modifier(SavingAlerts(model: model, tabs: tabs))
@@ -133,6 +134,11 @@ public struct ContentView: View {
             guard response == .OK, let url = panel.url else { return }
             Task { await export(url) }
         }
+    }
+
+    private var openText: ((String) -> Void)? {
+        guard let tabs else { return nil }
+        return { tabs.openText($0) }
     }
 
     private func open(_ url: URL) {
