@@ -44,6 +44,29 @@ final class SchemaChecking {
     }
 }
 
+struct SchemaMenu: View {
+    let model: DocumentModel
+    let onChooseFile: () -> Void
+
+    var body: some View {
+        Menu("Check Schema") {
+            if let url = model.declaredSchemaURL {
+                Button("Use \(url.lastPathComponent) Named in the Document") {
+                    Task { await model.checkSchema(at: url) }
+                }
+            }
+            Button("Choose File…", action: onChooseFile)
+            Button("From Clipboard") {
+                let text = Clipboard.text()
+                Task { await model.checkSchema(withPasted: text) }
+            }
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("List what does not fit a JSON Schema")
+    }
+}
+
 struct SchemaButton: View {
     let model: DocumentModel
     let checking: SchemaChecking

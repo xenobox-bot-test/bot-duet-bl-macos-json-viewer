@@ -778,20 +778,37 @@ public final class DocumentModel: Identifiable {
         jsonValue != nil && format != .csv
     }
 
+    var declaredSchemaURL: URL? {
+        guard case .string(let text)? = jsonValue?["$schema"], !text.isEmpty,
+              let url = URL(string: text, relativeTo: fileURL ?? webURL)?.absoluteURL,
+              url.host() != "json-schema.org", url.path().count > 1 else { return nil }
+        switch url.scheme?.lowercased() {
+        case "http", "https":
+            return url
+        case "file":
+            return fileURL == nil ? nil : url
+        default:
+            return nil
+        }
+    }
+
     func checkSchema(at url: URL) async {
         do {
-            let file = try await FileLoading(url: url).file()
-            guard let schema = file.content.value.flatMap(JSONSchema.init(root:)) else {
-                fileError = "\(url.lastPathComponent) is not a JSON Schema"
-                return
-            }
-            checkSchema(schema, named: url.lastPathComponent)
+            checkSchema(try await FileLoading(url: url).file().content, named: url.lastPathComponent)
         } catch {
             fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
         }
     }
 
-    func checkSchema(_ schema: JSONSchema, named name: String) {
+    func checkSchema(withPasted text: String?) async {
+        checkSchema(await Task.detached { ParsedContent(text: text ?? "") }.value, named: "Clipboard")
+    }
+
+    private func checkSchema(_ content: ParsedContent, named name: String) {
+        guard let schema = content.value.flatMap(JSONSchema.init(root:)) else {
+            fileError = "\(name) is not a JSON Schema"
+            return
+        }
         schemaChecking?.cancel()
         fileError = nil
         let checking = SchemaChecking(schema: schema, name: name)
