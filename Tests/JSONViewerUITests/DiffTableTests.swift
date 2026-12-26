@@ -83,6 +83,25 @@ final class DiffTableTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 3)
     }
 
+    func testHighlightsTheChangedPartOfText() async throws {
+        let model = DocumentModel(text: #"{"url":"https://example.com/v1/users","name":"old"}"#)
+        await model.compare(withPasted: #"{"url":"https://example.com/v2/users","name":"new"}"#)
+        let table = try showTable(model)
+        XCTAssertEqual(rows(table)[0][2...], ["\"https://example.com/v1/users\"", "\"https://example.com/v2/users\""])
+        let marked = (0..<2).map { row in
+            (2..<4).map { column -> String in
+                let cell = table.view(atColumn: column, row: row, makeIfNecessary: true) as? NSTableCellView
+                guard let text = cell?.textField?.attributedStringValue else { return "" }
+                var found = ""
+                text.enumerateAttribute(.backgroundColor, in: NSRange(location: 0, length: text.length)) { color, range, _ in
+                    if color != nil { found += (text.string as NSString).substring(with: range) }
+                }
+                return found
+            }
+        }
+        XCTAssertEqual(marked, [["1", "2"], ["", ""]])
+    }
+
     func testFindsAndCopiesChanges() async throws {
         let model = try await comparedModel()
         let table = try showTable(model)

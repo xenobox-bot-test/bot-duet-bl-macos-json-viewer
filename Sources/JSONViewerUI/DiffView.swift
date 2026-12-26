@@ -185,9 +185,38 @@ struct DiffTableView: NSViewRepresentable {
             field?.lineBreakMode = column == .path ? .byTruncatingMiddle : .byTruncatingTail
             field?.font = .monospacedSystemFont(ofSize: textSize, weight: .regular)
             field?.textColor = column == .change ? change.kind.color : .labelColor
-            field?.stringValue = text(for: column, of: change)
-            cell.toolTip = column == .change ? nil : field?.stringValue
+            let plainText = text(for: column, of: change)
+            if let side = changedSide(for: column, of: change) {
+                field?.attributedStringValue = highlighted(side)
+            } else {
+                field?.stringValue = plainText
+            }
+            cell.toolTip = column == .change ? nil : plainText
             return cell
+        }
+
+        private func changedSide(for column: Column, of change: JSONChange) -> TextDifference.Side? {
+            switch column {
+            case .change, .path:
+                return nil
+            case .before:
+                return change.textDifference?.before
+            case .after:
+                return change.textDifference?.after
+            }
+        }
+
+        private func highlighted(_ side: TextDifference.Side) -> NSAttributedString {
+            let style = NSMutableParagraphStyle()
+            style.lineBreakMode = .byTruncatingTail
+            let text = NSMutableAttributedString(string: side.text, attributes: [
+                .font: NSFont.monospacedSystemFont(ofSize: textSize, weight: .regular),
+                .foregroundColor: NSColor.labelColor,
+                .paragraphStyle: style
+            ])
+            let color = JSONChange.Kind.changed.color.withAlphaComponent(0.35)
+            text.addAttribute(.backgroundColor, value: color, range: NSRange(side.changed))
+            return text
         }
 
         func menuNeedsUpdate(_ menu: NSMenu) {
