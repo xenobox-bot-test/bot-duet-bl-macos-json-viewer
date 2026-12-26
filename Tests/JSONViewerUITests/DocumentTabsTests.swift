@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+@testable import JSONViewerCore
 @testable import JSONViewerUI
 
 @MainActor
@@ -48,6 +49,22 @@ final class DocumentTabsTests: XCTestCase {
         await tabs.open(try file("a.json", "[2]"))
         XCTAssertEqual(titles(tabs), ["Untitled", "a.json"])
         XCTAssertEqual(tabs.tabs.first?.text, "[1]")
+    }
+
+    func testOpensCopiedText() async throws {
+        let tabs = DocumentTabs()
+        tabs.openText("[1]")
+        XCTAssertEqual(titles(tabs), ["Untitled"])
+        tabs.openText("{\"a\":1}")
+        XCTAssertEqual(titles(tabs), ["Untitled", "Untitled"])
+        await tabs.selected.waitForParse()
+        XCTAssertEqual(tabs.selected.jsonValue?.childCount, 1)
+        tabs.openText(" \n")
+        XCTAssertEqual(tabs.tabs.count, 2)
+        XCTAssertEqual(tabs.selected.fileError, "There is no text on the clipboard")
+        tabs.selected.dismissFileError()
+        tabs.openText(nil)
+        XCTAssertEqual(tabs.selected.fileError, "There is no text on the clipboard")
     }
 
     func testNamesFoldersOfFilesWithTheSameName() async throws {

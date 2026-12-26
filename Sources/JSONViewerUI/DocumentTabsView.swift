@@ -122,6 +122,9 @@ public struct TabCommands: Commands {
             Button("New Tab") { tabs?.add() }
                 .keyboardShortcut("t", modifiers: .command)
                 .disabled(tabs == nil)
+            Button("New Tab From Clipboard") { tabs?.openText(Clipboard.text()) }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(tabs == nil)
             Button("Reopen Closed Tab") {
                 guard let tabs else { return }
                 Task { await tabs.reopenLastClosed() }

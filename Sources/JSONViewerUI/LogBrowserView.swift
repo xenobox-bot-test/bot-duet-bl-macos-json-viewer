@@ -26,7 +26,7 @@ struct LogBrowserView: View {
 
     @ViewBuilder private var lines: some View {
         if log.showsGroups {
-            LogGroupTableView(log: log, revision: log.groupsRevision)
+            LogGroupTableView(log: log, revision: log.groupsRevision, showsLocalTimes: log.showsLocalTimes)
         } else {
             LogTableView(
                 log: log,
@@ -35,6 +35,7 @@ struct LogBrowserView: View {
                 keyword: log.keyword,
                 columns: log.columns,
                 showsGaps: log.showsGaps,
+                showsLocalTimes: log.showsLocalTimes,
                 marks: log.marks,
                 revealRequest: log.revealRequest,
                 isFollowing: isFollowing
@@ -142,6 +143,9 @@ struct LogFilterBar: View {
         let hasTimes = log.hasTimes
         if !choices.isEmpty || hasTimes {
             Menu("Columns", systemImage: "tablecells") {
+                if log.hasTimeZones {
+                    Toggle("Times in This Mac’s Time Zone", isOn: $log.showsLocalTimes)
+                }
                 if hasTimes {
                     Toggle("Time Since Previous Line", isOn: Binding(get: { log.showsGaps }, set: { log.showsGaps = $0 }))
                     Divider()

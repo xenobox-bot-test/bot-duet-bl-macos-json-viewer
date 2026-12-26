@@ -5,6 +5,7 @@ import SwiftUI
 struct LogGroupTableView: NSViewRepresentable {
     let log: LogModel
     let revision: Int
+    let showsLocalTimes: Bool
 
     enum Column: String, CaseIterable {
         case count = "Count"
@@ -75,6 +76,7 @@ struct LogGroupTableView: NSViewRepresentable {
         var textSize = TextSize.standard
         private var log: LogModel
         private var displayedRevision = -1
+        private var displayedLocalTimes = false
         private var selectedID: LogGroup.ID?
         private var isUpdating = false
 
@@ -84,7 +86,9 @@ struct LogGroupTableView: NSViewRepresentable {
 
         func display(_ log: LogModel) {
             guard let tableView else { return }
-            guard log !== self.log || log.groupsRevision != displayedRevision else { return }
+            guard log !== self.log || log.groupsRevision != displayedRevision
+                || log.showsLocalTimes != displayedLocalTimes else { return }
+            displayedLocalTimes = log.showsLocalTimes
             if log !== self.log { selectedID = nil }
             self.log = log
             displayedRevision = log.groupsRevision
@@ -170,7 +174,7 @@ struct LogGroupTableView: NSViewRepresentable {
         }
 
         private func timestamp(of line: LogEntry.ID?) -> String {
-            line.flatMap(log.visibleRow(of:)).flatMap { log.visibleEntries[$0].timestamp } ?? ""
+            line.flatMap(log.visibleRow(of:)).map { log.timeText(of: log.visibleEntries[$0]) } ?? ""
         }
 
         private func font(for column: Column) -> NSFont {
