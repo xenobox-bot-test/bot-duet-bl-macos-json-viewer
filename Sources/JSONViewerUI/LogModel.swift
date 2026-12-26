@@ -9,6 +9,7 @@ struct LogSettings {
     let startTime: String
     let endTime: String
     let pattern: LogPattern?
+    let hiddenPatterns: [LogPattern]
     let columns: [LogField]
     let showsGaps: Bool
     let showsLocalTimes: Bool
@@ -65,6 +66,13 @@ public final class LogModel {
     public var pattern: LogPattern? {
         didSet {
             guard pattern != oldValue else { return }
+            scheduleFilter()
+        }
+    }
+
+    public internal(set) var hiddenPatterns: [LogPattern] = [] {
+        didSet {
+            guard hiddenPatterns != oldValue else { return }
             scheduleFilter()
         }
     }
@@ -142,7 +150,8 @@ public final class LogModel {
         }
         let keptVisible = filteredEntries.map { LogModel.count(of: $0, before: firstLine) }
         if !marks.isEmpty { marks = kept == 0 ? [] : marks.filter { $0 <= firstLine } }
-        let addedVisible = filteredEntries == nil ? newEntries : appliedFilter.apply(to: newEntries)
+        let addedVisible = filteredEntries == nil
+            ? newEntries : appliedFilter.apply(to: newEntries, after: firstLineOfEntry(at: kept - 1))
         let updatesSummaries = (showsTimeline || showsGroups) && summaryTask == nil && kept > 0
             && grouping.count <= LogModel.immediateGroupLimit
         let removedVisible = updatesSummaries ? Array(visibleEntries[(keptVisible ?? kept)...]) : []
@@ -258,8 +267,8 @@ public final class LogModel {
         get {
             LogSettings(
                 levels: levels, keyword: keyword, conditionText: conditionText, startTime: startTime,
-                endTime: endTime, pattern: pattern, columns: columns, showsGaps: showsGaps,
-                showsLocalTimes: showsLocalTimes
+                endTime: endTime, pattern: pattern, hiddenPatterns: hiddenPatterns, columns: columns,
+                showsGaps: showsGaps, showsLocalTimes: showsLocalTimes
             )
         }
         set {
@@ -269,6 +278,7 @@ public final class LogModel {
             startTime = newValue.startTime
             endTime = newValue.endTime
             pattern = newValue.pattern
+            hiddenPatterns = newValue.hiddenPatterns
             columns = newValue.columns
             showsGaps = newValue.showsGaps
             showsLocalTimes = newValue.showsLocalTimes
@@ -328,6 +338,11 @@ public final class LogModel {
     public func clearTimes() {
         startTime = ""
         endTime = ""
+    }
+
+    func firstLineOfEntry(at row: Int) -> LogEntry? {
+        guard entries.indices.contains(row) else { return nil }
+        return entries[...row].last { !$0.isContinuation }
     }
 
     public func showLines(of group: LogGroup) {
@@ -391,7 +406,9 @@ public final class LogModel {
     private func scheduleFilter() {
         if isFiltering { filterToReturnTo = nil }
         filterTask?.cancel()
-        var filter = LogFilter(levels: levels, keyword: keyword, pattern: pattern)
+        var filter = LogFilter(
+            levels: levels, keyword: keyword, pattern: pattern, hiddenPatterns: Set(hiddenPatterns)
+        )
         do {
             filter.condition = try LogFilter.Condition(conditionText)
             conditionError = nil
@@ -421,8 +438,8 @@ public final class LogModel {
             filteredEntries = nil
         } else if let line = changedLineDuringFilter {
             let unchanged = Array(matching.prefix(LogModel.count(of: matching, before: line)))
-            let changed = Array(entries[LogModel.count(of: entries, before: line)...])
-            filteredEntries = unchanged + filter.apply(to: changed)
+            let row = LogModel.count(of: entries, before: line)
+            filteredEntries = unchanged + filter.apply(to: Array(entries[row...]), after: firstLineOfEntry(at: row - 1))
         } else {
             filteredEntries = matching
         }

@@ -204,16 +204,18 @@ final class LogTableTests: XCTestCase {
         RightClick(at: try EventPump.screenPoint(screenPlace)).start()
         EventPump.run(for: 4) { !menu.items.isEmpty }
         EventPump.run(for: 1)
-        XCTAssertEqual(menu.items.map(\.title), ["Copy Line", "Mark Line", "", "Show From This Time", "Show Until This Time"])
-        guard menu.items.count == 5 else { return }
+        XCTAssertEqual(menu.items.map(\.title), [
+            "Copy Line", "Mark Line", "Hide Lines Like This", "", "Show From This Time", "Show Until This Time"
+        ])
+        guard menu.items.count == 6 else { return }
         menu.performActionForItem(at: 0)
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), "java.lang.IllegalStateException: timeout")
-        menu.performActionForItem(at: 3)
+        menu.performActionForItem(at: 4)
         XCTAssertEqual(log.startTime, "2026-12-24 20:00:02,004")
         await log.waitForFilter()
         EventPump.run(for: 0.2)
         XCTAssertEqual(table.numberOfRows, 3)
-        menu.performActionForItem(at: 4)
+        menu.performActionForItem(at: 5)
         XCTAssertEqual(log.endTime, "2026-12-24 20:00:02,004")
         await log.waitForFilter()
         EventPump.run(for: 0.2)

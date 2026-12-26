@@ -156,6 +156,7 @@ struct LogFilterBar: View {
                     Spacer()
                 }
             }
+            if !log.hiddenPatterns.isEmpty { HiddenLinesBar(log: log) }
         }
         .controlSize(.small)
         .padding(8)

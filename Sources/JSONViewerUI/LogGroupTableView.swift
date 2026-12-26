@@ -130,6 +130,7 @@ struct LogGroupTableView: NSViewRepresentable {
             menu.removeAllItems()
             guard let tableView, let group = group(at: tableView.clickedRow) else { return }
             addItem(localized("Show These Lines"), #selector(openGroup), group, to: menu)
+            addItem(localized("Hide These Lines"), #selector(hideGroup), group, to: menu)
             addItem(localized("Copy Message"), #selector(copyMessage), group, to: menu)
         }
 
@@ -147,6 +148,11 @@ struct LogGroupTableView: NSViewRepresentable {
         @objc private func openGroup(_ item: NSMenuItem) {
             guard let group = item.representedObject as? LogGroup else { return }
             log.showLines(of: group)
+        }
+
+        @objc private func hideGroup(_ item: NSMenuItem) {
+            guard let group = item.representedObject as? LogGroup else { return }
+            log.hide(group.pattern)
         }
 
         @objc private func copyMessage(_ item: NSMenuItem) {
