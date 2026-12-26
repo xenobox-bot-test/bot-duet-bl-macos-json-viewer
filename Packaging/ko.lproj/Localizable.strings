@@ -397,3 +397,4 @@
 "sum %@" = "합계 %@";
 "to" = "~";
 "top %lld of %lld values in %lld lines" = "%3$lld줄에 값 %2$lld가지, 많은 순서로 %1$lld가지";
+"YAML" = "YAML";

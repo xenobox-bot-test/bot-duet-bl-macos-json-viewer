@@ -73,4 +73,22 @@ final class YAMLFormatterTests: XCTestCase {
         XCTAssertEqual(process.terminationStatus, 0)
         XCTAssertEqual(try JSONParser().parse(answer), value)
     }
+
+    func testFormatsDocumentsAndLogs() throws {
+        let formatter = JSONFormatter(style: .yaml, sortsKeys: true)
+        XCTAssertEqual(formatter.string(from: try JSONParser().parse(#"{"b":[{"d":1,"c":2}],"a":"x"}"#)), """
+        a: x
+        b:
+          - c: 2
+            d: 1
+
+        """)
+        let lines = try ViewerDocument(data: Data("{\"b\":1,\"a\":[]}\nready\n{\"c\":null}\n".utf8), format: .lines)
+        let text = lines.formatted(with: formatter)
+        XCTAssertEqual(text, "---\na: []\nb: 1\n# ready\n---\nc: null")
+        XCTAssertEqual(try YAMLParser().parse(text), .array([
+            .object([JSONMember(key: "a", value: .array([])), JSONMember(key: "b", value: .number(JSONNumber(literal: "1")))]),
+            .object([JSONMember(key: "c", value: .null)])
+        ]))
+    }
 }

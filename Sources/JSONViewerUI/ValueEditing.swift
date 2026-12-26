@@ -199,6 +199,7 @@ extension DocumentModel {
 
     func applyFormat(undoManager: UndoManager?) async {
         let formatter = formatter
+        guard formatter.style != .yaml else { return }
         await change(localized("Format Text"), undoManager: undoManager) { text in
             guard let value = try? JSONParser().parse(text) else { return nil }
             let ending = text.utf8.last == Self.lineFeed ? "\n" : ""
