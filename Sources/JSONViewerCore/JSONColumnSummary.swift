@@ -13,6 +13,21 @@ public struct JSONColumnSummary: Equatable, Sendable {
             count == 0 ? 0 : sum / Double(count)
         }
 
+        public var showsPercentile: Bool {
+            count >= JSONColumnSummary.leastCountForPercentile
+        }
+
+        public var text: String {
+            var parts = ["min \(Numbers.shown(minimum))", "median \(Numbers.shown(median))"]
+            if showsPercentile { parts.append("p95 \(Numbers.shown(percentile95))") }
+            parts += ["max \(Numbers.shown(maximum))", "average \(Numbers.shown(average))", "sum \(Numbers.shown(sum))"]
+            return parts.joined(separator: ", ")
+        }
+
+        static func shown(_ number: Double) -> String {
+            number.formatted(.number.precision(.fractionLength(0...3)).locale(JSONColumnSummary.locale))
+        }
+
         init(_ numbers: [Double] = []) {
             let sorted = numbers.sorted()
             count = sorted.count
@@ -71,14 +86,7 @@ public struct JSONColumnSummary: Equatable, Sendable {
                 : mostFrequent.text
             parts.append("most often \(text) (\(mostFrequent.count.formatted(.number.locale(Self.locale))) times)")
         }
-        if numbers.count > 0 {
-            parts += ["min \(Self.shown(numbers.minimum))", "median \(Self.shown(numbers.median))"]
-            if numbers.count >= Self.leastCountForPercentile { parts.append("p95 \(Self.shown(numbers.percentile95))") }
-            parts += [
-                "max \(Self.shown(numbers.maximum))",
-                "average \(Self.shown(numbers.average))", "sum \(Self.shown(numbers.sum))"
-            ]
-        }
+        if numbers.count > 0 { parts.append(numbers.text) }
         if emptyCount > 0 { parts.append("\(emptyCount.formatted(.number.locale(Self.locale))) empty") }
         return parts.joined(separator: ", ")
     }
@@ -87,9 +95,5 @@ public struct JSONColumnSummary: Equatable, Sendable {
 
     private static func counted(_ count: Int, _ noun: String) -> String {
         "\(count.formatted(.number.locale(locale))) \(noun)\(count == 1 ? "" : "s")"
-    }
-
-    private static func shown(_ number: Double) -> String {
-        number.formatted(.number.precision(.fractionLength(0...3)).locale(locale))
     }
 }

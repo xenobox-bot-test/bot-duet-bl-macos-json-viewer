@@ -13,12 +13,15 @@ public struct LogFieldValues: Sendable {
     public let items: [Item]
     public let distinctCount: Int
     public let lineCount: Int
+    public let numbers: JSONColumnSummary.Numbers
 
     public init(of field: LogField, in entries: [LogEntry]) {
         var indexes: [JSONValue: Int] = [:]
         var found: [(value: JSONValue, count: Int)] = []
+        var amounts: [Double] = []
         for entry in entries {
             guard let value = field.value(in: entry), !value.isContainer else { continue }
+            if case .number(let number) = value, let amount = number.doubleValue, amount.isFinite { amounts.append(amount) }
             if let index = indexes[value] {
                 found[index].count += 1
             } else {
@@ -26,6 +29,7 @@ public struct LogFieldValues: Sendable {
                 found.append((value, 1))
             }
         }
+        numbers = JSONColumnSummary.Numbers(amounts)
         distinctCount = found.count
         lineCount = found.reduce(0) { $0 + $1.count }
         items = found.enumerated()
@@ -38,6 +42,11 @@ public struct LogFieldValues: Sendable {
 extension LogField {
     public func condition(_ value: JSONValue, isEqual: Bool = true) -> String? {
         JSONLocation(components: path.map(PathComponent.key)).condition(value, isEqual: isEqual)
+    }
+
+    public func condition(atLeast amount: Double) -> String {
+        let literal = Int64(exactly: amount).map(String.init) ?? "\(amount)"
+        return "@\(JSONLocation(components: path.map(PathComponent.key)).description.dropFirst()) >= \(literal)"
     }
 }
 

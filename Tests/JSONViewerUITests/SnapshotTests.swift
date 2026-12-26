@@ -201,6 +201,19 @@ final class SnapshotTests: XCTestCase {
         try render(LogFieldValuesView(log: log), name: "field-values")
     }
 
+    func testRendersFieldTrend() async throws {
+        let lines = (0..<60).map { "{\"time\":\"2026-12-26T20:00:\($0 < 10 ? "0" : "")\($0)Z\",\"ms\":\($0 * 7 % 50)}" }
+        let log = try XCTUnwrap(DocumentModel(text: lines.joined(separator: "\n")).log)
+        let found = await log.trend(of: LogField(path: ["ms"]))
+        let trend = try XCTUnwrap(found)
+        let view = LogFieldTrendView(trend: trend) { log.limitTime(to: $0...$0, of: trend.timeline) }
+        XCTAssertEqual(view.caption, "2026-12-26 20:00:00Z to 2026-12-26 20:00:59Z")
+        try render(view.frame(width: 320), name: "field-trend")
+        view.onSelect(7)
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [8])
+    }
+
     func testRendersSizes() async throws {
         let model = DocumentModel(text: #"{"small":1,"list":[1,2,3],"text":"\#(String(repeating: "x", count: 2_000))"}"#)
         let tree = try XCTUnwrap(model.tree)

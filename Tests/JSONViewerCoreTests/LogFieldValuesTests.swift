@@ -27,6 +27,20 @@ final class LogFieldValuesTests: XCTestCase {
         XCTAssertEqual(values.distinctCount, 150)
     }
 
+    func testSumsUpNumbersAndFindsTheLargest() throws {
+        let log = entries((1...100).map { "{\"http\":{\"ms\":\($0)},\"s\":\(Double($0) / 8)}" } + [#"{"http":{"ms":"slow"}}"#])
+        let field = LogField(path: ["http", "ms"])
+        let values = LogFieldValues(of: field, in: log)
+        XCTAssertEqual(values.lineCount, 101)
+        XCTAssertEqual(values.numbers.text, "min 1, median 50.5, p95 95, max 100, average 50.5, sum 5,050")
+        XCTAssertEqual(field.condition(atLeast: values.numbers.percentile95), "@.http.ms >= 95")
+        let seconds = LogField(path: ["s"])
+        let slowest = seconds.condition(atLeast: LogFieldValues(of: seconds, in: log).numbers.percentile95)
+        XCTAssertEqual(slowest, "@.s >= 11.875")
+        XCTAssertEqual(LogFilter(condition: try LogFilter.Condition(slowest)).apply(to: log).map(\.id), Array(95...100))
+        XCTAssertEqual(LogFieldValues(of: LogField(path: ["none"]), in: log).numbers.count, 0)
+    }
+
     func testWritesConditionsThatFindTheValue() throws {
         let lines = [#"{"a b":{"c":"it's \\ x"},"n":1.50,"ok":true,"none":null}"#, #"{"a b":{"c":"other"},"n":2,"ok":false,"none":1}"#]
         let log = entries(lines)

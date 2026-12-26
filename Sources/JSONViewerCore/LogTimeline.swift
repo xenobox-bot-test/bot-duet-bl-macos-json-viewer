@@ -53,6 +53,13 @@ public struct LogTimeline: Hashable, Sendable {
         bars[range].reduce(Bar(), +)
     }
 
+    func barIndex(of entry: LogEntry) -> Int? {
+        guard !entry.isContinuation, let time = entry.time, time.detail == reference.detail else { return nil }
+        let slot = LogTimeline.slot(of: reference.microseconds + time.distance(from: reference), step: step)
+        let index = Int(slot - firstSlot)
+        return bars.indices.contains(index) ? index : nil
+    }
+
     public func times(of range: ClosedRange<Int>) -> (start: String, end: String) {
         (text(at: slotStart(range.lowerBound)), text(at: slotStart(range.upperBound + 1) - LogTime.second))
     }

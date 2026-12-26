@@ -18,6 +18,11 @@ extension LogModel {
         let entries = visibleEntries
         return await Task.detached { LogFieldValues(of: field, in: entries) }.value
     }
+
+    func trend(of field: LogField) async -> LogFieldTrend? {
+        let entries = visibleEntries
+        return await Task.detached { LogFieldTrend(of: field, in: entries) }.value
+    }
 }
 
 struct LogFieldValuesButton: View {
@@ -44,6 +49,7 @@ struct LogFieldValuesView: View {
     @Environment(\.textSize) private var textSize
     @State private var field: LogField?
     @State private var values: LogFieldValues?
+    @State private var trend: LogFieldTrend?
 
     init(log: LogModel) {
         self.log = log
@@ -61,6 +67,10 @@ struct LogFieldValuesView: View {
                 Text(summary(of: values))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if values.numbers.count > 0 { numbers(values.numbers, of: field) }
+                if let trend {
+                    LogFieldTrendView(trend: trend) { log.limitTime(to: $0...$0, of: trend.timeline) }
+                }
                 list(values, of: field)
             } else {
                 ProgressView()
@@ -68,17 +78,38 @@ struct LogFieldValuesView: View {
             }
         }
         .padding(12)
-        .frame(width: 340, height: 380)
+        .frame(width: 340, height: 440)
         .task(id: Request(field: field, revision: log.listRevision)) {
             guard let field else { return }
             let values = await log.values(of: field)
-            if !Task.isCancelled { self.values = values }
+            guard !Task.isCancelled else { return }
+            self.values = values
+            guard values.numbers.count > 0 else {
+                self.trend = nil
+                return
+            }
+            let trend = await log.trend(of: field)
+            if !Task.isCancelled { self.trend = trend }
         }
     }
 
     private func summary(of values: LogFieldValues) -> String {
         let shown = values.items.count < values.distinctCount ? "top \(values.items.count) of " : ""
         return "\(shown)\(values.distinctCount) values in \(values.lineCount) lines"
+    }
+
+    private func numbers(_ numbers: JSONColumnSummary.Numbers, of field: LogField) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(numbers.text)
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            if numbers.showsPercentile, numbers.percentile95 > numbers.minimum {
+                Button("Show Lines From p95 Up") { log.addCondition(field.condition(atLeast: numbers.percentile95)) }
+                    .buttonStyle(.link)
+                    .help("Keep only the lines with the largest values")
+            }
+        }
     }
 
     private func list(_ values: LogFieldValues, of field: LogField) -> some View {
