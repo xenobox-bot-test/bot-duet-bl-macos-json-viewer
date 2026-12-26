@@ -218,6 +218,10 @@ public final class LogModel {
         entries.lastIndex { $0.id < line }.map { $0 + 1 } ?? 0
     }
 
+    var errorCount: Int {
+        levelCounts[.error, default: 0] + levelCounts[.fatal, default: 0]
+    }
+
     public var hasTimes: Bool {
         entries.prefix(LogField.sampleSize).contains { $0.time != nil }
     }

@@ -101,6 +101,37 @@ final class FollowTests: XCTestCase {
         XCTAssertNil(model.fileError)
     }
 
+    func testCountsErrorsNobodyHasSeen() async throws {
+        let api = try logFile("INFO api\n")
+        let worker = try logFile("ERROR old\n")
+        let tabs = DocumentTabs()
+        var isAppActive = true
+        tabs.isAppActive = { isAppActive }
+        await tabs.open([api, worker])
+        let models = tabs.tabs
+        for model in models { model.startFollowing(interval: .milliseconds(20)) }
+        try append("ERROR one\n  at Api.run\nINFO two\nFATAL three\n", to: api)
+        try await wait { models[0].unseenErrors == 2 }
+        XCTAssertEqual(models[1].unseenErrors, 0)
+        XCTAssertEqual(tabs.unseenErrors, 2)
+        DockBadge.show(tabs.unseenErrors, for: tabs)
+        XCTAssertEqual(DockBadge.label, "2")
+        tabs.select(models[0])
+        XCTAssertEqual(tabs.unseenErrors, 0)
+        DockBadge.show(tabs.unseenErrors, for: tabs)
+        XCTAssertNil(DockBadge.label)
+        try append("ERROR four\n", to: api)
+        try await wait { models[0].log?.entries.count == 6 }
+        XCTAssertEqual(tabs.unseenErrors, 0)
+        isAppActive = false
+        try append("ERROR five\n", to: api)
+        try await wait { models[0].log?.entries.count == 7 }
+        XCTAssertEqual(tabs.unseenErrors, 1)
+        models[0].markErrorsSeen()
+        XCTAssertEqual(tabs.unseenErrors, 0)
+        for model in models { model.stopFollowing() }
+    }
+
     func testFollowsLogThatStartsEmpty() async throws {
         let url = try logFile("")
         let model = DocumentModel()

@@ -135,6 +135,8 @@ public final class DocumentModel: Identifiable {
     public private(set) var isEdited = false
     public private(set) var isCompressed = false
     private var canFollowMerged = false
+    private(set) var unseenErrors = 0
+    @ObservationIgnored var isOnScreen: @MainActor () -> Bool = { true }
     public private(set) var isChangedOnDisk = false
     public private(set) var isOutdated = false
     public private(set) var saveError: String?
@@ -398,8 +400,14 @@ public final class DocumentModel: Identifiable {
 
     private func showFollowed(_ update: LogUpdate) {
         guard !Task.isCancelled else { return }
+        let errorsBefore = log?.errorCount ?? 0
         show(update)
         if update.restartsFile { restoreMarks() }
+        if !isOnScreen() { unseenErrors += max((log?.errorCount ?? 0) - errorsBefore, 0) }
+    }
+
+    func markErrorsSeen() {
+        if unseenErrors > 0 { unseenErrors = 0 }
     }
 
     private func stopFollowing(after error: Error) {
