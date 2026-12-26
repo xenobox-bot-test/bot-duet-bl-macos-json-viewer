@@ -16,6 +16,7 @@ public struct ContentView: View {
     @State private var isDropTarget = false
     @State private var findRequest = FindRequest()
     @State private var lineRequest = LineRequest()
+    @State private var draft: ValueDraft?
     @AppStorage("wrapsLines") private var wrapsLines = false
 
     public init(model: DocumentModel, savedFilters: SavedFilters? = nil, tabs: DocumentTabs? = nil) {
@@ -54,6 +55,7 @@ public struct ContentView: View {
         .navigationTitle(model.title)
         .navigationSubtitle(model.isEdited ? "Edited" : "")
         .modifier(SavingAlerts(model: model, tabs: tabs))
+        .modifier(ValueEditAlert(model: model, draft: $draft))
         .task(id: model.fileURL) {
             while !Task.isCancelled {
                 await model.checkFile()
@@ -87,11 +89,16 @@ public struct ContentView: View {
         }
     }
 
-    private var showValueInRaw: ((TreePath) -> Void)? {
+    private var treeActions: TreeActions? {
         guard model.canShowInRaw else { return nil }
-        return { path in
-            Task { await model.showInRaw(path) }
-        }
+        return TreeActions(
+            showInRaw: { path in
+                Task { await model.showInRaw(path) }
+            },
+            edit: { path in
+                Task { draft = await model.draft(at: path) }
+            }
+        )
     }
 
     private var showDifferenceInTree: ((JSONLocation) -> Void)? {
@@ -291,7 +298,7 @@ public struct ContentView: View {
         } else if model.mode == .table, let table = model.table {
             ArrayTablePane(model: table, onShowInTree: model.showInTree, onExport: chooseTableExportFile)
         } else if let tree = model.tree {
-            TreeView(model: tree, onShowInRaw: showValueInRaw)
+            TreeView(model: tree, actions: treeActions)
         } else if let error = model.error {
             ParseErrorView(error: error, text: model.text, onReveal: model.revealError)
         } else {

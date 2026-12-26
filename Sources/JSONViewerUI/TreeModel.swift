@@ -2,6 +2,14 @@ import Foundation
 import JSONViewerCore
 import Observation
 
+struct TreeState {
+    let expansion: TreeExpansion?
+    let selection: JSONLocation?
+    let searchText: String
+    let showsOnlyMatches: Bool
+    let scrollPlace: ScrollPlace?
+}
+
 @MainActor
 @Observable
 public final class TreeModel {
@@ -15,6 +23,7 @@ public final class TreeModel {
     public var searchText = "" {
         didSet {
             guard searchText != oldValue else { return }
+            keepsSelectionAfterSearch = false
             scheduleSearch()
         }
     }
@@ -28,6 +37,8 @@ public final class TreeModel {
 
     @ObservationIgnored var scrollPlace: ScrollPlace?
     @ObservationIgnored var showsSelectionInCenter = false
+    @ObservationIgnored private(set) var isRestored = false
+    @ObservationIgnored private var keepsSelectionAfterSearch = false
     @ObservationIgnored private var searchTask: Task<Void, Never>?
 
     public init(outline: TreeOutline) {
@@ -87,6 +98,36 @@ public final class TreeModel {
         change { $0.reveal(path) }
         selection = path
         showsSelectionInCenter = true
+    }
+
+    var state: TreeState {
+        TreeState(
+            expansion: outline.expansion,
+            selection: selectedLocation,
+            searchText: searchText,
+            showsOnlyMatches: showsOnlyMatches,
+            scrollPlace: scrollPlace
+        )
+    }
+
+    func restore(_ state: TreeState) {
+        isRestored = true
+        if let expansion = state.expansion { change { $0.expand(like: expansion) } }
+        if let path = state.selection?.path(in: outline.root) {
+            change { $0.reveal(path) }
+            selection = path
+        }
+        showsOnlyMatches = state.showsOnlyMatches
+        searchText = state.searchText
+        keepsSelectionAfterSearch = true
+        scrollPlace = state.scrollPlace.map { place in
+            ScrollPlace(
+                origin: place.origin,
+                textSize: place.textSize,
+                revision: outlineRevision,
+                selection: selection
+            )
+        }
     }
 
     public func selectNextMatch() {
@@ -172,7 +213,12 @@ public final class TreeModel {
         matches = paths
         currentMatch = nil
         filterRows()
-        selectMatch(0)
+        if keepsSelectionAfterSearch {
+            keepsSelectionAfterSearch = false
+            currentMatch = selection.flatMap { paths.firstIndex(of: $0) }
+        } else {
+            selectMatch(0)
+        }
     }
 
     private func filterRows() {

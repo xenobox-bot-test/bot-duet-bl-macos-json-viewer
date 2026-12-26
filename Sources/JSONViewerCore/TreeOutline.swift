@@ -26,6 +26,15 @@ public struct TreeRow: Identifiable, Hashable, Sendable {
         id.count
     }
 
+    public var isContainer: Bool {
+        switch kind {
+        case .array, .object:
+            return true
+        case .null, .bool, .number, .string:
+            return false
+        }
+    }
+
     public var isExpandable: Bool {
         switch kind {
         case .array(let count), .object(let count):
@@ -38,6 +47,7 @@ public struct TreeRow: Identifiable, Hashable, Sendable {
 
 public struct TreeOutline: Sendable {
     public static let defaultRowLimit = 200_000
+    static let keptRowLimit = 20_000
 
     public let root: JSONValue
     public private(set) var rows: [TreeRow] = []
@@ -118,6 +128,17 @@ public struct TreeOutline: Sendable {
         rebuildRows()
     }
 
+    public var expansion: TreeExpansion? {
+        guard (unfiltered?.rows ?? rows).count <= TreeOutline.keptRowLimit else { return nil }
+        return expansion(of: root, at: [], in: unfiltered?.expandedPaths ?? expandedPaths)
+    }
+
+    public mutating func expand(like expansion: TreeExpansion) {
+        expandedPaths = []
+        markExpanded(root, at: [], like: expansion)
+        rebuildRows()
+    }
+
     public mutating func reveal(_ path: TreePath) {
         guard value(at: path) != nil else { return }
         for length in 0..<path.count {
@@ -172,6 +193,31 @@ public struct TreeOutline: Sendable {
         }
     }
 
+    private func expansion(of value: JSONValue, at path: TreePath, in paths: Set<TreePath>) -> TreeExpansion? {
+        guard paths.contains(path) else { return nil }
+        var expansion = TreeExpansion()
+        for position in 0..<value.childCount {
+            let child = value.child(at: position)
+            guard child.isContainer else { continue }
+            expansion.children[value.pathComponent(at: position)] = self.expansion(
+                of: child,
+                at: path + [position],
+                in: paths
+            )
+        }
+        return expansion
+    }
+
+    private mutating func markExpanded(_ value: JSONValue, at path: TreePath, like expansion: TreeExpansion) {
+        guard value.childCount > 0 else { return }
+        expandedPaths.insert(path)
+        guard !expansion.children.isEmpty else { return }
+        for position in 0..<value.childCount {
+            guard let child = expansion.children[value.pathComponent(at: position)] else { continue }
+            markExpanded(value.child(at: position), at: path + [position], like: child)
+        }
+    }
+
     private mutating func rebuildRows() {
         var rebuilt: [TreeRow] = []
         appendRows(for: root, label: .root, at: [], into: &rebuilt)
@@ -215,6 +261,10 @@ public struct TreeOutline: Sendable {
     }
 }
 
+public struct TreeExpansion: Hashable, Sendable {
+    fileprivate(set) var children: [PathComponent: TreeExpansion] = [:]
+}
+
 private struct TreeFilter: Sendable {
     private(set) var shownPositions: [TreePath: [Int]] = [[]: []]
 
@@ -252,6 +302,11 @@ extension JSONValue {
         case .null, .bool, .number, .string:
             preconditionFailure("Scalars have no children")
         }
+    }
+
+    func pathComponent(at position: Int) -> PathComponent {
+        guard case .object(let members) = self else { return .index(position) }
+        return .key(members[position].key)
     }
 
     func childLabel(at position: Int) -> TreeRow.Label {

@@ -48,6 +48,26 @@ final class TreeModelTests: XCTestCase {
         XCTAssertFalse(tree.outline.isFiltered)
     }
 
+    func testKeepsTheTreeThroughInvalidText() async throws {
+        let model = DocumentModel(text: #"{"a":{"id":"one"},"b":[{"id":"two"},3.50]}"#)
+        let tree = try XCTUnwrap(model.tree)
+        tree.searchText = "id"
+        await tree.waitForSearch()
+        tree.selectNextMatch()
+        model.text = #"{"a":{"id":"one"},"b":[{"id":"two"},3.50],}"#
+        await model.waitForParse()
+        XCTAssertNil(model.tree)
+        model.text = #"{"b":[{"id":"2"}],"a":{"id":"one"}}"#
+        await model.waitForParse()
+        let restored = try XCTUnwrap(model.tree)
+        XCTAssertEqual(restored.selection, [0, 0, 0])
+        XCTAssertEqual(restored.searchText, "id")
+        await restored.waitForSearch()
+        XCTAssertEqual(restored.matches, [[0, 0, 0], [1, 0]])
+        XCTAssertEqual(restored.currentMatch, 0)
+        XCTAssertEqual(restored.selection, [0, 0, 0])
+    }
+
     func testClearsMatches() async throws {
         let tree = try makeTree()
         tree.searchText = "zzz"

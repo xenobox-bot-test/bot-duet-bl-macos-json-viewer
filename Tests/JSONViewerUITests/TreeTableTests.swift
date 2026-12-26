@@ -36,6 +36,13 @@ final class TreeTableTests: XCTestCase {
         return try XCTUnwrap(descendant(NSTableView.self, of: window.contentView))
     }
 
+    private func temporaryFile(_ text: String) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+
     private func settle() {
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         window?.layoutIfNeeded()
@@ -104,6 +111,33 @@ final class TreeTableTests: XCTestCase {
         }
     }
 
+    func testKeepsTheTreeWhenTheFileIsReadAgain() async throws {
+        let items = (0..<300).map { "{\"id\":\($0),\"tags\":[\"t\($0)\"]}" }.joined(separator: ",")
+        let url = try temporaryFile("{\"items\":[\(items)],\"next\":null}")
+        let model = DocumentModel()
+        await model.open(url)
+        let table = try showTable(model)
+        let tree = try XCTUnwrap(model.tree)
+        tree.show([0, 200, 1, 0])
+        settle()
+        table.scrollRowToVisible(table.selectedRow)
+        settle()
+        let place = table.visibleRect.minY
+        let shown = texts(table)
+        XCTAssertGreaterThan(place, 1_000)
+        try Data("{\"total\":300,\"items\":[\(items)]}".utf8).write(to: url)
+        await model.reload()
+        settle()
+        XCTAssertFalse(model.tree === tree)
+        XCTAssertEqual(texts(table), ["$ {2}", "total: 300"] + shown.dropFirst().dropLast())
+        XCTAssertEqual(model.tree?.selectedLocation?.description, "$.items[200].tags[0]")
+        XCTAssertEqual(table.visibleRect.minY, place, accuracy: 1)
+        await model.open(try temporaryFile("{\"items\":[[1]]}"))
+        settle()
+        XCTAssertEqual(texts(table), ["$ {1}", "items: [1]"])
+        XCTAssertNil(model.tree?.selection)
+    }
+
     func testShowsValueInRaw() async throws {
         let lines = (0..<20_000).map { "  {\"번호\": \($0), \"text\": \"😀 \($0)\"}" }
         let model = DocumentModel(text: "[\n" + lines.joined(separator: ",\n") + "\n]")
@@ -139,8 +173,7 @@ final class TreeTableTests: XCTestCase {
         let text = try XCTUnwrap(cell?.textField?.attributedStringValue)
         let match = (text.string as NSString).range(of: "item 300")
         XCTAssertNotNil(text.attribute(.backgroundColor, at: match.location, effectiveRange: nil))
-        model.text = "[" + (0..<300).map(String.init).joined(separator: ",") + "]"
-        await model.waitForParse()
+        await model.open(try temporaryFile("[" + (0..<300).map(String.init).joined(separator: ",") + "]"))
         settle()
         XCTAssertEqual(table.numberOfRows, 301)
         XCTAssertEqual(table.selectedRow, -1)

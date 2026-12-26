@@ -21,6 +21,20 @@ final class TreeOutlineTests: XCTestCase {
 
     private let sample = #"{"a":[1,{"b":null}],"c":"x","d":{}}"#
 
+    func testExpandsAnotherDocumentAlike() throws {
+        var old = try outline(#"{"a":[1,{"b":[2]}],"c":{"d":{"e":1}},"f":{}}"#)
+        old.reveal([0, 1, 0, 0])
+        old.toggle([1])
+        var new = try outline(#"{"new":[0],"c":{"d":{"e":2}},"a":[1,{"b":[2,3]},{"b":[4]}]}"#)
+        new.expand(like: try XCTUnwrap(old.expansion))
+        XCTAssertEqual(
+            texts(new),
+            ["$ {3}", "new [1]", "c {1}", "d {1}", "a [3]", "0 1", "1 {1}", "b [2]", "0 2", "1 3", "2 {1}"]
+        )
+        old.collapseAll()
+        XCTAssertNil(old.expansion)
+    }
+
     func testShowsOnlyMatches() throws {
         var outline = try outline(#"{"a":[1,{"b":null,"c":2},3],"c":{"x":1,"y":[2]},"d":{}}"#, depth: 2)
         let everything = texts(outline)

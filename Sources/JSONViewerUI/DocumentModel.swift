@@ -148,6 +148,7 @@ public final class DocumentModel: Identifiable {
     @ObservationIgnored private var followTask: Task<Void, Never>?
     @ObservationIgnored private var format = ViewerDocument.Format.automatic
     @ObservationIgnored private var isFormattedTextStale = true
+    @ObservationIgnored private var treeState: TreeState?
     @ObservationIgnored private var formattedLog: FormattedLog?
     @ObservationIgnored private var updatesDuringFormat: [LogUpdate] = []
     @ObservationIgnored private var isComparisonStale = false
@@ -247,7 +248,7 @@ public final class DocumentModel: Identifiable {
             webName = url.isFileURL ? nil : file.name
             mergedURLs = []
             fileError = nil
-            apply(file.content)
+            apply(file.content, keepsTree: !isAnotherDocument)
             if format == .csv, isAnotherDocument, mode == .tree { mode = .table }
             if url.isFileURL { recentFiles?.add(url) }
         } catch {
@@ -661,15 +662,18 @@ public final class DocumentModel: Identifiable {
             guard !Task.isCancelled else { return }
             let content = await Task.detached { ParsedContent(text: text, format: format) }.value
             guard !Task.isCancelled else { return }
-            self?.apply(content)
+            self?.apply(content, keepsTree: true)
         }
     }
 
-    private func apply(_ content: ParsedContent) {
+    private func apply(_ content: ParsedContent, keepsTree: Bool = false) {
+        let state = keepsTree ? tree?.state ?? treeState : nil
         ReplacedContent(value: jsonValue, outline: tree?.outline, entries: log?.entries).releaseInBackground()
         parsedValue = Uncompared(value: content.value)
         error = content.error
         tree = content.outline.map(TreeModel.init(outline:))
+        if let state { tree?.restore(state) }
+        treeState = tree == nil ? state : nil
         let showsTimeline = log?.showsTimeline ?? false
         let showsGroups = log?.showsGroups ?? false
         log = content.entries.map { LogModel(entries: $0, levelCounts: content.levelCounts) }

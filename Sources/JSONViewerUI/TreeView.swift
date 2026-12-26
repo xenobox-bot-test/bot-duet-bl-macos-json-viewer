@@ -4,7 +4,7 @@ import SwiftUI
 
 struct TreeView: View {
     let model: TreeModel
-    var onShowInRaw: ((TreePath) -> Void)?
+    var actions: TreeActions?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,7 +14,7 @@ struct TreeView: View {
                 selection: model.selection,
                 matches: model.matches,
                 currentMatch: model.currentMatch,
-                onShowInRaw: onShowInRaw
+                actions: actions
             )
             if let decoded = model.selectedValue.flatMap({ DecodedValue($0) }) {
                 Divider()
@@ -30,7 +30,7 @@ struct TreeTableView: NSViewRepresentable {
     let selection: TreePath?
     let matches: [TreePath]
     let currentMatch: Int?
-    let onShowInRaw: ((TreePath) -> Void)?
+    let actions: TreeActions?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(model: model)
@@ -54,6 +54,8 @@ struct TreeTableView: NSViewRepresentable {
         tableView.menu = menu
         tableView.dataSource = coordinator
         tableView.delegate = coordinator
+        tableView.target = coordinator
+        tableView.doubleAction = #selector(Coordinator.editClickedValue)
         coordinator.tableView = tableView
         coordinator.prepare(tableView, textSize: context.environment.textSize)
         let scrollView = PlaceKeepingScrollView()
@@ -75,7 +77,7 @@ struct TreeTableView: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.resizeText(to: context.environment.textSize)
-        context.coordinator.onShowInRaw = onShowInRaw
+        context.coordinator.actions = actions
         context.coordinator.display(model)
     }
 
@@ -106,7 +108,7 @@ struct TreeTableView: NSViewRepresentable {
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, TextSizedTable {
         weak var tableView: NSTableView?
         var textSize = TextSize.standard
-        var onShowInRaw: ((TreePath) -> Void)?
+        var actions: TreeActions?
         private var model: TreeModel
         private var displayedRevision = -1
         private var displayedMatches: [TreePath] = []
@@ -128,7 +130,7 @@ struct TreeTableView: NSViewRepresentable {
                 self.model = model
                 tableView.reloadData()
             }
-            if isNewModel { tableView.scrollRowToVisible(0) }
+            if isNewModel, !model.isRestored { tableView.scrollRowToVisible(0) }
             displayedRevision = model.outlineRevision
             displayedMatches = model.matches
             displayedMatch = model.currentMatch
@@ -173,14 +175,25 @@ struct TreeTableView: NSViewRepresentable {
                 addItem("Copy as Swift Type", #selector(copySwiftType), for: row, to: menu)
                 addItem("Copy as TypeScript Type", #selector(copyTypeScriptType), for: row, to: menu)
             }
-            guard onShowInRaw != nil else { return }
+            guard actions != nil else { return }
             menu.addItem(.separator())
+            if !row.isContainer { addItem("Edit Value…", #selector(editValue), for: row, to: menu) }
             addItem("Show in Raw", #selector(showInRaw), for: row, to: menu)
         }
 
         @objc private func showInRaw(_ item: NSMenuItem) {
             guard let path = path(of: item) else { return }
-            onShowInRaw?(path)
+            actions?.showInRaw(path)
+        }
+
+        @objc private func editValue(_ item: NSMenuItem) {
+            guard let path = path(of: item) else { return }
+            actions?.edit(path)
+        }
+
+        @objc func editClickedValue() {
+            guard let tableView, let row = treeRow(at: tableView.clickedRow), !row.isContainer else { return }
+            actions?.edit(row.id)
         }
 
         private func addItem(_ title: String, _ action: Selector, for row: TreeRow, to menu: NSMenu) {
