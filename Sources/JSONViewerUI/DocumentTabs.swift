@@ -18,19 +18,21 @@ public final class DocumentTabs {
     var isAskingForAddress = false
     private var closedTabs: [ClosedTab] = []
     @ObservationIgnored private let recentFiles: RecentFiles?
+    @ObservationIgnored private let markedLines: MarkedLines?
     @ObservationIgnored let session: TabSession?
 
-    public init(recentFiles: RecentFiles? = nil, session: TabSession? = nil) {
+    public init(recentFiles: RecentFiles? = nil, session: TabSession? = nil, markedLines: MarkedLines? = nil) {
         self.recentFiles = recentFiles
+        self.markedLines = markedLines
         self.session = session
-        let model = DocumentModel(recentFiles: recentFiles)
+        let model = DocumentModel(recentFiles: recentFiles, markedLines: markedLines)
         tabs = [model]
         selected = model
     }
 
     @discardableResult
     public func add() -> DocumentModel {
-        let model = DocumentModel(recentFiles: recentFiles)
+        let model = DocumentModel(recentFiles: recentFiles, markedLines: markedLines)
         tabs.append(model)
         selected = model
         return model

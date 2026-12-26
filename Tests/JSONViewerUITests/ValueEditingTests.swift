@@ -83,6 +83,21 @@ final class ValueEditingTests: XCTestCase {
         XCTAssertEqual(undoManager.undoActionName, "Delete Item")
     }
 
+    func testAppliesTheLayoutToTheText() async throws {
+        let text = "{\"b\":3.50,\"a\":[1]}\n"
+        let model = DocumentModel(text: text)
+        let undoManager = UndoManager()
+        model.formatter = JSONFormatter(style: .pretty(indent: "\t"), sortsKeys: true)
+        await model.applyFormat(undoManager: undoManager)
+        XCTAssertEqual(model.text, "{\n\t\"a\": [\n\t\t1\n\t],\n\t\"b\": 3.50\n}\n")
+        XCTAssertTrue(model.isEdited)
+        undoManager.undo()
+        XCTAssertEqual(model.text, text)
+        model.text = "{\"a\":"
+        await model.applyFormat(undoManager: undoManager)
+        XCTAssertEqual(model.text, "{\"a\":")
+    }
+
     func testOffersEditingOnlyForJSON() async {
         let log = DocumentModel(text: "20:00:01 INFO one\n20:00:02 INFO two\n")
         XCTAssertFalse(log.canShowInRaw)

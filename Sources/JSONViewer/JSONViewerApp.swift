@@ -40,7 +40,7 @@ struct JSONViewerApp: App {
 }
 
 struct DocumentWindow: View {
-    @State private var tabs = DocumentTabs(recentFiles: .shared, session: .shared)
+    @State private var tabs = DocumentTabs(recentFiles: .shared, session: .shared, markedLines: .shared)
 
     var body: some View {
         DocumentTabsView(tabs: tabs)

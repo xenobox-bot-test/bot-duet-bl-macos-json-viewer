@@ -239,6 +239,11 @@ public struct ContentView: View {
             .fixedSize()
             Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(model.formattedText) }
                 .disabled(model.formattedText.isEmpty)
+            Button("Apply", systemImage: "text.badge.checkmark") {
+                Task { await model.applyFormat(undoManager: undoManager) }
+            }
+            .help("Replace the original text with this layout")
+            .disabled(!model.canShowInRaw)
             wrapToggle(for: model.formattedText)
             GoToLineButton(request: $lineRequest)
             FindTextButtons(request: $findRequest)

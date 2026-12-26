@@ -98,6 +98,7 @@ public final class LogModel {
     @ObservationIgnored private var changedLineDuringFilter: Int?
     @ObservationIgnored private(set) var changedRow: Int?
     @ObservationIgnored private var appliedFilter = LogFilter()
+    @ObservationIgnored var onMarksChange: () -> Void = {}
 
     public var visibleEntries: [LogEntry] {
         filteredEntries ?? entries
@@ -166,7 +167,10 @@ public final class LogModel {
     }
 
     func visibleRow(of id: LogEntry.ID) -> Int? {
-        let entries = visibleEntries
+        LogModel.rowIndex(of: id, in: visibleEntries)
+    }
+
+    nonisolated static func rowIndex(of id: LogEntry.ID, in entries: [LogEntry]) -> Int? {
         var lower = 0
         var upper = entries.count
         while lower < upper {
@@ -230,6 +234,7 @@ public final class LogModel {
 
     public func toggleMark(of id: LogEntry.ID) {
         marks.formSymmetricDifference([id])
+        onMarksChange()
     }
 
     public func toggleMarkOfSelection() {
@@ -238,6 +243,11 @@ public final class LogModel {
 
     public func removeAllMarks() {
         marks = []
+        onMarksChange()
+    }
+
+    func restoreMarks(_ marks: Set<LogEntry.ID>) {
+        self.marks = marks
     }
 
     func reveal(_ id: LogEntry.ID) {

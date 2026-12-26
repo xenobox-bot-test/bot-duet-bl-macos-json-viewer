@@ -84,6 +84,7 @@ public final class DocumentModel: Identifiable {
     public let rawText: TextBuffer
     public let formattedOutput = TextBuffer()
     public let recentFiles: RecentFiles?
+    private let markedLines: MarkedLines?
 
     public var text: String {
         get { rawText.text }
@@ -157,8 +158,9 @@ public final class DocumentModel: Identifiable {
     @ObservationIgnored private var formatTask: Task<Void, Never>?
     @ObservationIgnored private var parseTask: Task<Void, Never>?
 
-    public init(text: String = "", recentFiles: RecentFiles? = nil) {
+    public init(text: String = "", recentFiles: RecentFiles? = nil, markedLines: MarkedLines? = nil) {
         self.recentFiles = recentFiles
+        self.markedLines = markedLines
         rawText = TextBuffer(text)
         apply(ParsedContent(text: text))
     }
@@ -668,6 +670,15 @@ public final class DocumentModel: Identifiable {
         }
     }
 
+    private func restoreMarks() {
+        guard let log, let fileURL, mergedURLs.isEmpty, let markedLines else { return }
+        log.restoreMarks(markedLines.marks(in: log.entries, of: fileURL))
+        log.onMarksChange = { [weak log] in
+            guard let log else { return }
+            markedLines.save(log.marks, in: log.entries, of: fileURL)
+        }
+    }
+
     private func apply(_ content: ParsedContent, keepsTree: Bool = false) {
         let state = keepsTree ? tree?.state ?? treeState : nil
         tableState = keepsTree ? table?.state ?? tableState : nil
@@ -682,6 +693,7 @@ public final class DocumentModel: Identifiable {
         log = content.entries.map { LogModel(entries: $0, levelCounts: content.levelCounts) }
         log?.showsTimeline = showsTimeline
         log?.showsGroups = showsGroups
+        restoreMarks()
         table = nil
         if log != nil, mode == .table { mode = .tree }
         isFormattedTextStale = true
