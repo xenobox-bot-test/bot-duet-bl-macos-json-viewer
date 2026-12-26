@@ -105,13 +105,17 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
             return
         }
         isContinuation = false
-        isInTimestampedText = false
         level = LogEntry.levelKeys.lazy
             .compactMap { value[$0] }
             .compactMap(LogLevel.init(value:))
             .first
         let timestamp = LogEntry.firstText(for: LogEntry.timestampKeys, in: value)
         self.timestamp = timestamp
+        if case .fields = record.content {
+            isInTimestampedText = timestamp != nil
+        } else {
+            isInTimestampedText = false
+        }
         time = timestamp.flatMap { LogTime($0) } ?? previous?.time
         message = LogEntry.firstText(for: LogEntry.messageKeys, in: value) ?? record.rawText
     }
@@ -133,7 +137,18 @@ public struct LogEntry: Identifiable, Hashable, Sendable {
     }
 
     static func hasKnownKey(_ key: String) -> Bool {
-        levelKeys.contains(key) || messageKeys.contains(key) || isTimestampKey(key)
+        isLevelKey(key) || isMessageKey(key) || isTimestampKey(key)
+    }
+
+    static let levelKey = "level"
+    static let messageKey = "message"
+
+    static func isLevelKey(_ key: String) -> Bool {
+        levelKeys.contains(key)
+    }
+
+    static func isMessageKey(_ key: String) -> Bool {
+        messageKeys.contains(key)
     }
 
     static func isTimestampKey(_ key: String) -> Bool {
