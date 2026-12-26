@@ -151,6 +151,11 @@ public final class TreeModel {
         return value.scalarText ?? JSONFormatter().string(from: value)
     }
 
+    func condition(at path: TreePath, isEqual: Bool) -> String? {
+        guard let value = outline.value(at: path) else { return nil }
+        return outline.location(of: path)?.condition(value, isEqual: isEqual)
+    }
+
     public func pathText(at path: TreePath) -> String? {
         outline.location(of: path)?.description
     }

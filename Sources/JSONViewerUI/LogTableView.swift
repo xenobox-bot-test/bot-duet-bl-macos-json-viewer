@@ -139,7 +139,7 @@ struct LogTableView: NSViewRepresentable {
             let isCurrent = log === self.log && log.listRevision == displayedRevision
             let needsReload = keyword != self.keyword.query || !(isCurrent || (isNextRevision && log.changedRow != nil))
             self.log = log
-            if keyword != self.keyword.query { self.keyword = KeywordMatcher(keyword, allowsExpression: true) }
+            if keyword != self.keyword.query { self.keyword = KeywordMatcher(keyword) }
             self.isFollowing = isFollowing
             isUpdating = true
             defer { isUpdating = false }
@@ -266,6 +266,13 @@ struct LogTableView: NSViewRepresentable {
         func tableViewSelectionDidChange(_ notification: Notification) {
             guard !isUpdating, let tableView else { return }
             log.selection = entry(at: tableView.selectedRow)?.id
+            let rows = tableView.selectedRowIndexes
+            log.selectionSpan = SelectionSpan(
+                lines: rows.count,
+                first: rows.first.flatMap(entry(at:)),
+                last: rows.reversed().lazy.compactMap(entry(at:)).first { $0.timestamp != nil },
+                revision: log.listRevision
+            )
         }
 
         func copySelectedLines() {

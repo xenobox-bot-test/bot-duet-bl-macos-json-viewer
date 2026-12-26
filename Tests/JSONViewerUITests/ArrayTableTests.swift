@@ -100,6 +100,31 @@ final class ArrayTableTests: XCTestCase {
         XCTAssertEqual(column(1, of: table), ["a", "b1", "b2", "b3"])
     }
 
+    func testHidesColumns() async throws {
+        let model = DocumentModel(text: text)
+        let table = try await show(model)
+        let tableModel = try XCTUnwrap(model.table)
+        let columns = try XCTUnwrap(tableModel.table?.columns)
+        tableModel.setColumn(columns[0], isShown: false)
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(table.tableColumns.map(\.isHidden), [false, true, false])
+        XCTAssertEqual(tableModel.summary, "3 rows, 1 of 2 columns")
+        let copied = await tableModel.csv()
+        XCTAssertEqual(copied, "age\r\n30\r\n7\r\n100\r\n")
+        tableModel.setColumn(columns[1], isShown: false)
+        XCTAssertEqual(tableModel.shownColumns, [columns[1]])
+        model.text = text.replacingOccurrences(of: "\"age\":7", with: "\"age\":20")
+        await model.waitForParse()
+        await model.table?.waitForTable()
+        EventPump.run(for: 0.3)
+        let reloaded = try XCTUnwrap(self.table(in: window?.contentView))
+        XCTAssertEqual(reloaded.tableColumns.map(\.isHidden), [false, true, false])
+        model.table?.showAllColumns()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(reloaded.tableColumns.map(\.isHidden), [false, false, false])
+        XCTAssertEqual(column(1, of: reloaded), ["나", "가", "다"])
+    }
+
     func testShowsRowInTree() async throws {
         let items = (0..<400).map { "{\"id\":\($0)}" }.joined(separator: ",")
         let model = DocumentModel(text: "{\"items\":[\(items)]}")

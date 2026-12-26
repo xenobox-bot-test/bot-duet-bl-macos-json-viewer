@@ -1,4 +1,5 @@
 import AppKit
+import JSONViewerCore
 import SwiftUI
 import XCTest
 @testable import JSONViewerUI
@@ -127,7 +128,7 @@ final class TreeModelTests: XCTestCase {
 
     func testHighlightsMatches() {
         let text = HighlightedText.attributed(
-            "payment timeout", matching: "TIME", font: .systemFont(ofSize: 12), color: .labelColor
+            KeywordMatcher("TIME").segments(of: "payment timeout"), font: .systemFont(ofSize: 12), color: .labelColor
         )
         var highlighted: [String] = []
         text.enumerateAttribute(.backgroundColor, in: NSRange(location: 0, length: text.length)) { color, range, _ in

@@ -18,8 +18,19 @@ struct LogBrowserView: View {
             VSplitView {
                 lines
                     .frame(maxWidth: .infinity, minHeight: 140)
-                detail
-                    .frame(maxWidth: .infinity, minHeight: 90, idealHeight: 160)
+                VStack(spacing: 0) {
+                    if let text = log.selectedLinesText {
+                        Text(text)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                        Divider()
+                    }
+                    detail
+                }
+                .frame(maxWidth: .infinity, minHeight: 90, idealHeight: 160)
             }
         }
     }
@@ -45,7 +56,7 @@ struct LogBrowserView: View {
 
     @ViewBuilder private var detail: some View {
         if let tree = log.tree {
-            TreeView(model: tree)
+            TreeView(model: tree, onFilter: log.addCondition)
         } else {
             Text("Select a line to see its fields")
                 .foregroundStyle(.secondary)
@@ -85,12 +96,7 @@ struct LogFilterBar: View {
                             .accessibilityHidden(true)
                     }
                     .help("Text to look for, or a regular expression between slashes like /time(d )?out/")
-                if log.hasInvalidKeyword {
-                    FilterErrorIcon(
-                        message: "This is not a valid regular expression",
-                        help: "This is not a valid regular expression, so it is searched for as text"
-                    )
-                }
+                InvalidExpressionIcon(query: log.keyword)
                 SavedFilterMenu(log: log, savedFilters: savedFilters)
             }
             HStack(spacing: 8) {
@@ -178,6 +184,19 @@ struct LogFilterBar: View {
             .textFieldStyle(.roundedBorder)
             .frame(minWidth: 90, maxWidth: 190)
             .accessibilityLabel(label)
+    }
+}
+
+struct InvalidExpressionIcon: View {
+    let query: String
+
+    var body: some View {
+        if KeywordMatcher(query).hasInvalidExpression {
+            FilterErrorIcon(
+                message: "This is not a valid regular expression",
+                help: "This is not a valid regular expression, so it is searched for as text"
+            )
+        }
     }
 }
 

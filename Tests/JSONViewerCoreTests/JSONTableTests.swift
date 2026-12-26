@@ -63,6 +63,7 @@ final class JSONTableTests: XCTestCase {
         XCTAssertEqual(table.rows(0..<4, containing: "kim"), [0, 3])
         XCTAssertEqual(table.rows([3, 1, 0], containing: "i"), [3, 0])
         XCTAssertEqual(table.rows(0..<4, containing: "31"), [1])
+        XCTAssertEqual(table.rows(0..<4, containing: "/^(kim|31)$/"), [0, 1, 3])
     }
 
     func testWritesCSV() throws {
