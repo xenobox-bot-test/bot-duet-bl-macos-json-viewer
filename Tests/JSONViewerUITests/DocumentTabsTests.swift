@@ -69,6 +69,29 @@ final class DocumentTabsTests: XCTestCase {
         XCTAssertEqual(tabs.selected.text, "{\n  \"id\": 1\n}")
     }
 
+    func testOpensShownLinesAsATable() async throws {
+        let tabs = DocumentTabs()
+        tabs.selected.text = """
+        {"level":"info","path":"/a","ms":30}
+        not json
+        {"level":"error","path":"/b","ms":7}
+        {"level":"info","path":"/c","ms":100}
+        """
+        await tabs.selected.waitForParse()
+        let log = try XCTUnwrap(tabs.selected.log)
+        log.toggle(.info)
+        await log.waitForFilter()
+        tabs.openText(await log.objectListText(), as: .table)
+        XCTAssertEqual(tabs.tabs.count, 2)
+        await tabs.selected.waitForParse()
+        let table = try XCTUnwrap(tabs.selected.table)
+        await table.waitForTable()
+        XCTAssertEqual(table.summary, "2 rows, 3 columns")
+        table.sort(TableModel.Sorting(column: try XCTUnwrap(table.shownColumns.last), ascending: false))
+        await table.waitForTable()
+        XCTAssertEqual(table.columnSummary?.numbers.sum, 130)
+    }
+
     func testKeepsPastedTextInItsTab() async throws {
         let tabs = DocumentTabs()
         tabs.selected.text = "[1]"

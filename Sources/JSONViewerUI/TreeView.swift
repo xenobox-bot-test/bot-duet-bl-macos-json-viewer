@@ -127,7 +127,7 @@ struct TreeTableView: NSViewRepresentable {
         var textSize = TextSize.standard
         var actions: TreeActions?
         var onFilter: ((String) -> Void)?
-        var openText: ((String) -> Void)?
+        var openText: OpenTextAction?
         private var model: TreeModel
         private var matcher = KeywordMatcher("")
         private var displayedRevision = -1

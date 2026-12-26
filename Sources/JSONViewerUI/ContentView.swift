@@ -136,9 +136,8 @@ public struct ContentView: View {
         }
     }
 
-    private var openText: ((String) -> Void)? {
-        guard let tabs else { return nil }
-        return { tabs.openText($0) }
+    private var openText: OpenTextAction? {
+        tabs.map { tabs in OpenTextAction { tabs.openText($0, as: $1) } }
     }
 
     private func open(_ url: URL) {
