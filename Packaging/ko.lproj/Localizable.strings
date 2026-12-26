@@ -204,6 +204,7 @@
 "Line" = "줄";
 "Line %lld, column %lld: %@" = "%lld줄 %lld칸: %@";
 "Line number" = "줄 번호";
+"Lines Around Matches" = "앞뒤 줄 함께 보기";
 "List" = "목록";
 "List the largest items in the selected part of the document" = "고른 부분에서 자리를 많이 차지하는 항목 보기";
 "List what does not fit a JSON Schema" = "JSON Schema에 맞지 않는 값 보기";
@@ -229,6 +230,7 @@
 "No matches" = "결과 없음";
 "No table in this document" = "표로 볼 내용 없음";
 "No times found in these lines" = "시각이 적힌 줄이 없습니다";
+"None" = "없음";
 "Not checked: %@" = "확인하지 못한 규칙: %@";
 "Nothing to compare yet" = "비교할 대상 없음";
 "OK" = "확인";

@@ -452,7 +452,7 @@ struct StatusBar: View {
                 .foregroundStyle(.red)
         } else if let log = model.log {
             Label(
-                "\(log.visibleEntries.count) of \(log.entries.count) lines",
+                "\(log.matchingEntries.count) of \(log.entries.count) lines",
                 systemImage: "list.bullet"
             )
         } else if let value = model.jsonValue {

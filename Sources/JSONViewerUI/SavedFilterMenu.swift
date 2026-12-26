@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SavedFilterItems: View {
+    private static let nearbyLineCounts = [0, 1, 3, 5, 10, 20]
+
     let log: LogModel
     let savedFilters: SavedFilters
     let onSave: () -> Void
@@ -22,6 +24,15 @@ struct SavedFilterItems: View {
                 ForEach(savedFilters.filters) { filter in
                     Button(filter.name) { savedFilters.remove(filter) }
                 }
+            }
+        }
+        Divider()
+        Menu("Lines Around Matches") {
+            ForEach(Self.nearbyLineCounts, id: \.self) { count in
+                Toggle(count == 0 ? localized("None") : "\(count)", isOn: Binding(
+                    get: { log.nearbyLines == count },
+                    set: { _ in log.nearbyLines = count }
+                ))
             }
         }
     }

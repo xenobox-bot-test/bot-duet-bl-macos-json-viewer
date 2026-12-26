@@ -82,6 +82,24 @@ public struct LogFilter: Hashable, Sendable {
         }
     }
 
+    public static func addingLines(
+        around matches: [LogEntry],
+        count: Int,
+        from entries: [LogEntry]
+    ) -> [LogEntry] {
+        guard count > 0 else { return matches }
+        var shown: [LogEntry] = []
+        var row = 0
+        var end = 0
+        for match in matches {
+            while row < entries.count, entries[row].id < match.id { row += 1 }
+            let start = max(end, row - count)
+            end = max(end, min(row + count + 1, entries.count))
+            shown += entries[min(start, end)..<end]
+        }
+        return shown
+    }
+
     private var limitsPatterns: Bool {
         pattern != nil || !hiddenPatterns.isEmpty
     }

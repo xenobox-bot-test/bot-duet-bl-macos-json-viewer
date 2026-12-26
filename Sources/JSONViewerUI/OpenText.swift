@@ -23,7 +23,7 @@ extension EnvironmentValues {
 
 extension LogModel {
     func objectListText() async -> String {
-        let entries = visibleEntries
+        let entries = matchingEntries
         return await Task.detached {
             let lines = entries.filter { $0.record.value?.isObject == true }.compactMap(\.record.jsonText)
             return "[\n\(lines.joined(separator: ",\n"))\n]\n"

@@ -106,8 +106,10 @@ final class SavedFiltersTests: XCTestCase {
         savedFilters.save(filter("Search", keyword: "slow"))
         let log = try makeLog()
         let unfiltered = makeMenu(log, savedFilters)
-        XCTAssertEqual(unfiltered.items.map(\.title), ["Payments", "Search", "", "Save Current Filter…", "Delete"])
-        guard unfiltered.items.count == 5 else { return }
+        XCTAssertEqual(unfiltered.items.map(\.title), [
+            "Payments", "Search", "", "Save Current Filter…", "Delete", "", "Lines Around Matches"
+        ])
+        guard unfiltered.items.count == 7 else { return }
         XCTAssertEqual(unfiltered.items.prefix(2).map(\.state), [.off, .off])
         XCTAssertFalse(unfiltered.items[3].isEnabled)
         unfiltered.performActionForItem(at: 0)
@@ -126,5 +128,11 @@ final class SavedFiltersTests: XCTestCase {
         guard deletion.items.count == 2 else { return }
         deletion.performActionForItem(at: 0)
         XCTAssertEqual(savedFilters.filters.map(\.name), ["Search"])
+        let nearby = try XCTUnwrap(filtered.items[6].submenu)
+        nearby.update()
+        XCTAssertEqual(nearby.items.map(\.title), ["None", "1", "3", "5", "10", "20"])
+        guard nearby.items.count == 6 else { return }
+        nearby.performActionForItem(at: 2)
+        XCTAssertEqual(log.nearbyLines, 3)
     }
 }

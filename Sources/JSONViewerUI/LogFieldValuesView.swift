@@ -15,12 +15,12 @@ extension LogModel {
     }
 
     func values(of field: LogField) async -> LogFieldValues {
-        let entries = visibleEntries
+        let entries = matchingEntries
         return await Task.detached { LogFieldValues(of: field, in: entries) }.value
     }
 
     func trend(of field: LogField) async -> LogFieldTrend? {
-        let entries = visibleEntries
+        let entries = matchingEntries
         return await Task.detached { LogFieldTrend(of: field, in: entries) }.value
     }
 }
