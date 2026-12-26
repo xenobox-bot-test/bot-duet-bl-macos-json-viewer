@@ -123,7 +123,7 @@ public struct NDJSONParser: Sendable {
             let value = try parser.parse(bytes: line)
             return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .json(value))
         } catch let error as JSONParseError {
-            if let fields = LogfmtParser.value(in: line) {
+            if let fields = LogfmtParser.value(in: line) ?? serviceFields(in: line) {
                 return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .fields(fields))
             }
             let shifted = JSONParseError(
@@ -136,6 +136,17 @@ public struct NDJSONParser: Sendable {
         } catch {
             return nil
         }
+    }
+
+    private func serviceFields(in line: UnsafeBufferPointer<UInt8>) -> JSONValue? {
+        guard let name = ServicePrefix(line) else { return nil }
+        let rest = UnsafeBufferPointer(rebasing: line[name.end...])
+        guard let first = rest.first else { return nil }
+        let json = first == Byte.leftBrace ? (try? parser.parse(bytes: rest)) : nil
+        let value = json ?? LogfmtParser.value(in: rest)
+        guard case .object(let members)? = value else { return nil }
+        guard !members.contains(where: { $0.key == ServicePrefix.key }) else { return value }
+        return .object([JSONMember(key: ServicePrefix.key, value: .string(name.text))] + members)
     }
 
     private func isBlank(_ byte: UInt8) -> Bool {

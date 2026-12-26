@@ -19,11 +19,29 @@ final class LogfmtParserTests: XCTestCase {
 
     func testLeavesOtherTextAlone() {
         for line in [
-            "level=info", "a=1 b=2", "level=info ready", "api | level=info msg=a", "level=info msg=\"open", "level=info msg=a\"b",
+            "level=info", "a=1 b=2", "level=info ready", "api | ready", "api| level=info msg=a", "a | {\"b\":", "| {}", "1 | 2", "level=info msg=\"open", "level=info msg=a\"b",
             "PATH=/usr/bin:/bin", "20:00:01 level=info msg=a", "x == y level=info", "level=info msg=\"a\"b",
         ] {
             XCTAssertNil(NDJSONParser().parse(line).first?.value, line)
         }
+    }
+
+    func testReadsLinesOfDockerCompose() throws {
+        let text = """
+        api-1     | {"level":"info","msg":"start"}
+        worker-1  | level=error msg="job failed" ms=12
+        db-1      | {"service":"postgres","level":"warn","msg":"slow"}
+        db-1      | ready to accept connections
+        """
+        let records = NDJSONParser().parse(text)
+        XCTAssertEqual(records.map(\.jsonText), [
+            #"{"service":"api-1","level":"info","msg":"start"}"#,
+            #"{"service":"worker-1","level":"error","msg":"job failed","ms":12}"#,
+            #"{"service":"postgres","level":"warn","msg":"slow"}"#,
+            nil,
+        ])
+        XCTAssertEqual(LogEntry.entries(from: records).map(\.level), [.info, .error, .warning, nil])
+        XCTAssertEqual(records[0].rawText, #"api-1     | {"level":"info","msg":"start"}"#)
     }
 
     func testOpensAsLog() throws {
