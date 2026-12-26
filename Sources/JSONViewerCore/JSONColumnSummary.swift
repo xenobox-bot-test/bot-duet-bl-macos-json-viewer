@@ -18,13 +18,13 @@ public struct JSONColumnSummary: Equatable, Sendable {
         }
 
         public var text: String {
-            var parts = ["min \(shown(minimum))", "median \(shown(median))"]
-            if showsPercentile { parts.append("p95 \(shown(percentile95))") }
-            parts += ["max \(shown(maximum))", "average \(shown(average))", "sum \(shown(sum))"]
+            var parts = ["min \(Numbers.shown(minimum))", "median \(Numbers.shown(median))"]
+            if showsPercentile { parts.append("p95 \(Numbers.shown(percentile95))") }
+            parts += ["max \(Numbers.shown(maximum))", "average \(Numbers.shown(average))", "sum \(Numbers.shown(sum))"]
             return parts.joined(separator: ", ")
         }
 
-        private func shown(_ number: Double) -> String {
+        static func shown(_ number: Double) -> String {
             number.formatted(.number.precision(.fractionLength(0...3)).locale(JSONColumnSummary.locale))
         }
 
