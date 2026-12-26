@@ -60,6 +60,34 @@ final class LogTableTests: XCTestCase {
         XCTAssertNil(log.selectedLinesText)
     }
 
+    func testFiltersByValueOfTheSelectedLine() async throws {
+        let model = DocumentModel(text: """
+        {"level":"info","msg":"one","request":{"id":"r1","tags":["a"]}}
+        {"level":"info","msg":"two","request":{"id":"r2","tags":["b"]}}
+        {"level":"error","msg":"three","request":{"id":"r1","tags":["a","b"]}}
+        """)
+        let log = try XCTUnwrap(model.log)
+        let table = try showTable(model)
+        table.selectRowIndexes([2], byExtendingSelection: false)
+        EventPump.run(for: 0.3)
+        func tables(in view: NSView?) -> [NSTableView] {
+            (view as? NSTableView).map { [$0] } ?? view?.subviews.flatMap(tables(in:)) ?? []
+        }
+        let detail = try XCTUnwrap(tables(in: window?.contentView).first { $0.delegate is TreeTableView.Coordinator })
+        let coordinator = try XCTUnwrap(detail.delegate as? TreeTableView.Coordinator)
+        XCTAssertNotNil(coordinator.onFilter)
+        let tree = try XCTUnwrap(log.tree)
+        XCTAssertNil(tree.condition(at: [2], isEqual: true))
+        coordinator.onFilter?(try XCTUnwrap(tree.condition(at: [2, 0], isEqual: true)))
+        XCTAssertEqual(log.conditionText, "@.request.id == 'r1'")
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [1, 3])
+        coordinator.onFilter?(try XCTUnwrap(tree.condition(at: [2, 1, 1], isEqual: false)))
+        await log.waitForFilter()
+        XCTAssertEqual(log.conditionText, "@.request.id == 'r1' && @.request.tags[1] != 'b'")
+        XCTAssertEqual(log.visibleEntries.map(\.id), [1])
+    }
+
     func testTintsWarningsAndErrors() async throws {
         let model = DocumentModel(text: "10:00:01 INFO one\n10:00:02 ERROR two\n10:00:03 WARN three\n10:00:04 INFO four\n")
         let log = try XCTUnwrap(model.log)

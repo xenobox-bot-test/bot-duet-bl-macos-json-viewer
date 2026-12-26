@@ -41,5 +41,8 @@ final class LogFieldValuesTests: XCTestCase {
         }
         XCTAssertEqual(LogField(path: ["http", "status"]).condition(.number(JSONNumber(literal: "500"))), "@.http.status == 500")
         XCTAssertNil(LogField(path: ["a"]).condition(.array([])))
+        XCTAssertNil(JSONLocation.root.condition(.string("a")))
+        let tag = JSONLocation(components: [.key("tags"), .index(1), .key("id")])
+        XCTAssertEqual(tag.condition(.string("x"), isEqual: false), "@.tags[1].id != 'x'")
     }
 }

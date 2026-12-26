@@ -56,7 +56,7 @@ struct LogBrowserView: View {
 
     @ViewBuilder private var detail: some View {
         if let tree = log.tree {
-            TreeView(model: tree)
+            TreeView(model: tree, onFilter: log.addCondition)
         } else {
             Text("Select a line to see its fields")
                 .foregroundStyle(.secondary)

@@ -5,6 +5,7 @@ import SwiftUI
 struct TreeView: View {
     let model: TreeModel
     var actions: TreeActions?
+    var onFilter: ((String) -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,7 +15,8 @@ struct TreeView: View {
                 selection: model.selection,
                 matches: model.matches,
                 currentMatch: model.currentMatch,
-                actions: actions
+                actions: actions,
+                onFilter: onFilter
             )
             if let decoded = model.selectedValue.flatMap({ DecodedValue($0) }) {
                 Divider()
@@ -31,6 +33,7 @@ struct TreeTableView: NSViewRepresentable {
     let matches: [TreePath]
     let currentMatch: Int?
     let actions: TreeActions?
+    let onFilter: ((String) -> Void)?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(model: model)
@@ -80,6 +83,7 @@ struct TreeTableView: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.actions = actions
+        context.coordinator.onFilter = onFilter
         context.coordinator.display(model)
     }
 
@@ -121,6 +125,7 @@ struct TreeTableView: NSViewRepresentable {
         weak var tableView: NSTableView?
         var textSize = TextSize.standard
         var actions: TreeActions?
+        var onFilter: ((String) -> Void)?
         private var model: TreeModel
         private var displayedRevision = -1
         private var displayedMatches: [TreePath] = []
@@ -187,6 +192,11 @@ struct TreeTableView: NSViewRepresentable {
                 addItem("Copy as Swift Type", #selector(copySwiftType), for: row, to: menu)
                 addItem("Copy as TypeScript Type", #selector(copyTypeScriptType), for: row, to: menu)
             }
+            if onFilter != nil, model.condition(at: row.id, isEqual: true) != nil {
+                menu.addItem(.separator())
+                addItem("Show Only Lines With This Value", #selector(showLinesWithValue), for: row, to: menu)
+                addItem("Hide Lines With This Value", #selector(hideLinesWithValue), for: row, to: menu)
+            }
             guard actions != nil else { return }
             menu.addItem(.separator())
             if !row.isContainer { addItem("Edit Value…", #selector(editValue), for: row, to: menu) }
@@ -202,6 +212,19 @@ struct TreeTableView: NSViewRepresentable {
                 addItem("Delete", #selector(removeItem), for: row, to: menu)
             }
             addItem("Show in Raw", #selector(showInRaw), for: row, to: menu)
+        }
+
+        @objc private func showLinesWithValue(_ item: NSMenuItem) {
+            filterLines(item, isEqual: true)
+        }
+
+        @objc private func hideLinesWithValue(_ item: NSMenuItem) {
+            filterLines(item, isEqual: false)
+        }
+
+        private func filterLines(_ item: NSMenuItem, isEqual: Bool) {
+            guard let condition = path(of: item).flatMap({ model.condition(at: $0, isEqual: isEqual) }) else { return }
+            onFilter?(condition)
         }
 
         @objc private func showInRaw(_ item: NSMenuItem) {

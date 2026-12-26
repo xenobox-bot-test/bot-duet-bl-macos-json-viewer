@@ -37,9 +37,14 @@ public struct LogFieldValues: Sendable {
 
 extension LogField {
     public func condition(_ value: JSONValue, isEqual: Bool = true) -> String? {
-        guard let literal = LogField.literal(value) else { return nil }
-        let location = JSONLocation(components: path.map(PathComponent.key)).description
-        return "@\(location.dropFirst()) \(isEqual ? "==" : "!=") \(literal)"
+        JSONLocation(components: path.map(PathComponent.key)).condition(value, isEqual: isEqual)
+    }
+}
+
+extension JSONLocation {
+    public func condition(_ value: JSONValue, isEqual: Bool = true) -> String? {
+        guard !components.isEmpty, let literal = JSONLocation.literal(value) else { return nil }
+        return "@\(description.dropFirst()) \(isEqual ? "==" : "!=") \(literal)"
     }
 
     private static func literal(_ value: JSONValue) -> String? {
