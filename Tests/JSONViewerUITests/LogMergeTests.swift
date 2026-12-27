@@ -43,6 +43,7 @@ final class LogMergeTests: XCTestCase {
         let log = try XCTUnwrap(model.log)
         XCTAssertEqual(log.sourceNames, ["one/server.log", "two/server.log", "jobs.log"])
         XCTAssertEqual(log.entries.map(\.source), [2, 0, 1])
+        XCTAssertTrue(model.canFollow)
         await model.open(try temporaryFile("plain.log", "20:00:00 INFO c\n"))
         XCTAssertEqual(model.title, "plain.log")
         XCTAssertEqual(model.log?.sourceNames, [])

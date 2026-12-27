@@ -6,11 +6,14 @@
 "%@ changed on disk. Saving asks before replacing those changes." = "%@: 디스크에서 바뀌었습니다. 저장할 때 덮어쓸지 묻습니다.";
 "%@ different" = "서로 다른 값 %@가지";
 "%@ empty" = "빈칸 %@개";
+"%@ ended with status %lld" = "%@ 종료 상태 %lld";
+"%@ has finished" = "%@ 끝남";
 "%@ is not a JSON Schema" = "%@: JSON Schema가 아닙니다";
 "%@ is the file you are viewing. Choose another name." = "%@: 지금 보고 있는 파일입니다. 다른 이름을 고르세요.";
 "%@ schema problems" = "스키마 문제 %@개";
 "%@ to %@" = "%@ ~ %@";
 "%@ values" = "값 %@개";
+"%@ was stopped" = "%@ 중지함";
 "%@ without spaces, %lld items" = "빈칸 빼고 %@, 항목 %lld개";
 "%@ without spaces, %lld items, largest %lld shown" = "빈칸 빼고 %@, 항목 %lld개 가운데 큰 것 %lld개";
 "%@ without spaces, 1 item" = "빈칸 빼고 %@, 항목 1개";
@@ -87,6 +90,7 @@
 "Column" = "열";
 "Column Values" = "열의 값";
 "Columns" = "열";
+"Command" = "명령";
 "Compact" = "한 줄로";
 "Compare 2 Lines" = "두 줄 비교";
 "Compare With" = "비교할 대상";
@@ -138,6 +142,7 @@
 "Edit Value…" = "값 고치기…";
 "Edited" = "고침";
 "Empty" = "비어 있음";
+"End the command and keep what it has printed" = "명령을 끝내고 지금까지 나온 출력은 남기기";
 "End time" = "끝 시각";
 "Enter a path such as $.items[0]" = "$.items[0]처럼 경로를 넣으세요";
 "Enter a time such as 10:05 or 2026-12-24 10:05" = "10:05나 2026-12-24 10:05처럼 시각을 넣으세요";
@@ -278,6 +283,12 @@
 "Reopen %lld Files From Last Time" = "지난번 파일 %lld개 다시 열기";
 "Reopen Closed Tab" = "닫은 탭 다시 열기";
 "Replace the original text with this layout" = "원본 글을 이 모양으로 바꾸기";
+"Run" = "실행";
+"Run Again" = "다시 실행";
+"Run Command" = "명령 실행";
+"Run Command…" = "명령 실행…";
+"Running %@" = "실행 중: %@";
+"Runs the command in your shell and shows what it prints, line by line as it comes." = "명령을 셸에서 실행하고, 출력을 나오는 대로 한 줄씩 보여 줍니다.";
 "Save" = "저장";
 "Save All" = "모두 저장";
 "Save As…" = "다른 이름으로 저장…";
@@ -322,6 +333,7 @@
 "Sort Keys" = "키 정렬";
 "Standard Text Size" = "원래 글자 크기";
 "Start time" = "시작 시각";
+"Stop" = "중지";
 "Stop Checking" = "검사 끝내기";
 "Table" = "표";
 "Tabs" = "탭 문자";

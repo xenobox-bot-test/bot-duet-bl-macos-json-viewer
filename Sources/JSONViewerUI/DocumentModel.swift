@@ -129,6 +129,8 @@ public final class DocumentModel: Identifiable {
     public private(set) var webURL: URL?
     private var webName: String?
     private var webRequest: WebRequest?
+    private(set) var commandRun: CommandRun?
+    @ObservationIgnored private var commandTask: Task<Void, Never>?
     public internal(set) var fileError: String?
     public private(set) var exportError: String?
     public private(set) var errorFocusRequest = 0
@@ -202,7 +204,11 @@ public final class DocumentModel: Identifiable {
     }
 
     public var title: String {
-        mergedURLs.isEmpty ? fileURL?.lastPathComponent ?? webName ?? "JSON Viewer" : mergedNames.joined(separator: " + ")
+        mergedURLs.isEmpty ? fileURL?.lastPathComponent ?? webName ?? commandRun?.command ?? "JSON Viewer" : mergedNames.joined(separator: " + ")
+    }
+
+    var sourceName: String? {
+        mergedURLs.isEmpty ? webName ?? commandRun?.command : nil
     }
 
     var isUntitled: Bool {
@@ -210,7 +216,7 @@ public final class DocumentModel: Identifiable {
     }
 
     var isBlank: Bool {
-        isUntitled && loading == nil && !hasDocument && text.isEmpty
+        isUntitled && loading == nil && !hasDocument && text.isEmpty && commandRun == nil
     }
 
     func shows(_ url: URL) -> Bool {
@@ -225,6 +231,7 @@ public final class DocumentModel: Identifiable {
         cancelLoading()
         stopFollowing()
         stopAutoReload()
+        endCommand()
         keepPreviousVersion(nil)
         parseTask?.cancel()
         formatTask?.cancel()
@@ -274,6 +281,7 @@ public final class DocumentModel: Identifiable {
 
     private func show(_ file: LoadedFile, from url: URL) {
         let isAnotherDocument = url != fileURL && url != webURL
+        endCommand()
         parseTask?.cancel()
         stopFollowing()
         if isAnotherDocument {
@@ -362,11 +370,16 @@ public final class DocumentModel: Identifiable {
     }
 
     public var canReload: Bool {
-        (fileURL ?? webURL) != nil && mergedURLs.isEmpty && loading == nil && !isEdited
+        (fileURL ?? webURL ?? commandRun?.outputURL) != nil && mergedURLs.isEmpty && loading == nil && !isEdited
     }
 
     public func reload() async {
-        guard canReload, let url = fileURL ?? webURL else { return }
+        guard canReload else { return }
+        if let commandRun {
+            run(commandRun.command)
+            return
+        }
+        guard let url = fileURL ?? webURL else { return }
         let settings = log?.settings
         await open(url, request: webRequest)
         if let settings { log?.settings = settings }
@@ -407,7 +420,11 @@ public final class DocumentModel: Identifiable {
         let text = text
         let contentID = rawText.contentID
         do {
-            stamp = try await Task.detached { try FileStamp.write(text, to: url) }.value
+            let written = try await Task.detached { try FileStamp.write(text, to: url) }.value
+            saveError = nil
+            guard commandRun?.isRunning != true else { return }
+            endCommand()
+            stamp = written
             isEdited = rawText.contentID != contentID
             isCompressed = false
             isExactText = true
@@ -417,7 +434,6 @@ public final class DocumentModel: Identifiable {
             webName = nil
             webRequest = nil
             mergedURLs = []
-            saveError = nil
             recentFiles?.add(url)
         } catch {
             saveError = "\(url.lastPathComponent): \(error.localizedDescription)"
@@ -456,15 +472,80 @@ public final class DocumentModel: Identifiable {
     }
 
     public var canFollow: Bool {
-        log != nil && !isEdited && (mergedURLs.isEmpty ? fileURL != nil && !isCompressed : canFollowMerged)
+        log != nil && !isEdited && (mergedURLs.isEmpty ? followedURL != nil && !isCompressed : canFollowMerged)
+    }
+
+    private var followedURL: URL? {
+        fileURL ?? commandRun?.outputURL
+    }
+
+    func run(_ command: String) {
+        let settings = log?.settings
+        close()
+        fileError = nil
+        isCompressed = false
+        isExactText = true
+        do {
+            let run = try CommandRun(command)
+            commandRun = run
+            commandTask = Task { [weak self] in
+                await run.waitForEnd(atMost: .seconds(1))
+                if run.isRunning, !Task.isCancelled {
+                    self?.followOutput(settings: settings)
+                    await run.waitForEnd()
+                }
+                await self?.finishOutput(of: run, settings: settings)
+            }
+        } catch {
+            fileError = "\(command): \(error.localizedDescription)"
+        }
+    }
+
+    func waitForCommand() async {
+        await commandTask?.value
+    }
+
+    private func followOutput(settings: LogSettings?) {
+        guard !isEdited, text.isEmpty else { return }
+        format = .lines
+        apply(ParsedContent(entries: []))
+        if let settings { log?.settings = settings }
+        startFollowing()
+    }
+
+    private func finishOutput(of run: CommandRun, settings: LogSettings?) async {
+        guard !Task.isCancelled, commandRun === run, !isEdited, log == nil || isFollowing else { return }
+        let start = ContinuousClock.now
+        while isFollowing, text.utf8.count < run.outputSize, start.duration(to: .now) < .seconds(5), !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        let isShownAsLog = isFollowing && !text.utf8.starts(with: "{".utf8) && !text.utf8.starts(with: "[".utf8)
+        stopFollowing()
+        guard !isShownAsLog, let file = try? await FileLoading(url: run.outputURL).file() else { return }
+        guard !Task.isCancelled, commandRun === run, !isEdited else {
+            ReplacedContent(file.content).releaseInBackground()
+            return
+        }
+        let shownSettings = log?.settings ?? settings
+        rawText.replace(with: file.text)
+        format = file.format
+        apply(file.content)
+        if let shownSettings { log?.settings = shownSettings }
+    }
+
+    private func endCommand() {
+        commandTask?.cancel()
+        commandTask = nil
+        commandRun?.end()
+        commandRun = nil
     }
 
     public func startFollowing(interval: Duration = .milliseconds(500)) {
         guard canFollow, !isFollowing, let log else { return }
         isFollowing = true
         isOutdated = false
-        if mergedURLs.isEmpty, let fileURL {
-            follow(LogFollower(url: fileURL), every: interval)
+        if mergedURLs.isEmpty, let followedURL {
+            follow(LogFollower(url: followedURL), every: interval)
         } else {
             follow(MergedLogFollower(urls: mergedURLs.compactMap { $0 }, merged: log.entries), every: interval)
         }
@@ -597,7 +678,8 @@ public final class DocumentModel: Identifiable {
             }.value
             guard self.log === log else { return }
             parseTask?.cancel()
-            canFollowMerged = canFollow && url.isFileURL && !file.isCompressed
+            canFollowMerged = commandRun == nil && canFollow && url.isFileURL && !file.isCompressed
+            endCommand()
             rawText.replace(with: text)
             isEdited = false
             isCompressed = false
