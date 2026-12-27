@@ -20,6 +20,9 @@ public final class DocumentTabs {
     }
     private(set) var closing: DocumentModel?
     var isAskingForAddress = false
+    var isAskingForCommand = false
+    var isShowingShortcuts = false
+    @ObservationIgnored private(set) var lastCommand = ""
     let search = TabSearch()
     private var closedTabs: [ClosedTab] = []
     @ObservationIgnored private let recentFiles: RecentFiles?
@@ -172,6 +175,13 @@ public final class DocumentTabs {
         close(model)
     }
 
+    func run(_ command: String) {
+        let command = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !command.isEmpty else { return }
+        lastCommand = command
+        (selected.isBlank ? selected : add()).run(command)
+    }
+
     func openText(_ text: String?, as mode: ViewMode = .tree) {
         guard let text, text.contains(where: { !$0.isWhitespace }) else {
             selected.fileError = localized("There is no text on the clipboard")
@@ -200,6 +210,7 @@ public final class DocumentTabs {
     public func title(of model: DocumentModel) -> String {
         if model.isUntitled {
             if let loading = model.loading, !model.hasDocument { return loading.name }
+            if let name = model.sourceName { return name }
             return model.isBlank ? localized("New Tab") : localized("Untitled")
         }
         let title = model.title

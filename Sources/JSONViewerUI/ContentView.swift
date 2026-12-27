@@ -34,6 +34,10 @@ public struct ContentView: View {
                 OutdatedBanner(model: model)
                 Divider()
             }
+            if let run = model.commandRun {
+                CommandBanner(model: model, run: run)
+                Divider()
+            }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()

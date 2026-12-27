@@ -24,6 +24,11 @@ public struct ViewCommands: Commands {
             .disabled(tabs?.selected.activeTree == nil || tabs?.selected.mode != .tree)
             Divider()
         }
+        CommandGroup(replacing: .help) {
+            Button("Keyboard Shortcuts") { tabs?.isShowingShortcuts = true }
+                .keyboardShortcut("/", modifiers: .command)
+                .disabled(tabs == nil)
+        }
     }
 }
 

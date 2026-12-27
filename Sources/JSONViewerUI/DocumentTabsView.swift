@@ -32,7 +32,9 @@ public struct DocumentTabsView: View {
         .background(WindowCloseGuard(tabs: tabs))
         .modifier(UnsavedTabAlert(tabs: tabs))
         .modifier(AddressAlert(tabs: tabs))
+        .modifier(CommandAlert(tabs: tabs))
         .modifier(TabSearchSheet(tabs: tabs))
+        .modifier(ShortcutHelpSheet(tabs: tabs))
         .modifier(UnseenErrorWatch(tabs: tabs))
     }
 }
@@ -114,6 +116,9 @@ public struct TabCommands: Commands {
         CommandGroup(after: .newItem) {
             Button("Open Address…") { tabs?.isAskingForAddress = true }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
+                .disabled(tabs == nil)
+            Button("Run Command…") { tabs?.isAskingForCommand = true }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(tabs == nil)
             Button("Reload") {
                 guard let tabs else { return }
