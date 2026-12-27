@@ -393,6 +393,7 @@
 "The levels, keyword and condition are saved. A saved filter with the same name is replaced." = "레벨, 키워드, 조건을 저장합니다. 이름이 같은 필터는 새것으로 바뀝니다.";
 "The server answered %lld %@" = "서버의 답: %lld %@";
 "There are too many changes to use at once. Show fewer of them with the filter and try again." = "한 번에 가져오기에는 차이가 너무 많아요. 거르기로 보이는 차이를 줄이고 다시 해 보세요.";
+"There is no text in the selection" = "고른 글이 없습니다";
 "There is no text on the clipboard" = "클립보드에 글이 없습니다";
 "There is no web address" = "웹 주소가 없습니다";
 "There is nothing in it to compare" = "비교할 내용이 없습니다";

@@ -33,6 +33,7 @@ public struct DocumentTabsView: View {
         .modifier(UnsavedTabAlert(tabs: tabs))
         .modifier(AddressAlert(tabs: tabs))
         .modifier(CommandAlert(tabs: tabs))
+        .onAppear { OpenTextService.shared.open(in: tabs) }
         .modifier(TabSearchSheet(tabs: tabs))
         .modifier(ShortcutHelpSheet(tabs: tabs))
         .modifier(UnseenErrorWatch(tabs: tabs))
