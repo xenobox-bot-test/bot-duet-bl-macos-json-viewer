@@ -50,6 +50,38 @@ final class FileLoadingTests: XCTestCase {
         XCTAssertEqual(model.mode, .tree)
     }
 
+    func testOpensYAMLAsTreeAndComparesItWithJSON() async throws {
+        let model = DocumentModel()
+        await model.open(try temporaryFile("deploy.yaml", "name: api\nports:\n  - 80\n  - 443\n"))
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.mode, .tree)
+        XCTAssertEqual(model.jsonValue?["ports"]?[1], .number(JSONNumber(literal: "443")))
+        XCTAssertFalse(model.canShowInRaw)
+        await model.compare(with: try temporaryFile("deploy.json", #"{"name":"api","ports":[80,8443]}"#))
+        XCTAssertEqual(model.comparison?.diff.changes.map(\.location.description), ["$.ports[1]"])
+        model.text = "name: api\n  bad: 1\n"
+        await model.waitForParse()
+        XCTAssertEqual(model.error?.line, 2)
+        XCTAssertEqual(model.error?.column, 3)
+    }
+
+    func testOpensBinaryPropertyList() async throws {
+        let content: [String: Any] = ["CFBundleName": "Viewer", "Count": 3, "On": true, "List": ["a", 1.5]]
+        let data = try PropertyListSerialization.data(fromPropertyList: content, format: .binary, options: 0)
+        let url = try temporaryFile("Info.plist", "")
+        try data.write(to: url)
+        let model = DocumentModel()
+        await model.open(url)
+        XCTAssertNil(model.error)
+        XCTAssertEqual(
+            model.jsonValue,
+            try JSONParser().parse(#"{"CFBundleName":"Viewer","Count":3,"List":["a",1.5],"On":true}"#)
+        )
+        XCTAssertTrue(model.text.contains("<key>CFBundleName</key>"))
+        XCTAssertFalse(model.canSaveInPlace)
+        XCTAssertEqual(try Data(contentsOf: url), data)
+    }
+
     func testShowsProgressOfTheModel() async throws {
         let model = DocumentModel()
         let task = await startOpening(try temporaryFile("large.json", numbers(200_000)), in: model)

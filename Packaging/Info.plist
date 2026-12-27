@@ -51,6 +51,8 @@
                 <string>public.log</string>
                 <string>public.comma-separated-values-text</string>
                 <string>public.tab-separated-values-text</string>
+                <string>public.yaml</string>
+                <string>com.apple.property-list</string>
                 <string>com.xenobox.bot.ndjson</string>
                 <string>com.xenobox.bot.jsonc</string>
                 <string>org.gnu.gnu-zip-archive</string>
