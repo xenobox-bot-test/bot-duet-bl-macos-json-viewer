@@ -78,6 +78,16 @@ public final class DocumentTabs {
         selected = tabs[(index + offset + tabs.count) % tabs.count]
     }
 
+    func move(_ model: DocumentModel, by offset: Int) {
+        guard canMove(model, by: offset), let index = tabs.firstIndex(where: { $0 === model }) else { return }
+        tabs.swapAt(index, index + offset)
+        saveSession()
+    }
+
+    func close(_ models: [DocumentModel]) {
+        for model in models { close(model) }
+    }
+
     public func close(_ model: DocumentModel) {
         guard tabs.count > 1, let index = tabs.firstIndex(where: { $0 === model }) else { return }
         tabs.remove(at: index)

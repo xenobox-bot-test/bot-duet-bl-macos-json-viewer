@@ -100,6 +100,7 @@ struct DocumentTabItem: View {
             isSelected ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.1),
             in: RoundedRectangle(cornerRadius: 6)
         )
+        .contextMenu { TabMenuItems(tabs: tabs, model: model) }
     }
 
     private var numberShortcut: KeyboardShortcut? {
