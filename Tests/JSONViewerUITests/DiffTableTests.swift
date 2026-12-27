@@ -165,7 +165,7 @@ final class DiffTableTests: XCTestCase {
         await model.waitForParse()
         for _ in 0..<20 {
             guard let change = model.comparison?.diff.changes.first else { break }
-            await model.use(change, undoManager: nil)
+            await model.use([change], undoManager: nil)
             await model.waitForParse()
         }
         XCTAssertEqual(model.comparison?.diff.changes, [])
@@ -222,13 +222,35 @@ final class DiffTableTests: XCTestCase {
         let original = model.text
         let undoManager = UndoManager()
         let change = try XCTUnwrap(model.comparison?.diff.changes.first)
-        await model.use(change, undoManager: undoManager)
+        await model.use([change], undoManager: undoManager)
         XCTAssertEqual(model.text, #"{"name":"new","port":80,"gone":[1]}"#)
         await model.waitForParse()
-        await model.use(change, undoManager: undoManager)
+        await model.use([change], undoManager: undoManager)
         XCTAssertEqual(model.text, #"{"name":"new","port":80,"gone":[1]}"#)
         undoManager.undo()
         XCTAssertEqual(model.text, original)
+    }
+
+    func testUsesAllShownChangesAtOnce() async throws {
+        let model = DocumentModel(text: #"{"port":80,"list":[1,2,3],"gone":true}"#)
+        let original = model.text
+        await model.compare(withPasted: #"{"port":81,"list":[0,1,3,4],"new":null}"#)
+        let comparison = try XCTUnwrap(model.comparison)
+        let undoManager = UndoManager()
+        comparison.filterText = "list"
+        await comparison.waitForFilter()
+        await model.use(comparison.visibleChanges, undoManager: undoManager)
+        XCTAssertEqual(model.text, #"{"port":80,"list":[0,1,3,4],"gone":true}"#)
+        await model.waitForParse()
+        await model.comparison?.waitForFilter()
+        XCTAssertEqual(model.comparison?.diff.changes.map(\.location.description), ["$.port", "$.gone", "$.new"])
+        XCTAssertEqual(model.comparison?.visibleChanges, [])
+        undoManager.undo()
+        XCTAssertEqual(model.text, original)
+        await model.waitForParse()
+        await model.use(try XCTUnwrap(model.comparison).diff.changes, undoManager: undoManager)
+        XCTAssertEqual(model.text, #"{"port":81,"list":[0,1,3,4],"new":null}"#)
+        XCTAssertNil(model.fileError)
     }
 
     func testShowsMovedItemInTree() async throws {

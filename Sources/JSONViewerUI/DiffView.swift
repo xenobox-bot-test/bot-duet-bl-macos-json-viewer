@@ -7,7 +7,7 @@ struct DiffView: View {
     let matchByID: (Bool) -> Void
     let patchText: (() async -> String?)?
     let onShowInTree: ((JSONLocation) -> Void)?
-    let onUse: ((JSONChange) -> Void)?
+    let onUse: (([JSONChange]) -> Void)?
     @FocusState private var isFilterFocused: Bool
 
     var body: some View {
@@ -32,7 +32,7 @@ struct DiffView: View {
                     .toggleStyle(.checkbox)
                     .help("Compare list items that have the same id, key or name, whatever their order")
                 counts(revision: comparison.listRevision)
-                Menu("Copy Changes", systemImage: "doc.on.doc") {
+                Menu("Copy or Use Changes", systemImage: "doc.on.doc") {
                     Button("Copy as Text") {
                         Task { Clipboard.copy(await comparison.changesText()) }
                     }
@@ -41,10 +41,20 @@ struct DiffView: View {
                             Task { if let text = await patchText() { Clipboard.copy(text) } }
                         }
                     }
+                    if let onUse {
+                        Divider()
+                        Button("Use All Shown Changes") {
+                            Task {
+                                await comparison.waitForFilter()
+                                onUse(comparison.visibleChanges)
+                            }
+                        }
+                        .disabled(comparison.visibleChanges.isEmpty)
+                    }
                 }
                 .labelStyle(.iconOnly)
                 .fixedSize()
-                .help("Copy the changes shown as text, or all of them as a JSON Patch that turns this document into the other")
+                .help("Copy the changes shown as text, copy all of them as a JSON Patch, or bring the changes shown into this document")
                 .disabled(comparison.diff.changes.isEmpty)
             }
             .controlSize(.small)
@@ -81,7 +91,7 @@ struct DiffTableView: NSViewRepresentable {
     let comparison: Comparison
     let revision: Int
     let onShowInTree: ((JSONLocation) -> Void)?
-    let onUse: ((JSONChange) -> Void)?
+    let onUse: (([JSONChange]) -> Void)?
 
     enum Column: String, CaseIterable {
         case change = "Change"
@@ -143,7 +153,7 @@ struct DiffTableView: NSViewRepresentable {
         weak var tableView: NSTableView?
         var textSize = TextSize.standard
         var onShowInTree: ((JSONLocation) -> Void)?
-        var onUse: ((JSONChange) -> Void)?
+        var onUse: (([JSONChange]) -> Void)?
         private var comparison: Comparison
         private var displayedRevision = -1
         private var selectedID: JSONChange.ID?
@@ -250,7 +260,7 @@ struct DiffTableView: NSViewRepresentable {
 
         @objc private func useChange(_ item: NSMenuItem) {
             guard let change = item.representedObject as? JSONChange else { return }
-            onUse?(change)
+            onUse?([change])
         }
 
         @objc private func showInTree(_ item: NSMenuItem) {

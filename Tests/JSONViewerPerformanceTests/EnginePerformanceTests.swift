@@ -70,6 +70,38 @@ final class EnginePerformanceTests: XCTestCase {
         XCTAssertLessThan(expressionSeconds, 5)
     }
 
+    func testFindsInTheTextOfALargeTab() {
+        let lines = String(decoding: LargeInput.lines, as: UTF8.self)
+        let (none, seconds) = Measurement.seconds("find a word in the text of a tab") {
+            KeywordMatcher("no such text").lineMatches(in: lines, limit: 200)
+        }
+        XCTAssertTrue(none.isEmpty)
+        XCTAssertLessThan(seconds, 2)
+        let oneLine = lines.replacing("\n", with: ",")
+        let last = LargeInput.recordCount - 1
+        let (found, longLineSeconds) = Measurement.seconds("find a word in one long line") {
+            KeywordMatcher("/v1/items/\(last)").lineMatches(in: oneLine, limit: 200)
+        }
+        XCTAssertEqual(found.map(\.line), [1])
+        XCTAssertLessThan(longLineSeconds, 4)
+    }
+
+    func testUsesManyChangesAtOnce() throws {
+        let records = String(decoding: LargeInput.makeLines(0..<4_000), as: UTF8.self).split(separator: "\n").map(String.init)
+        let others = records.enumerated().map { $0.isMultiple(of: 5) ? $1.replacing("\"GET\"", with: "\"PUT\"") : $1 }
+        let text = "[\n\(records.joined(separator: ",\n"))\n]"
+        let left = try JSONParser().parse(text)
+        let right = try JSONParser().parse("[\(others.joined(separator: ","))]")
+        let changes = JSONDiff(left: left, right: right).changes
+        XCTAssertEqual(changes.count, 800)
+        XCTAssertTrue(JSONSource.canUse(changes, in: text))
+        let (edit, seconds) = Measurement.seconds("use 800 changes in \(text.utf8.count / 1_000) KB") {
+            JSONSource.edit(using: changes, from: left, in: text)
+        }
+        XCTAssertEqual(try JSONParser().parse(try XCTUnwrap(edit).source), right)
+        XCTAssertLessThan(seconds, 15)
+    }
+
     func testReadsLargePlainTextLog() throws {
         let (entries, seconds) = Measurement.seconds("read plain text log of \(LargeInput.recordCount) lines") {
             LogEntry.entries(from: NDJSONParser().parse(LargeInput.plainLines))

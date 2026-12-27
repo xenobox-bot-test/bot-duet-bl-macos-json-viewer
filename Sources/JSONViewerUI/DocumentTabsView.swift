@@ -32,6 +32,7 @@ public struct DocumentTabsView: View {
         .background(WindowCloseGuard(tabs: tabs))
         .modifier(UnsavedTabAlert(tabs: tabs))
         .modifier(AddressAlert(tabs: tabs))
+        .modifier(TabSearchSheet(tabs: tabs))
         .modifier(UnseenErrorWatch(tabs: tabs))
     }
 }
@@ -133,6 +134,11 @@ public struct TabCommands: Commands {
             }
             .keyboardShortcut("t", modifiers: [.command, .shift])
             .disabled(tabs?.canReopen != true)
+        }
+        CommandGroup(after: .textEditing) {
+            Button("Find in All Tabs…") { tabs?.search.isShown = true }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .disabled(tabs == nil)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save") {

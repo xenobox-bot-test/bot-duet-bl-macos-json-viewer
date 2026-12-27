@@ -23,6 +23,7 @@ public final class TextBuffer {
     @ObservationIgnored private(set) var lastEdit: TailEdit?
     @ObservationIgnored var place: Place?
     @ObservationIgnored var requestedRange: Range<Int>?
+    private(set) var rangeRequest = 0
 
     public init(_ text: String = "") {
         content = Uncompared(value: text)
@@ -30,6 +31,11 @@ public final class TextBuffer {
 
     public var text: String {
         content.value
+    }
+
+    func request(_ range: Range<Int>) {
+        requestedRange = range
+        rangeRequest += 1
     }
 
     public func replace(with text: String) {

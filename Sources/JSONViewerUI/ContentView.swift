@@ -117,10 +117,10 @@ public struct ContentView: View {
         return { model.showInTree(at: $0) }
     }
 
-    private var useChange: ((JSONChange) -> Void)? {
+    private var useChanges: (([JSONChange]) -> Void)? {
         guard model.canShowInRaw else { return nil }
-        return { change in
-            Task { await model.use(change, undoManager: undoManager) }
+        return { changes in
+            Task { await model.use(changes, undoManager: undoManager) }
         }
     }
 
@@ -311,6 +311,7 @@ public struct ContentView: View {
                 errorFocusRequest: model.errorFocusRequest,
                 findRequest: findRequest,
                 lineRequest: lineRequest,
+                rangeRequest: model.rawText.rangeRequest,
                 wrapsLines: wrapsLines,
                 hasComments: model.hasComments,
                 onFileDrop: { openDropped([$0]) },
@@ -331,7 +332,7 @@ public struct ContentView: View {
                     matchByID: model.matchComparedItemsByID,
                     patchText: patchText,
                     onShowInTree: showDifferenceInTree,
-                    onUse: useChange
+                    onUse: useChanges
                 )
             } else {
                 ContentUnavailableView(
