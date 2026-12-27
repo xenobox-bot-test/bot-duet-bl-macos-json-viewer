@@ -139,62 +139,19 @@ extension DocumentModel {
         return (0..<count).contains(moved) ? Array(path.dropLast()) + [moved] : nil
     }
 
-    func use(_ change: JSONChange, undoManager: UndoManager?) async {
+    func use(_ changes: [JSONChange], undoManager: UndoManager?) async {
         await waitForParse()
         guard let document = jsonValue else { return }
-        let place = change.leftPlace
-        let name = localized("Use This Change")
-        guard let value = change.right else {
-            guard let path = place.path(in: document), document.value(at: path) == change.left else { return }
-            await self.change(name, undoManager: undoManager) { text in
-                JSONSource.item(at: path, in: text).map { SourceEdit(range: $0.removal, source: "") }
-            }
+        guard JSONSource.canUse(changes, in: text) else {
+            fileError = localized("There are too many changes to use at once. Show fewer of them with the filter and try again.")
             return
         }
-        if change.left != nil {
-            guard let path = place.path(in: document), document.value(at: path) == change.left else { return }
-            await self.change(name, undoManager: undoManager) { text in
-                JSONSource.utf8Range(of: path, in: text).map { range in
-                    SourceEdit(range: range, source: JSONSource.source(for: value, at: range.lowerBound, in: text))
-                }
+        let name = changes.count == 1 ? localized("Use This Change") : localized("Use All Shown Changes")
+        await change(name, undoManager: undoManager) { text in
+            JSONSource.edit(using: changes, from: document, in: text).map {
+                SourceEdit(range: $0.range, source: $0.source)
             }
-            return
         }
-        let parent = JSONLocation(components: Array(place.components.dropLast()))
-        guard let path = parent.path(in: document), let container = document.value(at: path) else { return }
-        await self.change(name, undoManager: undoManager) { text in
-            Self.insertion(of: value, at: place.components.last, into: container, at: path, in: text)
-        }
-    }
-
-    private nonisolated static func insertion(
-        of value: JSONValue,
-        at component: PathComponent?,
-        into container: JSONValue,
-        at path: TreePath,
-        in text: String
-    ) -> SourceEdit? {
-        let count = container.childCount
-        let index: Int
-        var key: String?
-        switch (component, container) {
-        case (.key(let name)?, .object(let members)) where !members.contains(where: { $0.key == name }):
-            index = count
-            key = name
-        case (.index(let position)?, .array):
-            index = min(position, count)
-        default:
-            return nil
-        }
-        let nearby = count == 0
-            ? JSONSource.utf8Range(of: path, in: text)
-            : JSONSource.item(at: path + [min(index, count - 1)], in: text)?.whole
-        guard let nearby else { return nil }
-        let source = JSONSource.source(for: value, at: nearby.lowerBound, in: text)
-        let insertion = index < count
-            ? JSONSource.insertion(of: source, beforeItem: index, ofListAt: path, in: text)
-            : JSONSource.insertion(of: source, key: key, afterItems: count, at: path, in: text)
-        return insertion.map { SourceEdit(range: $0.range, source: $0.source) }
     }
 
     func applyFormat(undoManager: UndoManager?) async {
