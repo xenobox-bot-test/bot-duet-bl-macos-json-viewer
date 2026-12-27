@@ -11,6 +11,7 @@ struct LogSettings {
     let pattern: LogPattern?
     let hiddenPatterns: [LogPattern]
     let nearbyLines: Int
+    let foldsTraces: Bool
     let highlights: [LogHighlight]
     let columns: [LogField]
     let showsGaps: Bool
@@ -77,6 +78,16 @@ public final class LogModel {
     public var nearbyLines = 0 {
         didSet {
             guard nearbyLines != oldValue else { return }
+            scheduleFilter()
+        }
+    }
+
+    public var foldsTraces = false {
+        didSet {
+            guard foldsTraces != oldValue else { return }
+            if foldsTraces, let row = selection.flatMap({ LogModel.rowIndex(of: $0, in: entries) }) {
+                selection = firstLineOfEntry(at: row)?.id
+            }
             scheduleFilter()
         }
     }
@@ -174,6 +185,8 @@ public final class LogModel {
             ? newEntries : appliedFilter.apply(to: newEntries, after: firstLineOfEntry(at: kept - 1))
         let updatesSummaries = (showsTimeline || showsGroups) && summaryTask == nil && kept > 0
             && grouping.count <= LogModel.immediateGroupLimit
+        let first = appliedFilter.foldsTraces && newEntries.first?.isContinuation == true
+            ? firstLineOfEntry(at: kept - 1) : nil
         let removedMatches = updatesSummaries ? Array(matchingEntries[(keptMatches ?? kept)...]) : []
         entries.removeSubrange(kept...)
         entries += newEntries
@@ -193,7 +206,7 @@ public final class LogModel {
             refreshSummaries()
         }
         changedLineDuringFilter = min(changedLineDuringFilter ?? firstLine, firstLine)
-        changedRow = keptRows
+        changedRow = first == nil ? keptRows : max(keptRows - 1, 0)
         listRevision += 1
         for level in LogModel.ownLevels(of: newEntries[...]) {
             levelCounts[level, default: 0] += 1
@@ -204,6 +217,9 @@ public final class LogModel {
             } else {
                 self.selection = nil
             }
+        }
+        if let first, visibleRow(of: first.id) == nil, appliedFilter.matchesFoldedLines(newEntries, of: first) {
+            scheduleFilter()
         }
     }
 
@@ -216,8 +232,8 @@ public final class LogModel {
             return 0
         }
         let nearbyMatches = matches[LogModel.count(of: matches, before: entries[lead].id)...]
-        let lines = LogFilter.addingLines(
-            around: Array(nearbyMatches),
+        let lines = appliedFilter.addingNearbyLines(
+            to: Array(nearbyMatches),
             count: appliedNearbyLines,
             from: Array(entries[lead...])
         )
@@ -314,7 +330,7 @@ public final class LogModel {
             LogSettings(
                 levels: levels, keyword: keyword, conditionText: conditionText, startTime: startTime,
                 endTime: endTime, pattern: pattern, hiddenPatterns: hiddenPatterns, nearbyLines: nearbyLines,
-                highlights: highlights, columns: columns, showsGaps: showsGaps, showsLocalTimes: showsLocalTimes
+                foldsTraces: foldsTraces, highlights: highlights, columns: columns, showsGaps: showsGaps, showsLocalTimes: showsLocalTimes
             )
         }
         set {
@@ -326,6 +342,7 @@ public final class LogModel {
             pattern = newValue.pattern
             hiddenPatterns = newValue.hiddenPatterns
             nearbyLines = newValue.nearbyLines
+            foldsTraces = newValue.foldsTraces
             highlights = newValue.highlights
             columns = newValue.columns
             showsGaps = newValue.showsGaps
@@ -455,7 +472,8 @@ public final class LogModel {
         if isFiltering { filterToReturnTo = nil }
         filterTask?.cancel()
         var filter = LogFilter(
-            levels: levels, keyword: keyword, pattern: pattern, hiddenPatterns: Set(hiddenPatterns)
+            levels: levels, keyword: keyword, pattern: pattern, hiddenPatterns: Set(hiddenPatterns),
+            foldsTraces: foldsTraces
         )
         do {
             filter.condition = try LogFilter.Condition(conditionText)
@@ -477,7 +495,7 @@ public final class LogModel {
             self?.changedLineDuringFilter = nil
             let (matching, shown) = await Task.detached {
                 let matching = filter.apply(to: entries)
-                return (matching, LogFilter.addingLines(around: matching, count: nearbyLines, from: entries))
+                return (matching, filter.addingNearbyLines(to: matching, count: nearbyLines, from: entries))
             }.value
             guard !Task.isCancelled else { return }
             self?.show(matching, shown, using: filter, nearbyLines: nearbyLines)
@@ -485,6 +503,7 @@ public final class LogModel {
     }
 
     private func show(_ matching: [LogEntry], _ shown: [LogEntry], using filter: LogFilter, nearbyLines: Int) {
+        let changesFolding = filter.foldsTraces != appliedFilter.foldsTraces
         appliedFilter = filter
         appliedNearbyLines = nearbyLines
         matches = nil
@@ -504,18 +523,22 @@ public final class LogModel {
         refreshSummaries()
         if let selection, visibleRow(of: selection) == nil {
             self.selection = nil
+        } else if changesFolding {
+            showSelection()
         }
     }
 
     private func showLines(_ matching: [LogEntry]) {
-        filteredEntries = LogFilter.addingLines(around: matching, count: appliedNearbyLines, from: entries)
+        filteredEntries = appliedFilter.addingNearbyLines(to: matching, count: appliedNearbyLines, from: entries)
         if appliedNearbyLines > 0 { matches = matching }
     }
 
     private func showSelection() {
         let entry = selection.flatMap(visibleRow(of:)).map { visibleEntries[$0] }
         tree = entry.map { entry in
-            TreeModel(outline: TreeOutline(root: entry.record.value ?? .string(entry.record.rawText), expandedDepth: 2))
+            let value = entry.record.value ?? .string(entry.record.rawText)
+            let trace = traceLines(foldedInto: entry).map { JSONValue.string($0.record.rawText) }
+            return TreeModel(outline: TreeOutline(root: trace.isEmpty ? value : .array([value] + trace), expandedDepth: 2))
         }
     }
 }

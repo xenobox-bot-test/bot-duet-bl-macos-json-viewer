@@ -46,6 +46,7 @@ public struct LogFilter: Hashable, Sendable {
     public var timeRange: LogTimeRange?
     public var pattern: LogPattern?
     public var hiddenPatterns: Set<LogPattern>
+    public var foldsTraces: Bool
 
     public init(
         levels: Set<LogLevel> = [],
@@ -53,7 +54,8 @@ public struct LogFilter: Hashable, Sendable {
         condition: Condition? = nil,
         timeRange: LogTimeRange? = nil,
         pattern: LogPattern? = nil,
-        hiddenPatterns: Set<LogPattern> = []
+        hiddenPatterns: Set<LogPattern> = [],
+        foldsTraces: Bool = false
     ) {
         self.levels = levels
         self.keyword = keyword
@@ -61,10 +63,11 @@ public struct LogFilter: Hashable, Sendable {
         self.timeRange = timeRange
         self.pattern = pattern
         self.hiddenPatterns = hiddenPatterns
+        self.foldsTraces = foldsTraces
     }
 
     public var isEmpty: Bool {
-        levels.isEmpty && keyword.isEmpty && condition == nil && timeRange == nil && !limitsPatterns
+        levels.isEmpty && keyword.isEmpty && condition == nil && timeRange == nil && !limitsPatterns && !foldsTraces
     }
 
     public func matches(_ entry: LogEntry) -> Bool {
@@ -74,12 +77,51 @@ public struct LogFilter: Hashable, Sendable {
     public func apply(to entries: [LogEntry], after previous: LogEntry? = nil) -> [LogEntry] {
         guard !isEmpty else { return entries }
         let matcher = KeywordMatcher(keyword)
+        guard !foldsTraces else { return folding(entries, keyword: matcher) }
         guard limitsPatterns else { return entries.filter { matches($0, keyword: matcher) } }
         var isShown = previous.map(showsPattern) ?? (pattern == nil)
         return entries.filter { entry in
             if !entry.isContinuation { isShown = showsPattern(of: entry) }
             return isShown && matches(entry, keyword: matcher)
         }
+    }
+
+    private func folding(_ entries: [LogEntry], keyword matcher: KeywordMatcher) -> [LogEntry] {
+        var shown: [LogEntry] = []
+        var waiting: LogEntry?
+        for entry in entries {
+            if !entry.isContinuation { waiting = showsPattern(of: entry) ? entry : nil }
+            guard let first = waiting, matches(entry, keyword: matcher) else { continue }
+            shown.append(first)
+            waiting = nil
+        }
+        return shown
+    }
+
+    public func matchesFoldedLines(_ entries: [LogEntry], of first: LogEntry) -> Bool {
+        guard foldsTraces, showsPattern(of: first) else { return false }
+        let matcher = KeywordMatcher(keyword)
+        return entries.prefix(while: \.isContinuation).contains { matches($0, keyword: matcher) }
+    }
+
+    public static func unfolding(_ shown: [LogEntry], from entries: [LogEntry]) -> [LogEntry] {
+        var unfolded: [LogEntry] = []
+        var row = 0
+        for entry in shown {
+            while row < entries.count, entries[row].id < entry.id { row += 1 }
+            unfolded.append(entry)
+            row += 1
+            while row < entries.count, entries[row].isContinuation {
+                unfolded.append(entries[row])
+                row += 1
+            }
+        }
+        return unfolded
+    }
+
+    public func addingNearbyLines(to matches: [LogEntry], count: Int, from entries: [LogEntry]) -> [LogEntry] {
+        let lines = LogFilter.addingLines(around: matches, count: count, from: entries)
+        return foldsTraces && count > 0 ? lines.filter { !$0.isContinuation } : lines
     }
 
     public static func addingLines(

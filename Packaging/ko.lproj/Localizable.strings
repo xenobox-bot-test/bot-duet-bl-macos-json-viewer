@@ -189,6 +189,7 @@
 "Finding" = "찾기";
 "First" = "처음";
 "Fits %@" = "%@: 모두 맞음";
+"Fold Stack Traces" = "스택 트레이스 접기";
 "Follow" = "이어 보기";
 "Follow a log, go to a line in Raw and Formatted" = "로그 이어 보기, 원본과 정리 보기에서는 줄로 가기";
 "Format Text" = "글 정리";

@@ -780,8 +780,11 @@ public final class DocumentModel: Identifiable {
 
     public func exportLog(to url: URL) async {
         guard let log else { return }
-        let export = LogExport(entries: log.visibleEntries)
-        await write(to: url) { export.data }
+        let shown = log.visibleEntries
+        let entries = log.foldsTraces ? log.entries : nil
+        await write(to: url) {
+            LogExport(entries: entries.map { LogFilter.unfolding(shown, from: $0) } ?? shown).data
+        }
     }
 
     func exportTable(to url: URL) async {

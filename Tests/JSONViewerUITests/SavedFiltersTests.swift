@@ -108,9 +108,10 @@ final class SavedFiltersTests: XCTestCase {
         let unfiltered = makeMenu(log, savedFilters)
         XCTAssertEqual(unfiltered.items.map(\.title), [
             "Payments", "Search", "", "Save Current Filter…", "Delete", "", "Color the Keyword Instead",
-            "Lines Around Matches"
+            "Lines Around Matches",
+            "Fold Stack Traces"
         ])
-        guard unfiltered.items.count == 8 else { return }
+        guard unfiltered.items.count == 9 else { return }
         XCTAssertEqual(unfiltered.items.prefix(2).map(\.state), [.off, .off])
         XCTAssertFalse(unfiltered.items[3].isEnabled)
         unfiltered.performActionForItem(at: 0)
