@@ -96,7 +96,7 @@ JSON이 아닌 텍스트 로그도 같은 표로 열린다. `.log`, `.out`, `.er
 
 `server.log.2.gz`처럼 gzip으로 압축된 파일은 풀지 않고 그대로 연다. 압축을 풀었을 때 1GB가 넘으면 열지 않고, 압축된 로그에서는 Follow를 쓸 수 없다. zip, bz2, xz, zst는 아직 열지 못한다.
 
-표에서 값을 오른쪽 클릭해 Show Only These Rows나 Hide These Rows를 고르면 그 값의 행만 남거나 숨는다. 고른 조건은 표 위에 나오고, 누르면 지워진다. 목록 단추(Column Values)는 지금 보이는 행에서 열마다 값이 몇 번 나오는지 센다. 트리에서 JSONPath로 찾은 값은 Open Results in New Tab으로 새 탭에 연다. 객체를 찾았으면 표로 열린다.
+표에서 값을 오른쪽 클릭해 Show Only These Rows나 Hide These Rows를 고르면 그 값의 행만 남거나 숨는다. 고른 조건은 표 위에 나오고, 누르면 지워진다. 목록 단추(Column Values)는 지금 보이는 행에서 열마다 값이 몇 번 나오는지 센다. 같은 창의 Compare These Groups in New Tab은 값마다 한 행씩 묶어 숫자 열의 평균, 중앙값, 최댓값, 합계를 새 탭에 표로 보여 준다. 주소별 평균 응답 시간을 비교할 때 쓴다. 트리에서 JSONPath로 찾은 값은 Open Results in New Tab으로 새 탭에 연다. 객체를 찾았으면 표로 열린다.
 
 JSON 로그에서는 Columns에서 고른 필드를 표의 열로 더한다. 안쪽 필드는 `http.status`처럼 나온다. 목록은 로그 전체에서 고르게 뽑은 500~1,000줄과 지금 고른 줄에서 찾으므로, 드문 필드는 그 필드가 있는 줄을 고르면 나온다.
 

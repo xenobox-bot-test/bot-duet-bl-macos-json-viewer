@@ -102,6 +102,7 @@
 "Command" = "명령";
 "Compact" = "한 줄로";
 "Compare 2 Lines" = "두 줄 비교";
+"Compare These Groups in New Tab" = "새 탭에서 묶음끼리 비교";
 "Compare With" = "비교할 대상";
 "Compare list items that have the same id, key or name, whatever their order" = "순서와 상관없이 id, key, name이 같은 항목끼리 비교하기";
 "Compared with %@" = "비교한 대상: %@";
@@ -278,6 +279,7 @@
 "Nothing to compare yet" = "비교할 대상 없음";
 "OK" = "확인";
 "One log writes dates and the other does not, so their lines cannot be put in order." = "한쪽 로그에만 날짜가 있어서 줄의 순서를 정할 수 없습니다.";
+"One row for each value, with the average, median, largest and total of every number column" = "값마다 한 행씩, 숫자 열의 평균, 중앙값, 최댓값, 합계를 함께 보기";
 "Only GET and POST can be opened, because %@ may change something on the server" = "GET과 POST만 열 수 있습니다. %@ 요청은 서버의 내용을 바꿀 수 있습니다.";
 "Only lines like" = "다음과 비슷한 줄만";
 "Only log files can be merged." = "로그 파일만 합칠 수 있습니다.";

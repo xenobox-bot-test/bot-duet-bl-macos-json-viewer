@@ -26,6 +26,31 @@ final class JSONTableTests: XCTestCase {
         XCTAssertEqual(JSONColumnSummary(of: table.columns[1], in: table, rows: []).text, "0 values, 0 different")
     }
 
+    func testGroupsRowsByTheValueOfAColumn() throws {
+        let table = try table("""
+        [{"host":"a","ms":10,"note":"x","http":{"size":1}},{"host":"b","ms":4},{"host":"a","ms":21,"note":3},
+         {"ms":null},{"host":"a","ms":1.5,"http":{"size":2}}]
+        """)
+        let expected = """
+        [{"host":"a","count":3,"ms":{"average":10.833,"median":10,"max":21,"sum":32.5},\
+        "http.size":{"average":1.5,"median":1.5,"max":2,"sum":3}},
+         {"host":"b","count":1,"ms":{"average":4,"median":4,"max":4,"sum":4},"http.size":null},
+         {"host":null,"count":1,"ms":null,"http.size":null}]
+        """
+        let host = try XCTUnwrap(table.columns.first { $0.name == "host" })
+        let groups = table.grouped(by: host, rows: Array(table.elements.indices))
+        XCTAssertEqual(groups, try value(expected))
+        XCTAssertEqual(
+            JSONTable(groups)?.columns.map(\.name).prefix(4),
+            ["host", "count", "ms.average", "ms.median"]
+        )
+        XCTAssertEqual(table.grouped(by: host, rows: [1]), try value("""
+        [{"host":"b","count":1,"ms":{"average":4,"median":4,"max":4,"sum":4}}]
+        """))
+        let counts = try self.table(#"[{"count":2},{"count":2}]"#)
+        XCTAssertEqual(counts.grouped(by: counts.columns[0], rows: [0, 1]), try value(#"[{"count":2,"rows":2}]"#))
+    }
+
     func testKeepsRowsWithAValue() throws {
         let table = try table(#"[{"n":1,"s":"a"},{"n":1.0,"s":"b"},{"n":null,"s":"a"},{"s":"a"},{"n":"1","s":""}]"#)
         func rows(_ value: JSONValue, isEqual: Bool = true) -> [Int] {
