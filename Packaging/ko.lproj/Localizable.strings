@@ -108,9 +108,8 @@
 "Copy Value" = "값 복사";
 "Copy as %@" = "%@(으)로 복사";
 "Copy as JSON Patch" = "JSON Patch로 복사";
-"Copy as Swift Type" = "Swift 타입으로 복사";
 "Copy as Text" = "글로 복사";
-"Copy as TypeScript Type" = "TypeScript 타입으로 복사";
+"Copy as Type" = "타입으로 복사";
 "Copy as YAML" = "YAML로 복사";
 "Copy or Use Changes" = "차이 복사와 가져오기";
 "Copy the changes shown as text, copy all of them as a JSON Patch, or bring the changes shown into this document" = "보이는 차이를 글로 복사하거나, 모든 차이를 JSON Patch로 복사하거나, 보이는 차이를 이 문서로 가져오기";
