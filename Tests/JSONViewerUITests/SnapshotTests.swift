@@ -415,4 +415,19 @@ final class SnapshotTests: XCTestCase {
         let marked = textView.layoutManager?.temporaryAttribute(.backgroundColor, atCharacterIndex: 15, effectiveRange: nil)
         XCTAssertNotNil(marked)
     }
+
+    func testRendersRequestsOfABrowserRecording() async throws {
+        let entry = #"{"time": 12, "request": {"method": "GET", "url": "https://example.com/a"}, "response": {"status": 500}}"#
+        let tabs = DocumentTabs()
+        tabs.openText("{\"log\": {\"entries\": [\(entry), \(entry)]}}")
+        let model = tabs.selected
+        await model.waitForParse()
+        let recording = try XCTUnwrap(model.jsonValue.flatMap(BrowserRecording.init))
+        XCTAssertEqual(RecordingBanner.summary(of: recording), "Browser recording: 2 requests, 2 failed")
+        _ = try render(ContentView(model: model, tabs: tabs), name: "recording")
+        tabs.openText(await RecordingBanner.text(of: recording), as: .table)
+        await tabs.selected.waitForParse()
+        XCTAssertEqual(tabs.selected.mode, .table)
+        XCTAssertEqual(tabs.selected.jsonValue?[1]?["status"]?.scalarText, "500")
+    }
 }
