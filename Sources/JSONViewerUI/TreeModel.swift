@@ -69,6 +69,10 @@ public final class TreeModel {
         }.value
     }
 
+    var hasObjectMatches: Bool {
+        matches.contains { outline.value(at: $0)?.isObject == true }
+    }
+
     public var searchSummary: String {
         guard !matches.isEmpty else { return localized("No matches") }
         let total = matches.count == TreeSearch.defaultLimit ? "\(matches.count)+" : "\(matches.count)"

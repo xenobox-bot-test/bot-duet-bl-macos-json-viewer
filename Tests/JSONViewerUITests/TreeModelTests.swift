@@ -95,11 +95,13 @@ final class TreeModelTests: XCTestCase {
         XCTAssertEqual(tree.highlightedText, "")
         let copied = await tree.matchesText()
         XCTAssertEqual(copied, "[\n  \"one\",\n  \"two\"\n]")
+        XCTAssertFalse(tree.hasObjectMatches)
         tree.searchText = "$.b[?(@.id =="
         XCTAssertNotNil(tree.searchError)
         XCTAssertTrue(tree.matches.isEmpty)
         tree.searchText = "$.b[?(@.id == 'two')]"
         await tree.waitForSearch()
+        XCTAssertTrue(tree.hasObjectMatches)
         XCTAssertNil(tree.searchError)
         XCTAssertEqual(tree.matches, [[1, 0]])
         tree.searchText = "two"

@@ -16,11 +16,18 @@ public struct LogFieldValues: Sendable {
     public let numbers: JSONColumnSummary.Numbers
 
     public init(of field: LogField, in entries: [LogEntry]) {
+        self.init(entries.lazy.map { field.value(in: $0) })
+    }
+
+    public init(of column: JSONTable.Column, in table: JSONTable, rows: [Int]) {
+        self.init(rows.lazy.map { table.value(row: $0, column: column) ?? .null })
+    }
+
+    private init(_ values: some Sequence<JSONValue?>) {
         var indexes: [JSONValue: Int] = [:]
         var found: [(value: JSONValue, count: Int)] = []
         var amounts: [Double] = []
-        for entry in entries {
-            guard let value = field.value(in: entry), !value.isContainer else { continue }
+        for case let value? in values where !value.isContainer {
             if case .number(let number) = value, let amount = number.doubleValue, amount.isFinite { amounts.append(amount) }
             if let index = indexes[value] {
                 found[index].count += 1

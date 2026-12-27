@@ -13,6 +13,18 @@ public struct JSONTable: Sendable {
         }
     }
 
+    public struct Condition: Hashable, Sendable {
+        public let column: Column
+        public let value: JSONValue
+        public let isEqual: Bool
+
+        public init(column: Column, value: JSONValue, isEqual: Bool) {
+            self.column = column
+            self.value = value
+            self.isEqual = isEqual
+        }
+    }
+
     public static let columnLimit = 100
 
     public let elements: [JSONValue]
@@ -61,6 +73,15 @@ public struct JSONTable: Sendable {
     public func rows(_ rows: some Sequence<Int>, containing query: String) -> [Int] {
         let matcher = KeywordMatcher(query)
         return rows.filter { matcher.matchesScalar(in: elements[$0]) }
+    }
+
+    public func rows(_ rows: some Sequence<Int>, meeting conditions: [Condition]) -> [Int] {
+        rows.filter { row in
+            conditions.allSatisfy { condition in
+                let value = self.value(row: row, column: condition.column) ?? .null
+                return value.isEquivalent(to: condition.value) == condition.isEqual
+            }
+        }
     }
 
     public func csv(rows: some Sequence<Int>, columns: [Column]? = nil) -> String {

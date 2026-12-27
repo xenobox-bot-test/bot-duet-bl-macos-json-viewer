@@ -33,6 +33,7 @@
 "%lld repeated keys" = "겹친 키 %lld개";
 "%lld rows" = "행 %lld개";
 "%lld values in %lld lines" = "%2$lld줄에 값 %1$lld가지";
+"%lld values in %lld rows" = "%2$lld행에 값 %1$lld가지";
 "%lld warnings" = "경고 %lld개";
 "',' or ']'" = "',' 또는 ']'";
 "',' or '}'" = "',' 또는 '}'";
@@ -83,6 +84,8 @@
 "Close Window" = "창 닫기";
 "Collapse" = "접기";
 "Collapse All" = "모두 접기";
+"Column" = "열";
+"Column Values" = "열의 값";
 "Columns" = "열";
 "Compact" = "한 줄로";
 "Compare 2 Lines" = "두 줄 비교";
@@ -115,6 +118,7 @@
 "Copy the rows shown" = "보이는 행 복사";
 "Copy the values found as a JSON list" = "찾은 값을 JSON 배열로 복사";
 "Count" = "횟수";
+"Count the values of a column" = "열에 나온 값 세기";
 "Count the values of a field" = "필드 하나의 값을 세어 보기";
 "Dark is the median and light is the largest value. Click to show only that time." = "진한 색은 중앙값, 옅은 색은 최댓값입니다. 누르면 그 시간만 보여 줍니다.";
 "Delete" = "삭제";
@@ -186,6 +190,7 @@
 "Hide Lines Like This" = "이런 줄 숨기기";
 "Hide Lines With This Value" = "이 값의 줄 숨기기";
 "Hide These Lines" = "이 줄들 숨기기";
+"Hide These Rows" = "이 값의 행 숨기기";
 "Hide everything in the tree but the matches and what contains them" = "찾은 항목과 그 위 항목만 트리에 남기기";
 "Hiding lines like" = "숨긴 줄";
 "Invalid UTF-8" = "UTF-8이 아닙니다";
@@ -247,11 +252,13 @@
 "Open Address" = "주소 열기";
 "Open Address…" = "주소 열기…";
 "Open Recent" = "최근 파일 열기";
+"Open Results in New Tab" = "찾은 값을 새 탭으로 열기";
 "Open Tabs" = "열린 탭";
 "Open as Table" = "표로 열기";
 "Open in New Tab" = "새 탭에서 열기";
 "Open the decoded JSON in a new tab" = "풀어 쓴 JSON을 새 탭에서 열기";
 "Open the lines shown as a table in a new tab, to sort and sum up their fields" = "보이는 줄을 새 탭에 표로 열어 정렬하고 합계 내기";
+"Open the values found in a new tab, as a table if they are objects" = "찾은 값을 새 탭에 열기. 객체면 표로 엽니다";
 "Opening %@" = "%@ 여는 중";
 "Overwrite" = "덮어쓰기";
 "Path" = "경로";
@@ -265,6 +272,7 @@
 "Reload" = "다시 읽기";
 "Reload Every 5 Seconds" = "5초마다 다시 받기";
 "Remove All Marks" = "표시 모두 지우기";
+"Remove this condition" = "이 조건 지우기";
 "Removed" = "삭제됨";
 "Rename Key" = "키 이름 바꾸기";
 "Rename Key…" = "키 이름 바꾸기…";
@@ -295,6 +303,7 @@
 "Show Only Lines With This Value" = "이 값의 줄만 보기";
 "Show Only Matches" = "찾은 것만 보기";
 "Show Only These Lines" = "이 줄들만 보기";
+"Show Only These Rows" = "이 값의 행만 보기";
 "Show Previous Tab" = "이전 탭 보기";
 "Show These Lines" = "이 줄들 보기";
 "Show Until This Time" = "이 시각까지 보기";
@@ -306,6 +315,7 @@
 "Show in Tree" = "트리에서 보기";
 "Show new lines as they are written to the file" = "파일에 새로 쌓이는 줄을 이어서 보기";
 "Show only these lines" = "이 줄들만 보기";
+"Show only these rows" = "이 값의 행만 보기";
 "Show this place in Raw" = "Raw에서 이 자리 보기";
 "Showing the full log" = "전체 로그를 보는 중";
 "Slice step cannot be 0" = "건너뛰는 간격은 0이 될 수 없습니다";
@@ -408,3 +418,4 @@
 "sum %@" = "합계 %@";
 "to" = "~";
 "top %lld of %lld values in %lld lines" = "%3$lld줄에 값 %2$lld가지, 많은 순서로 %1$lld가지";
+"top %lld of %lld values in %lld rows" = "%3$lld행에 값 %2$lld가지, 많은 순서로 %1$lld가지";

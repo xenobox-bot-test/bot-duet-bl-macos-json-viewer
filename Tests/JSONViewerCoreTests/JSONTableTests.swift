@@ -26,6 +26,28 @@ final class JSONTableTests: XCTestCase {
         XCTAssertEqual(JSONColumnSummary(of: table.columns[1], in: table, rows: []).text, "0 values, 0 different")
     }
 
+    func testKeepsRowsWithAValue() throws {
+        let table = try table(#"[{"n":1,"s":"a"},{"n":1.0,"s":"b"},{"n":null,"s":"a"},{"s":"a"},{"n":"1","s":""}]"#)
+        func rows(_ value: JSONValue, isEqual: Bool = true) -> [Int] {
+            let condition = JSONTable.Condition(column: table.columns[0], value: value, isEqual: isEqual)
+            return table.rows(table.elements.indices, meeting: [condition])
+        }
+        XCTAssertEqual(rows(.number(JSONNumber(literal: "1"))), [0, 1])
+        XCTAssertEqual(rows(.number(JSONNumber(literal: "1")), isEqual: false), [2, 3, 4])
+        XCTAssertEqual(rows(.null), [2, 3])
+        XCTAssertEqual(rows(.string("1")), [4])
+        let both = [
+            JSONTable.Condition(column: table.columns[0], value: .null, isEqual: false),
+            JSONTable.Condition(column: table.columns[1], value: .string("a"), isEqual: true)
+        ]
+        XCTAssertEqual(table.rows([4, 3, 1, 0], meeting: both), [0])
+        XCTAssertEqual(table.rows([4, 3], meeting: []), [4, 3])
+        let values = LogFieldValues(of: table.columns[1], in: table, rows: [0, 1, 2, 4])
+        XCTAssertEqual(values.items.map(\.value), [.string("a"), .string("b"), .string("")])
+        XCTAssertEqual(values.items.map(\.count), [2, 1, 1])
+        XCTAssertEqual(LogFieldValues(of: table.columns[0], in: table, rows: [2, 3]).items.map(\.count), [2])
+    }
+
     func testSummarizesSpread() throws {
         let rows = (1...40).map { "{\"ms\":\($0 == 40 ? 9000 : $0),\"ok\":\($0 % 4 > 0)}" }
         let table = try table("[\(rows.joined(separator: ","))]")

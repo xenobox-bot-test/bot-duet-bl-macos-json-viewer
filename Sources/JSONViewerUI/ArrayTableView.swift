@@ -12,6 +12,7 @@ struct ArrayTablePane: View {
         if model.table != nil {
             VStack(spacing: 0) {
                 bar
+                if !model.conditions.isEmpty { TableConditionsBar(model: model) }
                 Divider()
                 ArrayTableView(
                     model: model,
@@ -68,6 +69,7 @@ struct ArrayTablePane: View {
                         .accessibilityHidden(true)
                 }
             InvalidExpressionIcon(query: model.filterText)
+            ColumnValuesButton(model: model)
             columnMenu
             Menu("Copy Rows", systemImage: "doc.on.doc") {
                 ForEach(JSONTable.TextFormat.allCases) { format in
@@ -304,6 +306,16 @@ struct ArrayTableView: NSViewRepresentable {
             if let column = clickedColumn, let value = model.table?.value(row: element, column: column) {
                 addItem(localized("Copy Value"), #selector(copyValue), value.scalarText ?? JSONFormatter().string(from: value), to: menu)
             }
+            if let column = clickedColumn {
+                let value = model.table?.value(row: element, column: column) ?? .null
+                if !value.isContainer {
+                    menu.addItem(.separator())
+                    let conditions = [true, false].map { JSONTable.Condition(column: column, value: value, isEqual: $0) }
+                    addItem(localized("Show Only These Rows"), #selector(addCondition), conditions[0], to: menu)
+                    addItem(localized("Hide These Rows"), #selector(addCondition), conditions[1], to: menu)
+                    menu.addItem(.separator())
+                }
+            }
             let selectedRows = tableView.selectedRowIndexes
             let rows = selectedRows.contains(tableView.clickedRow) ? selectedRows : [tableView.clickedRow]
             let copyTitle = rows.count == 1 ? localized("Copy Row as CSV") : localized("Copy \(rows.count) Rows as CSV")
@@ -329,6 +341,11 @@ struct ArrayTableView: NSViewRepresentable {
         @objc private func copyRows(from item: NSMenuItem) {
             guard let rows = item.representedObject as? IndexSet else { return }
             copyRows(rows)
+        }
+
+        @objc private func addCondition(_ item: NSMenuItem) {
+            guard let condition = item.representedObject as? JSONTable.Condition else { return }
+            model.add(condition)
         }
 
         @objc private func hideColumn(_ item: NSMenuItem) {

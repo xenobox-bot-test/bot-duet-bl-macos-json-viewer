@@ -3,6 +3,7 @@ import SwiftUI
 struct TreeSearchBar: View {
     @Bindable var tree: TreeModel
     @FocusState private var isFocused: Bool
+    @Environment(\.openText) private var openText
 
     var body: some View {
         HStack(spacing: 4) {
@@ -37,6 +38,14 @@ struct TreeSearchBar: View {
                 }
                 .disabled(tree.matches.isEmpty)
                 .help("Copy the values found as a JSON list")
+                if let openText {
+                    Button("Open Results in New Tab", systemImage: "arrow.up.forward.square") {
+                        let mode: ViewMode = tree.hasObjectMatches ? .table : .tree
+                        Task { openText(await tree.matchesText(), as: mode) }
+                    }
+                    .disabled(tree.matches.isEmpty)
+                    .help("Open the values found in a new tab, as a table if they are objects")
+                }
             }
         }
         .labelStyle(.iconOnly)
