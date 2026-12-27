@@ -64,7 +64,7 @@ final class LogModelTests: XCTestCase {
         log.keyword = "hit"
         log.nearbyLines = 2
         await log.waitForFilter()
-        XCTAssertEqual(log.visibleEntries.map(\.id), [5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 19, 20])
+        XCTAssertEqual(log.visibleEntries.map(\.id), [5, 6, 7, 8, 9, 12, 13, 14, 15, 16])
         XCTAssertEqual(log.matchingEntries.map(\.id), [7, 14])
         XCTAssertTrue(log.isNearbyLine(8))
         XCTAssertFalse(log.isNearbyLine(14))
