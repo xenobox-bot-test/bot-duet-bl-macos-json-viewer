@@ -33,6 +33,25 @@ final class CommandRunTests: XCTestCase {
         XCTAssertEqual(model.jsonValue?["a"]?.childCount, 2)
     }
 
+    func testShowsLinesThatLookLikeJSONAsALog() async throws {
+        let outputs = [
+            #"printf '[main] one\n[main] two\n'"#: 2,
+            #"printf '{"msg":"one"}\nplain\nplain\n'"#: 3,
+            #"printf '{"msg":"one"}\n{"msg":"two"}\n'"#: 2
+        ]
+        for (command, count) in outputs {
+            let model = DocumentModel()
+            model.run(command)
+            await model.waitForCommand()
+            XCTAssertEqual(model.log?.entries.count, count, command)
+        }
+        let model = DocumentModel()
+        model.run(#"printf '{\n"a":\n'"#)
+        await model.waitForCommand()
+        XCTAssertNil(model.log)
+        XCTAssertNotNil(model.error)
+    }
+
     func testShowsLinesAsTheyArePrinted() async throws {
         let model = DocumentModel()
         model.run("for i in 1 2 3 4 5 6 7 8; do echo \"INFO line $i\"; sleep 0.4; done; printf 'ERROR last'")

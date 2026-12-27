@@ -526,11 +526,28 @@ public final class DocumentModel: Identifiable {
             ReplacedContent(file.content).releaseInBackground()
             return
         }
+        guard file.content.error == nil || log == nil else {
+            ReplacedContent(file.content).releaseInBackground()
+            return
+        }
         let shownSettings = log?.settings ?? settings
-        rawText.replace(with: file.text)
+        let output = file.text
+        var content = file.content
         format = file.format
-        apply(file.content)
+        if content.error != nil, Self.startsLikeLog(output) {
+            content = await Task.detached { ParsedContent(text: output, format: .lines) }.value
+            guard !Task.isCancelled, commandRun === run, !isEdited else { return }
+            format = .lines
+        }
+        rawText.replace(with: output)
+        apply(content)
         if let shownSettings { log?.settings = shownSettings }
+    }
+
+    private static func startsLikeLog(_ text: String) -> Bool {
+        let firstLine = text.prefix { !$0.isNewline }
+        return firstLine.hasPrefix("[")
+            || NDJSONParser().parse(Data(firstLine.utf8)).first?.value?.isContainer == true
     }
 
     private func endCommand() {

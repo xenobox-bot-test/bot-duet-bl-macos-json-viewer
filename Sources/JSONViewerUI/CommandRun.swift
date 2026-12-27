@@ -21,7 +21,7 @@ final class CommandRun {
         self.command = command
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("JSONViewer-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        outputURL = folder.appendingPathComponent("output.log")
+        outputURL = folder.appendingPathComponent("output.txt")
         try Data().write(to: outputURL)
         let output = try FileHandle(forWritingTo: outputURL)
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
