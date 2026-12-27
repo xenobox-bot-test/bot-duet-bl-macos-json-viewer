@@ -240,6 +240,25 @@ final class SnapshotTests: XCTestCase {
         try render(DocumentTabsView(tabs: tabs), name: "tabs")
     }
 
+    func testRendersShortcuts() throws {
+        let groups = ShortcutGroup.all
+        let keys = groups.flatMap(\.entries).map(\.keys)
+        XCTAssertEqual(Set(keys).count, keys.count)
+        XCTAssertEqual(Set(groups.map(\.title)).count, groups.count)
+        try render(ShortcutHelpView {}, name: "shortcuts")
+    }
+
+    func testRendersTabSearch() async throws {
+        let tabs = DocumentTabs()
+        tabs.selected.text = sample
+        tabs.add().text = "20:00:01 INFO name is ready"
+        tabs.search.query = "name"
+        tabs.search.search(in: tabs)
+        await tabs.search.waitForSearch()
+        XCTAssertFalse(tabs.search.found.isEmpty)
+        try render(TabSearchView(search: tabs.search, tabs: tabs), name: "tab-search")
+    }
+
     func testMeasuresTheNarrowestWindow() async throws {
         let log = """
         {"time":"2026-12-24T20:00:01Z","level":"info","msg":"one","status":200}

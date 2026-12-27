@@ -21,6 +21,7 @@ public final class DocumentTabs {
     private(set) var closing: DocumentModel?
     var isAskingForAddress = false
     var isAskingForCommand = false
+    var isShowingShortcuts = false
     @ObservationIgnored private(set) var lastCommand = ""
     let search = TabSearch()
     private var closedTabs: [ClosedTab] = []

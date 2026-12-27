@@ -34,6 +34,7 @@ public struct DocumentTabsView: View {
         .modifier(AddressAlert(tabs: tabs))
         .modifier(CommandAlert(tabs: tabs))
         .modifier(TabSearchSheet(tabs: tabs))
+        .modifier(ShortcutHelpSheet(tabs: tabs))
         .modifier(UnseenErrorWatch(tabs: tabs))
     }
 }

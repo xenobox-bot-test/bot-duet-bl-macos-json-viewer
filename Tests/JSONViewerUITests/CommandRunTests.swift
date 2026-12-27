@@ -88,7 +88,7 @@ final class CommandRunTests: XCTestCase {
         await model.waitForCommand()
         XCTAssertTrue(model.canFollow)
         await model.merge(with: url)
-        XCTAssertEqual(model.log?.entries.map(\.message), ["one", "file", "three"])
+        XCTAssertEqual(model.log?.entries.map(\.message), ["INFO one", "INFO file", "INFO three"])
         XCTAssertNil(model.commandRun)
         XCTAssertFalse(model.canFollow)
     }
