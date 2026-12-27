@@ -46,7 +46,6 @@ struct LogFieldValuesView: View {
     }
 
     let log: LogModel
-    @Environment(\.textSize) private var textSize
     @State private var field: LogField?
     @State private var values: LogFieldValues?
     @State private var trend: LogFieldTrend?
@@ -118,7 +117,7 @@ struct LogFieldValuesView: View {
             LazyVStack(spacing: 2) {
                 ForEach(values.items) { item in
                     Button { add(item, of: field, isEqual: true) } label: {
-                        row(item, share: Double(item.count) / Double(max(values.items.first?.count ?? 1, 1)))
+                        ValueCountRow(item: item, share: values.share(of: item))
                     }
                     .buttonStyle(.plain)
                     .help("Show only these lines")
@@ -132,9 +131,30 @@ struct LogFieldValuesView: View {
         }
     }
 
-    private func row(_ item: LogFieldValues.Item, share: Double) -> some View {
+    private func add(_ item: LogFieldValues.Item, of field: LogField, isEqual: Bool) {
+        guard let condition = field.condition(item.value, isEqual: isEqual) else { return }
+        log.addCondition(condition)
+    }
+}
+
+extension LogFieldValues {
+    func share(of item: Item) -> Double {
+        Double(item.count) / Double(max(items.first?.count ?? 1, 1))
+    }
+}
+
+struct ValueCountRow: View {
+    let item: LogFieldValues.Item
+    let share: Double
+    @Environment(\.textSize) private var textSize
+
+    private var name: String {
+        item.value == .string("") ? localized("(empty)") : item.value.scalarText ?? ""
+    }
+
+    var body: some View {
         HStack {
-            Text(item.value == .string("") ? localized("(empty)") : item.value.scalarText ?? "")
+            Text(name)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer()
@@ -153,10 +173,5 @@ struct LogFieldValuesView: View {
             }
         }
         .contentShape(Rectangle())
-    }
-
-    private func add(_ item: LogFieldValues.Item, of field: LogField, isEqual: Bool) {
-        guard let condition = field.condition(item.value, isEqual: isEqual) else { return }
-        log.addCondition(condition)
     }
 }

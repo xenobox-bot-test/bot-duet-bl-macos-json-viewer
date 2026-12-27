@@ -4,6 +4,9 @@ public struct TypeSketch: Sendable {
     public enum Language: String, CaseIterable, Sendable {
         case swift = "Swift"
         case typeScript = "TypeScript"
+        case go = "Go"
+        case kotlin = "Kotlin"
+        case schema = "JSON Schema"
     }
 
     private let root: Shape
@@ -24,6 +27,14 @@ public struct TypeSketch: Sendable {
         case .typeScript:
             var writer = TypeScriptWriter()
             return writer.code(of: root, named: name)
+        case .go:
+            var writer = GoTypeWriter()
+            return writer.code(of: root, named: name)
+        case .kotlin:
+            var writer = KotlinTypeWriter()
+            return writer.code(of: root, named: name)
+        case .schema:
+            return root.schemaText
         }
     }
 }

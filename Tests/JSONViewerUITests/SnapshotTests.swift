@@ -260,6 +260,11 @@ final class SnapshotTests: XCTestCase {
                     lines.hide(pattern)
                     await lines.waitForFilter()
                 }
+                if let tree = tabs.selected.tree, mode == .tree {
+                    tree.searchText = "$..*"
+                    await tree.waitForSearch()
+                    XCTAssertFalse(tree.matches.isEmpty)
+                }
                 let size = narrowestSize(of: DocumentTabsView(tabs: tabs))
                 print("[measured] \(name) in \(mode.rawValue) asks for \(size.width) points of 640")
                 let window = NSWindow(

@@ -194,8 +194,7 @@ struct TreeTableView: NSViewRepresentable {
             }
             addItem(localized("Copy Path"), #selector(copyPath), for: row, to: menu)
             if row.isExpandable {
-                addItem(localized("Copy as Swift Type"), #selector(copySwiftType), for: row, to: menu)
-                addItem(localized("Copy as TypeScript Type"), #selector(copyTypeScriptType), for: row, to: menu)
+                addTypeMenu(for: row, to: menu)
                 addItem(localized("Copy as YAML"), #selector(copyYAML), for: row, to: menu)
             }
             if openText != nil, row.isContainer, !row.id.isEmpty || onFilter != nil {
@@ -325,12 +324,12 @@ struct TreeTableView: NSViewRepresentable {
             openText?(text)
         }
 
-        @objc private func copySwiftType(_ item: NSMenuItem) {
-            copyType(of: item, in: .swift)
-        }
-
-        @objc private func copyTypeScriptType(_ item: NSMenuItem) {
-            copyType(of: item, in: .typeScript)
+        private func addTypeMenu(for row: TreeRow, to menu: NSMenu) {
+            let languages = NSMenu()
+            for language in TypeSketch.Language.allCases {
+                addItem(language.rawValue, #selector(copyType), for: row, to: languages)
+            }
+            menu.addItem(withTitle: localized("Copy as Type"), action: nil, keyEquivalent: "").submenu = languages
         }
 
         @objc private func copyYAML(_ item: NSMenuItem) {
@@ -338,8 +337,8 @@ struct TreeTableView: NSViewRepresentable {
             Task { copy(await model.yamlText(at: path)) }
         }
 
-        private func copyType(of item: NSMenuItem, in language: TypeSketch.Language) {
-            guard let path = path(of: item) else { return }
+        @objc private func copyType(_ item: NSMenuItem) {
+            guard let path = path(of: item), let language = TypeSketch.Language(rawValue: item.title) else { return }
             Task { copy(await model.typeText(at: path, in: language)) }
         }
 

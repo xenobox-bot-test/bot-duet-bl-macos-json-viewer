@@ -102,7 +102,7 @@ final class TreeTableTests: XCTestCase {
         NSApp.activate(ignoringOtherApps: true)
         EventPump.run(for: 0.3)
         let menu = try XCTUnwrap(table.menu)
-        let types = ["Copy as Swift Type", "Copy as TypeScript Type", "Copy as YAML", ""]
+        let types = ["Copy as Type", "Copy as YAML", ""]
         let titlesByRow = [
             (0, ["Copy Value", "Copy Path"] + types + ["Add Item…", "Show in Raw"]),
             (2, ["Copy Value", "Copy Key", "Copy Path"] + types + ["Add Item…", "Rename Key…", "Delete", "Show in Raw"])
@@ -120,6 +120,12 @@ final class TreeTableTests: XCTestCase {
             guard menu.items.count == titles.count else { return }
             menu.performActionForItem(at: menu.indexOfItem(withTitle: "Copy Path"))
             XCTAssertEqual(NSPasteboard.general.string(forType: .string), row == 0 ? "$" : "$.b")
+            let languages = try XCTUnwrap(menu.item(withTitle: "Copy as Type")?.submenu)
+            XCTAssertEqual(languages.items.map(\.title), ["Swift", "TypeScript", "Go", "Kotlin", "JSON Schema"])
+            languages.performActionForItem(at: 2)
+            EventPump.run(for: 2) { NSPasteboard.general.string(forType: .string)?.hasPrefix("type ") == true }
+            let isGo = NSPasteboard.general.string(forType: .string)?.hasPrefix(row == 0 ? "type Root struct {" : "type B []any")
+            XCTAssertEqual(isGo, true)
         }
     }
 

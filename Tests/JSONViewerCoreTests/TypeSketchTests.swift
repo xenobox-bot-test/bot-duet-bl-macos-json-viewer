@@ -64,6 +64,65 @@ final class TypeSketchTests: XCTestCase {
         """)
     }
 
+    func testWritesGo() throws {
+        XCTAssertEqual(try code(orders, .go), """
+        type Root struct {
+        \tId       int64  `json:"id"`
+        \tUserName string `json:"user_name"`
+        \tClass    any    `json:"class"`
+        \tItems    []Item `json:"items"`
+        }
+
+        type Item struct {
+        \tPrice float64  `json:"price"`
+        \tTags  []string `json:"tags"`
+        \tNote  *string  `json:"note"`
+        \tGift  *bool    `json:"gift,omitempty"`
+        }
+
+        """)
+        XCTAssertEqual(try code("[1, null]", .go, named: "scores"), "type Scores []*int64\n")
+        XCTAssertEqual(try code(#"{"이름":"a"}"#, .go), "type Root struct {\n\tField이름 string `json:\"이름\"`\n}\n")
+    }
+
+    func testWritesKotlin() throws {
+        XCTAssertEqual(try code(orders, .kotlin), """
+        @Serializable
+        data class Root(
+            val id: Long,
+            @SerialName("user_name")
+            val userName: String,
+            val `class`: JsonElement?,
+            val items: List<Item>,
+        )
+
+        @Serializable
+        data class Item(
+            val price: Double,
+            val tags: List<String>,
+            val note: String?,
+            val gift: Boolean? = null,
+        )
+
+        """)
+        XCTAssertEqual(try code("[{}]", .kotlin), "typealias Root = List<RootItem>\n\n@Serializable\nclass RootItem\n")
+        XCTAssertTrue(try code(#"{"$a":1}"#, .kotlin).contains(#"@SerialName("\$a")"#))
+    }
+
+    func testWritesASchemaThatTheDocumentMeets() throws {
+        let schema = try JSONParser().parse(try code(orders, .schema))
+        let checker = try XCTUnwrap(JSONSchema(root: schema))
+        XCTAssertEqual(checker.report(on: try JSONParser().parse(orders)), SchemaReport())
+        let item = schema["properties"]?["items"]?["items"]
+        XCTAssertEqual(
+            item.map { JSONFormatter(style: .compact).string(from: $0) },
+            #"{"type":"object","properties":{"price":{"type":"number"},"tags":{"type":"array","items":{"type":"string"}},"#
+                + #""note":{"type":["string","null"]},"gift":{"type":"boolean"}},"required":["price","tags","note"]}"#
+        )
+        let wrong = try JSONParser().parse(#"{"id":"7","user_name":"jiu","class":null,"items":[]}"#)
+        XCTAssertEqual(checker.report(on: wrong).problems.map(\.location.description), ["$.id"])
+    }
+
     func testNamesListsAndMixedValues() throws {
         XCTAssertEqual(try code(#"[{"a-b": 1}, {"a-b": "x"}]"#, .typeScript), """
         export type Root = RootItem[];

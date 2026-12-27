@@ -1,4 +1,5 @@
 import AppKit
+@testable import JSONViewerCore
 import SwiftUI
 import XCTest
 @testable import JSONViewerUI
@@ -98,6 +99,40 @@ final class ArrayTableTests: XCTestCase {
         await tableModel.waitForTable()
         EventPump.run(for: 0.3)
         XCTAssertEqual(column(1, of: table), ["a", "b1", "b2", "b3"])
+    }
+
+    func testKeepsRowsWithAChosenValue() async throws {
+        let model = DocumentModel(text: #"[{"s":200,"m":"a"},{"s":500,"m":"b"},{"s":500,"m":"c"},{"s":404,"m":"b"}]"#)
+        let table = try await show(model)
+        let tableModel = try XCTUnwrap(model.table)
+        let columns = tableModel.shownColumns
+        let counts = await tableModel.values(of: columns[0])
+        XCTAssertEqual(counts?.items.map(\.value.scalarText), ["500", "200", "404"])
+        let isError = JSONTable.Condition(column: columns[0], value: .number(JSONNumber(literal: "500")), isEqual: true)
+        let isNotC = JSONTable.Condition(column: columns[1], value: .string("c"), isEqual: false)
+        XCTAssertEqual([isError.title, isNotC.title], ["s = 500", "m ≠ c"])
+        tableModel.add(isError)
+        tableModel.add(isError)
+        await tableModel.waitForTable()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(column(2, of: table), ["b", "c"])
+        XCTAssertEqual(tableModel.summary, "2 of 4 rows, 2 columns")
+        tableModel.add(isNotC)
+        await tableModel.waitForTable()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(column(2, of: table), ["b"])
+        XCTAssertEqual(tableModel.conditions, [isError, isNotC])
+        model.text = #"[{"s":500,"m":"x"},{"s":500,"m":"c"},{"s":1,"m":"y"}]"#
+        await model.waitForParse()
+        await model.table?.waitForTable()
+        let reloaded = try XCTUnwrap(model.table)
+        XCTAssertEqual(reloaded.conditions, [isError, isNotC])
+        XCTAssertEqual(reloaded.rowCount, 1)
+        reloaded.remove(isError)
+        reloaded.remove(isNotC)
+        await reloaded.waitForTable()
+        XCTAssertEqual(reloaded.rowCount, 3)
+        XCTAssertEqual(reloaded.conditions, [])
     }
 
     func testHidesColumns() async throws {
