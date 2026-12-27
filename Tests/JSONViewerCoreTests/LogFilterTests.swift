@@ -42,6 +42,20 @@ final class LogFilterTests: XCTestCase {
         XCTAssertEqual(LogFilter().apply(to: entries), entries)
     }
 
+    func testAddsLinesAroundMatches() {
+        let entries = entries((1...5).map { "line \($0)" }.joined(separator: "\n"))
+        func shown(_ matches: [Int], _ count: Int) -> [Int] {
+            LogFilter.addingLines(around: matches.map { entries[$0 - 1] }, count: count, from: entries).map(\.id)
+        }
+        XCTAssertEqual(entries.map(\.id), [1, 2, 3, 4, 5])
+        XCTAssertEqual(shown([3], 1), [2, 3, 4])
+        XCTAssertEqual(shown([1, 5], 1), [1, 2, 4, 5])
+        XCTAssertEqual(shown([2, 3], 1), [1, 2, 3, 4])
+        XCTAssertEqual(shown([1, 3], 9), [1, 2, 3, 4, 5])
+        XCTAssertEqual(shown([2, 4], 0), [2, 4])
+        XCTAssertEqual(shown([], 3), [])
+    }
+
     func testFiltersByPathAndPredicate() throws {
         let entries = entries(sample)
         func ids(_ source: String) throws -> [Int] {

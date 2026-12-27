@@ -4,6 +4,7 @@ public struct JSONFormatter: Hashable, Sendable {
     public enum Style: Hashable, Sendable {
         case compact
         case pretty(indent: String)
+        case yaml
     }
 
     public var style: Style
@@ -15,6 +16,7 @@ public struct JSONFormatter: Hashable, Sendable {
     }
 
     public func string(from value: JSONValue) -> String {
+        if style == .yaml { return YAMLFormatter(sortsKeys: sortsKeys).string(from: value) }
         var writer = JSONWriter(style: style, sortsKeys: sortsKeys)
         writer.write(value, depth: 0)
         return String(decoding: writer.output, as: UTF8.self)
@@ -34,7 +36,7 @@ struct JSONWriter {
 
     init(style: JSONFormatter.Style, sortsKeys: Bool) {
         switch style {
-        case .compact:
+        case .compact, .yaml:
             indent = nil
         case .pretty(let text):
             indent = Array(text.utf8)

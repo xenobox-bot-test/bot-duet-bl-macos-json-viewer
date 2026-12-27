@@ -249,7 +249,8 @@ struct LogTableView: NSViewRepresentable {
         }
 
         private func tint(_ rowView: NSTableRowView, at row: Int) {
-            let color = entry(at: row)?.level?.rowColor ?? .controlBackgroundColor
+            let entry = entry(at: row).flatMap { log.isNearbyLine($0.id) ? nil : $0 }
+            let color = entry?.level?.rowColor ?? .controlBackgroundColor
             if rowView.backgroundColor != color { rowView.backgroundColor = color }
         }
 
@@ -260,7 +261,7 @@ struct LogTableView: NSViewRepresentable {
             if let column = Column(rawValue: identifier.rawValue) {
                 cell.textField?.attributedStringValue = text(for: column, of: entry, at: row)
             } else {
-                cell.textField?.attributedStringValue = highlighted(fields[identifier]?.text(in: entry) ?? "")
+                cell.textField?.attributedStringValue = highlighted(fields[identifier]?.text(in: entry) ?? "", in: entry)
             }
             return cell
         }
@@ -398,7 +399,7 @@ struct LogTableView: NSViewRepresentable {
                 return styled(
                     entry.isContinuation ? "" : entry.level?.rawValue.uppercased() ?? "",
                     .systemFont(ofSize: textSize - 2, weight: .semibold),
-                    entry.level?.nsColor ?? .secondaryLabelColor
+                    log.isNearbyLine(entry.id) ? .tertiaryLabelColor : entry.level?.nsColor ?? .secondaryLabelColor
                 )
             case .time:
                 return styled(log.timeText(of: entry), .systemFont(ofSize: textSize), .secondaryLabelColor)
@@ -410,14 +411,15 @@ struct LogTableView: NSViewRepresentable {
                     (gap?.seconds ?? 0) >= Self.longGapSeconds ? .systemOrange : .secondaryLabelColor
                 )
             case .message:
-                return highlighted(entry.message)
+                return highlighted(entry.message, in: entry)
             }
         }
 
-        private func highlighted(_ text: String) -> NSAttributedString {
+        private func highlighted(_ text: String, in entry: LogEntry) -> NSAttributedString {
+            let color = log.isNearbyLine(entry.id) ? NSColor.secondaryLabelColor : .labelColor
             let font = NSFont.monospacedSystemFont(ofSize: textSize, weight: .regular)
             let shown = String(text.prefix(Self.maximumMessageLength))
-            return HighlightedText.attributed(keyword.segments(of: shown), font: font, color: .labelColor)
+            return HighlightedText.attributed(keyword.segments(of: shown), font: font, color: color)
         }
 
         private func styled(_ text: String, _ font: NSFont, _ color: NSColor) -> NSAttributedString {

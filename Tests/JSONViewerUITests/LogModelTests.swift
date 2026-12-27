@@ -56,6 +56,33 @@ final class LogModelTests: XCTestCase {
         XCTAssertEqual(log.visibleEntries.map(\.id), [3])
     }
 
+    func testShowsLinesAroundMatchesWhileTheLogGrows() async throws {
+        func text(_ lines: ClosedRange<Int>) -> String {
+            lines.map { "{\"msg\":\"\($0 % 7 == 0 ? "hit" : "miss") \($0)\"}\n" }.joined()
+        }
+        let log = try XCTUnwrap(DocumentModel(text: text(1...20)).log)
+        log.keyword = "hit"
+        log.nearbyLines = 2
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [5, 6, 7, 8, 9, 12, 13, 14, 15, 16])
+        XCTAssertEqual(log.matchingEntries.map(\.id), [7, 14])
+        XCTAssertTrue(log.isNearbyLine(8))
+        XCTAssertFalse(log.isNearbyLine(14))
+        var count = 20
+        for (first, last) in [(21, 21), (21, 24), (25, 25), (26, 40), (38, 43), (3, 9)] {
+            log.replaceRecords(from: first, with: NDJSONParser().parse(Data(text(first...last).utf8), firstLine: first))
+            count = last
+            let matches = (1...count).filter { $0 % 7 == 0 }
+            XCTAssertEqual(log.matchingEntries.map(\.id), matches)
+            let shown = (1...count).filter { line in matches.contains { abs($0 - line) <= 2 } }
+            XCTAssertEqual(log.visibleEntries.map(\.id), shown, "after \(first) to \(last)")
+        }
+        log.nearbyLines = 0
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.map(\.id), [7])
+        XCTAssertFalse(log.isNearbyLine(8))
+    }
+
     func testKeepsResultsWhileConditionIsInvalid() async throws {
         let log = try makeLog()
         log.conditionText = "@.status >"

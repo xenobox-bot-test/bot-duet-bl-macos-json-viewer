@@ -271,6 +271,7 @@ public struct ContentView: View {
                 Text("4 Spaces").tag(JSONFormatter.Style.pretty(indent: "    "))
                 Text("Tabs").tag(JSONFormatter.Style.pretty(indent: "\t"))
                 Text("Compact").tag(JSONFormatter.Style.compact)
+                Text("YAML").tag(JSONFormatter.Style.yaml)
             }
             .fixedSize()
             Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(model.formattedText) }
@@ -279,7 +280,7 @@ public struct ContentView: View {
                 Task { await model.applyFormat(undoManager: undoManager) }
             }
             .help("Replace the original text with this layout")
-            .disabled(!model.canShowInRaw || model.hasComments)
+            .disabled(!model.canShowInRaw || model.hasComments || model.formatter.style == .yaml)
             wrapToggle(for: model.formattedText)
             GoToLineButton(request: $lineRequest)
             FindTextButtons(request: $findRequest)
@@ -452,7 +453,7 @@ struct StatusBar: View {
                 .foregroundStyle(.red)
         } else if let log = model.log {
             Label(
-                "\(log.visibleEntries.count) of \(log.entries.count) lines",
+                "\(log.matchingEntries.count) of \(log.entries.count) lines",
                 systemImage: "list.bullet"
             )
         } else if let value = model.jsonValue {

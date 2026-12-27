@@ -38,6 +38,8 @@ public struct FormattedLog: Sendable {
 
 extension LogRecord {
     func formatted(with formatter: JSONFormatter) -> String {
-        value.map(formatter.string(from:)) ?? rawText
+        guard let value else { return formatter.style == .yaml ? "# \(rawText)" : rawText }
+        let text = formatter.string(from: value)
+        return formatter.style == .yaml ? "---\n" + text.dropLast() : text
     }
 }

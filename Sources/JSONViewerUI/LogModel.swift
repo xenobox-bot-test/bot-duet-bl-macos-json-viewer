@@ -10,6 +10,7 @@ struct LogSettings {
     let endTime: String
     let pattern: LogPattern?
     let hiddenPatterns: [LogPattern]
+    let nearbyLines: Int
     let columns: [LogField]
     let showsGaps: Bool
     let showsLocalTimes: Bool
@@ -26,6 +27,7 @@ public final class LogModel {
     public private(set) var fields: [LogField] = []
     public private(set) var columns: [LogField] = []
     private var filteredEntries: [LogEntry]?
+    private var matches: [LogEntry]?
     public private(set) var conditionError: JSONPathError?
     var selectionSpan: SelectionSpan?
     public private(set) var timeError: LogTimeRange.Failure?
@@ -66,6 +68,13 @@ public final class LogModel {
     public var pattern: LogPattern? {
         didSet {
             guard pattern != oldValue else { return }
+            scheduleFilter()
+        }
+    }
+
+    public var nearbyLines = 0 {
+        didSet {
+            guard nearbyLines != oldValue else { return }
             scheduleFilter()
         }
     }
@@ -113,10 +122,19 @@ public final class LogModel {
     @ObservationIgnored private var changedLineDuringFilter: Int?
     @ObservationIgnored private(set) var changedRow: Int?
     @ObservationIgnored private var appliedFilter = LogFilter()
+    @ObservationIgnored private var appliedNearbyLines = 0
     @ObservationIgnored var onMarksChange: () -> Void = {}
 
     public var visibleEntries: [LogEntry] {
         filteredEntries ?? entries
+    }
+
+    public var matchingEntries: [LogEntry] {
+        matches ?? visibleEntries
+    }
+
+    func isNearbyLine(_ id: LogEntry.ID) -> Bool {
+        matches.map { LogModel.rowIndex(of: id, in: $0) == nil } ?? false
     }
 
     public init(entries: [LogEntry]) {
@@ -148,27 +166,32 @@ public final class LogModel {
         for level in LogModel.ownLevels(of: entries[kept...]) {
             levelCounts[level] = levelCounts[level].flatMap { $0 > 1 ? $0 - 1 : nil }
         }
-        let keptVisible = filteredEntries.map { LogModel.count(of: $0, before: firstLine) }
+        let keptMatches = filteredEntries == nil ? nil : LogModel.count(of: matchingEntries, before: firstLine)
         if !marks.isEmpty { marks = kept == 0 ? [] : marks.filter { $0 <= firstLine } }
-        let addedVisible = filteredEntries == nil
+        let addedMatches = filteredEntries == nil
             ? newEntries : appliedFilter.apply(to: newEntries, after: firstLineOfEntry(at: kept - 1))
         let updatesSummaries = (showsTimeline || showsGroups) && summaryTask == nil && kept > 0
             && grouping.count <= LogModel.immediateGroupLimit
-        let removedVisible = updatesSummaries ? Array(visibleEntries[(keptVisible ?? kept)...]) : []
+        let removedMatches = updatesSummaries ? Array(matchingEntries[(keptMatches ?? kept)...]) : []
         entries.removeSubrange(kept...)
         entries += newEntries
         if kept < LogField.sampleSize { fields = LogField.fields(in: entries) }
-        if let keptVisible {
-            filteredEntries?.removeSubrange(keptVisible...)
-            filteredEntries?.append(contentsOf: addedVisible)
+        var keptRows = keptMatches ?? kept
+        if matches != nil {
+            matches?.removeSubrange(keptRows...)
+            matches?.append(contentsOf: addedMatches)
+            keptRows = refreshNearbyLines(from: kept)
+        } else if keptMatches != nil {
+            filteredEntries?.removeSubrange(keptRows...)
+            filteredEntries?.append(contentsOf: addedMatches)
         }
         if updatesSummaries {
-            updateSummaries(removing: removedVisible, adding: addedVisible)
+            updateSummaries(removing: removedMatches, adding: addedMatches)
         } else {
             refreshSummaries()
         }
         changedLineDuringFilter = min(changedLineDuringFilter ?? firstLine, firstLine)
-        changedRow = keptVisible ?? kept
+        changedRow = keptRows
         listRevision += 1
         for level in LogModel.ownLevels(of: newEntries[...]) {
             levelCounts[level, default: 0] += 1
@@ -180,6 +203,27 @@ public final class LogModel {
                 self.selection = nil
             }
         }
+    }
+
+    private func refreshNearbyLines(from row: Int) -> Int {
+        guard let matches, filteredEntries != nil else { return row }
+        let first = max(row - appliedNearbyLines, 0)
+        let lead = max(first - appliedNearbyLines, 0)
+        guard lead < entries.count else {
+            filteredEntries = []
+            return 0
+        }
+        let nearbyMatches = matches[LogModel.count(of: matches, before: entries[lead].id)...]
+        let lines = LogFilter.addingLines(
+            around: Array(nearbyMatches),
+            count: appliedNearbyLines,
+            from: Array(entries[lead...])
+        )
+        let firstLine = first < entries.count ? entries[first].id : Int.max
+        let keptRows = LogModel.count(of: visibleEntries, before: firstLine)
+        filteredEntries?.removeSubrange(keptRows...)
+        filteredEntries?.append(contentsOf: lines.drop { $0.id < firstLine })
+        return keptRows
     }
 
     func insertMergedEntries(from firstLine: Int, with newEntries: [LogEntry]) {
@@ -267,8 +311,8 @@ public final class LogModel {
         get {
             LogSettings(
                 levels: levels, keyword: keyword, conditionText: conditionText, startTime: startTime,
-                endTime: endTime, pattern: pattern, hiddenPatterns: hiddenPatterns, columns: columns,
-                showsGaps: showsGaps, showsLocalTimes: showsLocalTimes
+                endTime: endTime, pattern: pattern, hiddenPatterns: hiddenPatterns, nearbyLines: nearbyLines,
+                columns: columns, showsGaps: showsGaps, showsLocalTimes: showsLocalTimes
             )
         }
         set {
@@ -279,6 +323,7 @@ public final class LogModel {
             endTime = newValue.endTime
             pattern = newValue.pattern
             hiddenPatterns = newValue.hiddenPatterns
+            nearbyLines = newValue.nearbyLines
             columns = newValue.columns
             showsGaps = newValue.showsGaps
             showsLocalTimes = newValue.showsLocalTimes
@@ -361,7 +406,7 @@ public final class LogModel {
         areSummariesStale = true
         guard summaryTask == nil else { return }
         areSummariesStale = false
-        let entries = visibleEntries
+        let entries = matchingEntries
         let countsTime = showsTimeline
         let countsGroups = showsGroups
         summaryTask = Task { [weak self] in
@@ -422,26 +467,34 @@ public final class LogModel {
             timeError = error as? LogTimeRange.Failure
         }
         guard conditionError == nil, timeError == nil else { return }
+        let nearbyLines = nearbyLines
         filterTask = Task { [weak self, filter] in
             try? await Task.sleep(for: .milliseconds(80))
             guard !Task.isCancelled, let entries = self?.entries else { return }
             self?.changedLineDuringFilter = nil
-            let matching = await Task.detached { filter.apply(to: entries) }.value
+            let (matching, shown) = await Task.detached {
+                let matching = filter.apply(to: entries)
+                return (matching, LogFilter.addingLines(around: matching, count: nearbyLines, from: entries))
+            }.value
             guard !Task.isCancelled else { return }
-            self?.show(matching, using: filter)
+            self?.show(matching, shown, using: filter, nearbyLines: nearbyLines)
         }
     }
 
-    private func show(_ matching: [LogEntry], using filter: LogFilter) {
+    private func show(_ matching: [LogEntry], _ shown: [LogEntry], using filter: LogFilter, nearbyLines: Int) {
         appliedFilter = filter
+        appliedNearbyLines = nearbyLines
+        matches = nil
         if filter.isEmpty {
             filteredEntries = nil
         } else if let line = changedLineDuringFilter {
             let unchanged = Array(matching.prefix(LogModel.count(of: matching, before: line)))
             let row = LogModel.count(of: entries, before: line)
-            filteredEntries = unchanged + filter.apply(to: Array(entries[row...]), after: firstLineOfEntry(at: row - 1))
+            let changed = filter.apply(to: Array(entries[row...]), after: firstLineOfEntry(at: row - 1))
+            showLines(unchanged + changed)
         } else {
-            filteredEntries = matching
+            filteredEntries = shown
+            if nearbyLines > 0 { matches = matching }
         }
         changedRow = nil
         listRevision += 1
@@ -449,6 +502,11 @@ public final class LogModel {
         if let selection, visibleRow(of: selection) == nil {
             self.selection = nil
         }
+    }
+
+    private func showLines(_ matching: [LogEntry]) {
+        filteredEntries = LogFilter.addingLines(around: matching, count: appliedNearbyLines, from: entries)
+        if appliedNearbyLines > 0 { matches = matching }
     }
 
     private func showSelection() {

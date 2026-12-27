@@ -4,7 +4,11 @@ public struct YAMLFormatter: Sendable {
     private static let plainPunctuation: Set<Unicode.Scalar> = ["_", ".", "/", "@", "-", " ", "(", ")", "+", "="]
     private static let lineSeparators: Set<Unicode.Scalar> = ["\u{2028}", "\u{2029}", "\u{FEFF}"]
 
-    public init() {}
+    private let sortsKeys: Bool
+
+    public init(sortsKeys: Bool = false) {
+        self.sortsKeys = sortsKeys
+    }
 
     public func string(from value: JSONValue) -> String {
         var text = ""
@@ -15,7 +19,8 @@ public struct YAMLFormatter: Sendable {
     private func write(_ value: JSONValue, at depth: Int, into text: inout String) {
         switch value {
         case .object(let members) where !members.isEmpty:
-            for (index, member) in members.enumerated() {
+            let ordered = sortsKeys ? members.sorted { $0.key < $1.key } : members
+            for (index, member) in ordered.enumerated() {
                 if index > 0 { startLine(at: depth, in: &text) }
                 text += "\(YAMLFormatter.word(member.key)):"
                 if member.value.isContainer, member.value.childCount > 0 {
