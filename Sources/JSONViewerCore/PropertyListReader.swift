@@ -25,7 +25,7 @@ public struct PropertyListReader: Sendable {
         let parser = XMLParser(data: source)
         parser.delegate = builder
         if parser.parse(), !builder.hasFailed, let value = builder.root { return value }
-        let line = builder.failedLine ?? max(parser.lineNumber, 1)
+        let line = max(builder.failedLine ?? builder.errorLine ?? parser.lineNumber, 1)
         throw JSONParseError(
             reason: .invalidPropertyList,
             offset: PropertyListReader.offset(ofLine: line, in: source),
@@ -57,8 +57,11 @@ private final class PropertyListBuilder: NSObject, XMLParserDelegate {
         case dictionary([JSONMember], key: String?)
     }
 
+    private static let errorLineKey = "NSXMLParserErrorLineNumber"
+
     private(set) var root: JSONValue?
     private(set) var failedLine: Int?
+    private(set) var errorLine: Int?
     private var containers: [Container] = []
     private var text = ""
 
@@ -82,6 +85,11 @@ private final class PropertyListBuilder: NSObject, XMLParserDelegate {
         default:
             break
         }
+    }
+
+    func parser(_ parser: XMLParser, parseErrorOccurred error: Error) {
+        guard errorLine == nil else { return }
+        errorLine = (error as NSError).userInfo[PropertyListBuilder.errorLineKey] as? Int ?? parser.lineNumber
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
