@@ -766,7 +766,7 @@ public final class DocumentModel: Identifiable {
         let (text, revision) = (text, rawText.revision)
         let range = await Task.detached { JSONSource.utf16Range(of: path, in: text) }.value
         guard let range, rawText.revision == revision else { return }
-        rawText.requestedRange = range
+        rawText.request(range)
         mode = .raw
     }
 

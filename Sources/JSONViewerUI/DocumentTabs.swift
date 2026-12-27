@@ -20,6 +20,7 @@ public final class DocumentTabs {
     }
     private(set) var closing: DocumentModel?
     var isAskingForAddress = false
+    let search = TabSearch()
     private var closedTabs: [ClosedTab] = []
     @ObservationIgnored private let recentFiles: RecentFiles?
     @ObservationIgnored private let markedLines: MarkedLines?

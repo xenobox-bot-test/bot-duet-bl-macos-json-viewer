@@ -69,6 +69,7 @@ struct CodeTextView: NSViewRepresentable {
     var errorFocusRequest = 0
     var findRequest = FindRequest()
     var lineRequest = LineRequest()
+    var rangeRequest = 0
     var wrapsLines = false
     var hasComments = false
     var onFileDrop: (URL) -> Void = { _ in }

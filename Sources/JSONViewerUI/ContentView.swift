@@ -311,6 +311,7 @@ public struct ContentView: View {
                 errorFocusRequest: model.errorFocusRequest,
                 findRequest: findRequest,
                 lineRequest: lineRequest,
+                rangeRequest: model.rawText.rangeRequest,
                 wrapsLines: wrapsLines,
                 hasComments: model.hasComments,
                 onFileDrop: { openDropped([$0]) },

@@ -32,6 +32,28 @@ public struct KeywordMatcher: Hashable, Sendable {
         return TextSearch.segments(of: text, matches: ranges)
     }
 
+    func mayMatch(_ bytes: UnsafeBufferPointer<UInt8>) -> Bool {
+        guard expression == nil, isASCII else { return true }
+        return foldedBytes.isEmpty || containsFoldedBytes(bytes)
+    }
+
+    func firstMatch(in text: String, from start: String.Index) -> Range<String.Index>? {
+        guard let expression else {
+            return text.range(of: query, options: .caseInsensitive, range: start..<text.endIndex)
+        }
+        var found: Range<String.Index>?
+        expression.enumerateMatches(
+            in: text,
+            options: .withoutAnchoringBounds,
+            range: NSRange(start..., in: text)
+        ) { result, _, stop in
+            guard let result, result.range.length > 0 else { return }
+            found = Range(result.range, in: text)
+            stop.pointee = true
+        }
+        return found
+    }
+
     private static func pattern(in query: String) -> String? {
         guard query.count > 2, query.hasPrefix("/"), query.hasSuffix("/") else { return nil }
         let pattern = String(query.dropFirst().dropLast())
