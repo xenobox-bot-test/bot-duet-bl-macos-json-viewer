@@ -53,6 +53,7 @@
 "Add" = "추가";
 "Add Item" = "항목 추가";
 "Add Item…" = "항목 추가…";
+"Add a word" = "말 더하기";
 "Add the lines of another log in order of time" = "다른 로그의 줄을 시간순으로 끼워 넣기";
 "Add the new lines and keep showing more as they are written" = "새 줄을 더하고 계속 이어서 보여 주기";
 "Added" = "추가됨";
@@ -90,6 +91,9 @@
 "Collapse All" = "모두 접기";
 "Collapse, expand" = "접기, 펼치기";
 "Collapse, expand with everything inside" = "안쪽까지 모두 접기, 펼치기";
+"Color the Keyword Instead" = "거르지 않고 키워드에 색칠하기";
+"Color the keyword and show all lines" = "키워드에 색칠하고 모든 줄 보기";
+"Colored words" = "색칠한 말";
 "Column" = "열";
 "Column Values" = "열의 값";
 "Columns" = "열";
@@ -300,6 +304,7 @@
 "Reload" = "다시 읽기";
 "Reload Every 5 Seconds" = "5초마다 다시 받기";
 "Remove All Marks" = "표시 모두 지우기";
+"Remove this color" = "이 색 지우기";
 "Remove this condition" = "이 조건 지우기";
 "Removed" = "삭제됨";
 "Rename Key" = "키 이름 바꾸기";

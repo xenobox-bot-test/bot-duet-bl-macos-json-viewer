@@ -82,6 +82,9 @@ public struct LogCommands: Commands {
             }
             .keyboardShortcut("l", modifiers: [.command, .shift])
             .disabled(log?.selection == nil || log?.isFiltering != true)
+            Button("Color the Keyword Instead") { log?.highlightKeyword() }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .disabled(log?.keyword.isEmpty != false)
             Divider()
             Button("Mark or Unmark Line") { log?.toggleMarkOfSelection() }
                 .keyboardShortcut("d", modifiers: .command)

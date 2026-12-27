@@ -11,6 +11,7 @@ struct LogSettings {
     let pattern: LogPattern?
     let hiddenPatterns: [LogPattern]
     let nearbyLines: Int
+    let highlights: [LogHighlight]
     let columns: [LogField]
     let showsGaps: Bool
     let showsLocalTimes: Bool
@@ -40,6 +41,7 @@ public final class LogModel {
     private(set) var revealRequest = 0
     var filterToReturnTo: LogSettings?
     public var showsGaps = false
+    var highlights: [LogHighlight] = []
     public var showsLocalTimes = false
     @ObservationIgnored var timeZone = TimeZone.autoupdatingCurrent
 
@@ -312,7 +314,7 @@ public final class LogModel {
             LogSettings(
                 levels: levels, keyword: keyword, conditionText: conditionText, startTime: startTime,
                 endTime: endTime, pattern: pattern, hiddenPatterns: hiddenPatterns, nearbyLines: nearbyLines,
-                columns: columns, showsGaps: showsGaps, showsLocalTimes: showsLocalTimes
+                highlights: highlights, columns: columns, showsGaps: showsGaps, showsLocalTimes: showsLocalTimes
             )
         }
         set {
@@ -324,6 +326,7 @@ public final class LogModel {
             pattern = newValue.pattern
             hiddenPatterns = newValue.hiddenPatterns
             nearbyLines = newValue.nearbyLines
+            highlights = newValue.highlights
             columns = newValue.columns
             showsGaps = newValue.showsGaps
             showsLocalTimes = newValue.showsLocalTimes

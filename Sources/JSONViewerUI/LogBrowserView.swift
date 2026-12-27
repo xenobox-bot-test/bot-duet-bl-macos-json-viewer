@@ -47,6 +47,7 @@ struct LogBrowserView: View {
                 columns: log.columns,
                 showsGaps: log.showsGaps,
                 showsLocalTimes: log.showsLocalTimes,
+                highlights: log.highlights,
                 marks: log.marks,
                 revealRequest: log.revealRequest,
                 isFollowing: isFollowing
@@ -157,6 +158,7 @@ struct LogFilterBar: View {
                 }
             }
             if !log.hiddenPatterns.isEmpty { HiddenLinesBar(log: log) }
+            if !log.highlights.isEmpty { HighlightsBar(log: log) }
         }
         .controlSize(.small)
         .padding(8)
