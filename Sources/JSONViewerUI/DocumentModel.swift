@@ -160,6 +160,7 @@ public final class DocumentModel: Identifiable {
     public private(set) var saveError: String?
 
     private var mergedURLs: [URL?] = []
+    private var isRotatedLog = false
     private var isExactText = true
     @ObservationIgnored private var stamp: FileStamp? {
         didSet { isOutdated = false }
@@ -204,7 +205,8 @@ public final class DocumentModel: Identifiable {
     }
 
     public var title: String {
-        mergedURLs.isEmpty ? fileURL?.lastPathComponent ?? webName ?? commandRun?.command ?? "JSON Viewer" : mergedNames.joined(separator: " + ")
+        if isRotatedLog, let last = mergedURLs.last { return "\(last?.lastPathComponent ?? "") +\(mergedURLs.count - 1)" }
+        return mergedURLs.isEmpty ? fileURL?.lastPathComponent ?? webName ?? commandRun?.command ?? "JSON Viewer" : mergedNames.joined(separator: " + ")
     }
 
     var sourceName: String? {
@@ -564,7 +566,12 @@ public final class DocumentModel: Identifiable {
         if mergedURLs.isEmpty, let followedURL {
             follow(LogFollower(url: followedURL), every: interval)
         } else {
-            follow(MergedLogFollower(urls: mergedURLs.compactMap { $0 }, merged: log.entries), every: interval)
+            let urls = mergedURLs.compactMap { $0 }
+            if isRotatedLog, let last = urls.last {
+                follow(RotatedLogFollower(url: last, joined: log.entries, source: urls.count - 1), every: interval)
+            } else {
+                follow(MergedLogFollower(urls: urls, merged: log.entries), every: interval)
+            }
         }
     }
 
@@ -694,21 +701,72 @@ public final class DocumentModel: Identifiable {
                 return (ParsedContent(entries: merged), String(decoding: LogExport(entries: merged).data, as: UTF8.self))
             }.value
             guard self.log === log else { return }
-            parseTask?.cancel()
-            canFollowMerged = commandRun == nil && canFollow && url.isFileURL && !file.isCompressed
-            endCommand()
-            rawText.replace(with: text)
-            isEdited = false
-            isCompressed = false
-            format = .lines
-            fileURL = nil
-            mergedURLs = urls + [url]
-            fileError = nil
-            apply(content)
-            self.log?.sourceNames = mergedNames
-            self.log?.settings = log.settings
+            let hasRotatedFiles = isRotatedLog && !mergedURLs.isEmpty
+            canFollowMerged = commandRun == nil && canFollow && !hasRotatedFiles && url.isFileURL && !file.isCompressed
+            isRotatedLog = false
+            showMerged(content, text: text, from: urls + [url], settings: log.settings)
         } catch {
             fileError = "\(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
+    private func showMerged(_ content: ParsedContent, text: String, from urls: [URL?], settings: LogSettings) {
+        parseTask?.cancel()
+        endCommand()
+        rawText.replace(with: text)
+        isEdited = false
+        isCompressed = false
+        format = .lines
+        fileURL = nil
+        mergedURLs = urls
+        fileError = nil
+        apply(content)
+        log?.sourceNames = mergedNames
+        log?.settings = settings
+    }
+
+    var canAddRotatedFiles: Bool {
+        log != nil && fileURL != nil && !isEdited && loading == nil
+    }
+
+    func addRotatedFiles() async {
+        guard canAddRotatedFiles, let fileURL else { return }
+        var name = fileURL.lastPathComponent
+        let folder = fileURL.deletingLastPathComponent()
+        let ownName = name
+        do {
+            let names = try await Task.detached {
+                let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                return RotatedLogs.names(rotatedWith: ownName, in: names)
+            }.value
+            guard names.count > 1 else { throw RotatedLogError.noneFound }
+            var files: [(url: URL, isCompressed: Bool, entries: [LogEntry])] = []
+            for next in names where next != ownName {
+                name = next
+                let url = folder.appendingPathComponent(next)
+                guard let file = try await load(url) else { return }
+                let hasText = file.text.contains { !$0.isWhitespace }
+                guard let entries = hasText ? file.content.entries : [] else {
+                    ReplacedContent(file.content).releaseInBackground()
+                    throw LogMergeError.notALog
+                }
+                files.append((url, file.isCompressed, entries))
+            }
+            guard self.fileURL == fileURL, canAddRotatedFiles, let log else { return }
+            stopFollowing()
+            files.insert((fileURL, isCompressed, log.entries), at: names.firstIndex(of: ownName) ?? files.count)
+            let sources = files.map(\.entries)
+            let (order, content, text) = await Task.detached {
+                let joined = RotatedLogs.joined(sources)
+                let text = String(decoding: LogExport(entries: joined.entries).data, as: UTF8.self)
+                return (joined.order, ParsedContent(entries: joined.entries), text)
+            }.value
+            guard self.log === log else { return }
+            canFollowMerged = order.last.map { !files[$0].isCompressed } ?? false
+            isRotatedLog = true
+            showMerged(content, text: text, from: order.map { files[$0].url }, settings: log.settings)
+        } catch {
+            fileError = "\(name): \(error.localizedDescription)"
         }
     }
 

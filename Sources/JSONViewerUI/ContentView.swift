@@ -247,9 +247,13 @@ public struct ContentView: View {
                 .help("Show new lines as they are written to the file")
             }
             if model.log != nil {
-                Button("Merge With…", systemImage: "arrow.triangle.merge") { isChoosingMerge = true }
+                Menu("Merge Logs", systemImage: "arrow.triangle.merge") {
+                    Button("Merge With…") { isChoosingMerge = true }
+                    Button("Add Rotated Files of This Log") { Task { await model.addRotatedFiles() } }
+                        .disabled(!model.canAddRotatedFiles)
+                }
                     .labelStyle(.iconOnly)
-                    .help("Add the lines of another log in order of time")
+                    .help("Add the lines of another log in order of time, or older files like app.log.1")
                     .fileImporter(
                         isPresented: $isChoosingMerge,
                         allowedContentTypes: Self.readableTypes
