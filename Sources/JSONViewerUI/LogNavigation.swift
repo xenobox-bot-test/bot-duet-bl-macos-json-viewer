@@ -59,6 +59,13 @@ struct LogNavigationButtons: View {
     }
 }
 
+extension LogModel {
+    func summary(named name: String) async -> String {
+        let entries = matchingEntries
+        return await Task.detached(priority: .userInitiated) { LogSummary(of: entries, named: name).markdown }.value
+    }
+}
+
 public struct LogCommands: Commands {
     @FocusedValue(DocumentTabs.self) private var tabs: DocumentTabs?
 
@@ -100,6 +107,16 @@ public struct LogCommands: Commands {
                 .disabled(log?.marks.isEmpty != false)
             Button("Remove All Marks") { log?.removeAllMarks() }
                 .disabled(log?.marks.isEmpty != false)
+            Group {
+                Divider()
+                Button("Copy Summary of the Lines Shown") {
+                    guard let log, let tabs else { return }
+                    let name = tabs.selected.title
+                    Task { Clipboard.copy(await log.summary(named: name)) }
+                }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .disabled(log?.matchingEntries.isEmpty != false)
+            }
         }
     }
 }

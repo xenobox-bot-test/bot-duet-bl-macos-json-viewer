@@ -131,7 +131,9 @@
 "Copy Results" = "결과 복사";
 "Copy Row as CSV" = "행을 CSV로 복사";
 "Copy Rows" = "행 복사";
+"Copy Summary of the Lines Shown" = "보이는 줄 간추려 복사";
 "Copy Value" = "값 복사";
+"Copy a summary of the lines shown" = "보이는 줄을 간추려 복사";
 "Copy as %@" = "%@(으)로 복사";
 "Copy as JSON Patch" = "JSON Patch로 복사";
 "Copy as Text" = "글로 복사";
@@ -272,6 +274,8 @@
 "Merge With…" = "다른 로그와 합치기…";
 "Message" = "메시지";
 "More files have it. Only the first %lld are listed." = "더 많은 파일에 있습니다. 처음 %lld개만 나옵니다.";
+"Most frequent %@ lines:" = "가장 많이 나온 %@ 줄:";
+"Most frequent lines:" = "가장 많이 나온 줄:";
 "Move Item" = "항목 이동";
 "Move Left" = "왼쪽으로 옮기기";
 "Move Right" = "오른쪽으로 옮기기";
@@ -479,6 +483,7 @@
 "YAML cannot be indented with tabs" = "YAML은 탭으로 들여쓸 수 없습니다";
 "Your changes will be lost if you don’t save them." = "저장하지 않으면 변경 내용이 사라집니다.";
 "a quoted key" = "따옴표로 묶은 키";
+"and %lld other kinds" = "그 밖에 %lld가지";
 "average %@" = "평균 %@";
 "does not match %@" = "다음 정규식에 맞지 않습니다: %@";
 "first %lld of %lld columns" = "열 %2$lld개 가운데 처음 %1$lld개";
