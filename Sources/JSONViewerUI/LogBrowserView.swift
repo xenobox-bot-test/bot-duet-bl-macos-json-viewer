@@ -164,6 +164,7 @@ struct LogFilterBar: View {
                 }
             }
             if let awaited = log.awaited { AwaitedLineBar(log: log, awaited: awaited, isFollowing: isFollowing) }
+            if log.sourceNames.count > 1 { MergedFilesBar(log: log) }
             if log.filterToReturnTo != nil { ReturnToFilterBar(log: log) }
             if let pattern = log.pattern {
                 HStack(spacing: 6) {

@@ -10,6 +10,7 @@ struct LogSettings {
     let endTime: String
     let pattern: LogPattern?
     let hiddenPatterns: [LogPattern]
+    let hiddenSources: Set<Int>
     let baseline: LogBaseline?
     let nearbyLines: Int
     let foldsTraces: Bool
@@ -20,7 +21,7 @@ struct LogSettings {
 
     var isFiltering: Bool {
         !levels.isEmpty || !keyword.isEmpty || !conditionText.isEmpty || !startTime.isEmpty || !endTime.isEmpty
-            || pattern != nil || !hiddenPatterns.isEmpty || baseline != nil
+            || pattern != nil || !hiddenPatterns.isEmpty || !hiddenSources.isEmpty || baseline != nil
     }
 }
 
@@ -110,6 +111,13 @@ public final class LogModel {
     public internal(set) var hiddenPatterns: [LogPattern] = [] {
         didSet {
             guard hiddenPatterns != oldValue else { return }
+            scheduleFilter()
+        }
+    }
+
+    public internal(set) var hiddenSources: Set<Int> = [] {
+        didSet {
+            guard hiddenSources != oldValue else { return }
             scheduleFilter()
         }
     }
@@ -357,7 +365,8 @@ public final class LogModel {
         get {
             LogSettings(
                 levels: levels, keyword: keyword, conditionText: conditionText, startTime: startTime,
-                endTime: endTime, pattern: pattern, hiddenPatterns: hiddenPatterns, baseline: baseline, nearbyLines: nearbyLines,
+                endTime: endTime, pattern: pattern, hiddenPatterns: hiddenPatterns, hiddenSources: hiddenSources,
+                baseline: baseline, nearbyLines: nearbyLines,
                 foldsTraces: foldsTraces, highlights: highlights, columns: columns, showsGaps: showsGaps, showsLocalTimes: showsLocalTimes
             )
         }
@@ -369,6 +378,7 @@ public final class LogModel {
             endTime = newValue.endTime
             pattern = newValue.pattern
             hiddenPatterns = newValue.hiddenPatterns
+            hiddenSources = newValue.hiddenSources.filter(sourceNames.indices.contains)
             baseline = newValue.baseline
             nearbyLines = newValue.nearbyLines
             foldsTraces = newValue.foldsTraces
@@ -512,7 +522,7 @@ public final class LogModel {
         filterTask?.cancel()
         var filter = LogFilter(
             levels: levels, keyword: keyword, pattern: pattern, hiddenPatterns: Set(hiddenPatterns).union(baseline?.patterns ?? []),
-            foldsTraces: foldsTraces
+            foldsTraces: foldsTraces, hiddenSources: hiddenSources
         )
         do {
             filter.condition = try LogFilter.Condition(conditionText)

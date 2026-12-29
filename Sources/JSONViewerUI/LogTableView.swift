@@ -319,6 +319,10 @@ struct LogTableView: NSViewRepresentable {
             if log.linePattern(of: entry.id) != nil {
                 addItem(localized("Hide Lines Like This"), #selector(hideLines), entry.id, to: menu)
             }
+            if log.sourceNames.count > 1, let name = log.sourceName(of: entry) {
+                addItem(localized("Show Only \(name)"), #selector(showOnlyFile), entry.source, to: menu)
+                addItem(localized("Hide \(name)"), #selector(hideFile), entry.source, to: menu)
+            }
             for identifier in log.identifiers(of: entry.id) {
                 let title = localized("Show Lines With \(String(identifier.value.prefix(40)))")
                 addItem(title, #selector(showLinesWithIdentifier), FollowRequest(id: entry.id, identifier: identifier.value), to: menu)
@@ -368,6 +372,16 @@ struct LogTableView: NSViewRepresentable {
             log.hide(pattern)
         }
 
+        @objc private func showOnlyFile(_ item: NSMenuItem) {
+            guard let source = item.representedObject as? Int else { return }
+            log.showOnly(source: source)
+        }
+
+        @objc private func hideFile(_ item: NSMenuItem) {
+            guard let source = item.representedObject as? Int else { return }
+            log.hiddenSources.insert(source)
+        }
+
         @objc private func startTimeRange(_ item: NSMenuItem) {
             limitTime(.start, item)
         }
@@ -411,9 +425,12 @@ struct LogTableView: NSViewRepresentable {
                     isMarked ? .systemOrange : .secondaryLabelColor
                 )
             case .file:
-                let names = log.sourceNames
-                let name = names.indices.contains(entry.source) ? names[entry.source] : ""
-                return styled(name, .systemFont(ofSize: textSize), .secondaryLabelColor)
+                guard let name = log.sourceName(of: entry) else { return styled("", .systemFont(ofSize: textSize), .secondaryLabelColor) }
+                let text = NSMutableAttributedString(
+                    attributedString: styled("● ", .systemFont(ofSize: textSize), LogModel.color(ofSource: entry.source))
+                )
+                text.append(styled(name, .systemFont(ofSize: textSize), .secondaryLabelColor))
+                return text
             case .level:
                 return styled(
                     entry.isContinuation ? "" : entry.level?.rawValue.uppercased() ?? "",
