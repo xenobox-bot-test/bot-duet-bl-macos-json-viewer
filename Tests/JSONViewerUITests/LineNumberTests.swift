@@ -69,6 +69,21 @@ final class LineNumberTests: XCTestCase {
         XCTAssertEqual(ruler.frame.maxX, textView.enclosingScrollView?.frame.minX)
     }
 
+    func testOffersToReplaceText() throws {
+        let buffer = TextBuffer("one two one")
+        let (_, textView, _) = try show(codeView(buffer, onEdit: { buffer.replace(with: $0) }))
+        let coordinator = try XCTUnwrap(textView.delegate as? CodeTextView.Coordinator)
+        let scrollView = try XCTUnwrap(textView.enclosingScrollView)
+        coordinator.find(FindRequest(number: 1, action: .showFindInterface))
+        EventPump.run(for: 0.6)
+        XCTAssertTrue(scrollView.isFindBarVisible)
+        let height = try XCTUnwrap(scrollView.findBarView).frame.height
+        coordinator.find(FindRequest(number: 2, action: .showReplaceInterface))
+        EventPump.run(for: 0.6)
+        XCTAssertTrue(scrollView.isFindBarVisible)
+        XCTAssertGreaterThan(try XCTUnwrap(scrollView.findBarView).frame.height, height)
+    }
+
     func testNumbersFollowEditsAndUndo() throws {
         let buffer = TextBuffer("a\nb\nc")
         let (_, textView, ruler) = try show(codeView(buffer, onEdit: { buffer.replace(with: $0) }))
