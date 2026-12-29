@@ -130,6 +130,18 @@ final class FollowTests: XCTestCase {
         XCTAssertEqual(log.awaited?.foundLine, 5)
         XCTAssertEqual(alerts, 1)
         model.stopFollowing()
+        log.keyword = "deploy finished"
+        log.awaitKeyword()
+        try append("INFO three deploy finished\n", to: url)
+        model.startFollowing(interval: .milliseconds(20))
+        try await wait { alerts == 2 }
+        XCTAssertEqual(log.awaited?.foundLine, 7)
+        log.keyword = "deploy finished"
+        log.awaitKeyword()
+        try "INFO deploy finished\n".write(to: url, atomically: false, encoding: .utf8)
+        try await wait { alerts == 3 }
+        XCTAssertEqual(log.awaited?.foundLine, 1)
+        model.stopFollowing()
     }
 
     func testCountsErrorsNobodyHasSeen() async throws {
