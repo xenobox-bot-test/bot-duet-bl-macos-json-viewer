@@ -221,6 +221,28 @@ final class SnapshotTests: XCTestCase {
         try render(ContentView(model: model), name: "decoded-value")
     }
 
+    func testRendersImageInText() async throws {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 120, pixelsHigh: 80, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        for x in 0..<120 {
+            for y in 0..<80 { bitmap.setColor(NSColor(deviceRed: x < 60 ? 1 : 0, green: 0.4, blue: 0.8, alpha: 1), atX: x, y: y) }
+        }
+        let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        let value = JSONValue.string("data:image/png;base64,\(data.base64EncodedString())")
+        let text = try XCTUnwrap(ImageText(value))
+        let found = await EmbeddedPicture.read(text)
+        let picture = try XCTUnwrap(found)
+        XCTAssertEqual([picture.width, picture.height], [120, 80])
+        XCTAssertEqual(picture.data, data)
+        let broken = try XCTUnwrap(ImageText(.string("iVBORw0KGgo" + String(repeating: "A", count: 45))))
+        let unread = await EmbeddedPicture.read(broken)
+        XCTAssertNil(unread)
+        try render(ValuePreview(value: value).frame(width: 400), name: "image-in-text")
+        try render(ValuePreview(value: .string("#ff8800")).frame(width: 400), name: "color-in-text")
+    }
+
     func testRendersFieldValues() async throws {
         let lines = (0..<30).map { "{\"msg\":\"request\",\"status\":\([200, 200, 200, 404, 500][$0 % 5])}" }
         let log = try XCTUnwrap(DocumentModel(text: lines.joined(separator: "\n")).log)

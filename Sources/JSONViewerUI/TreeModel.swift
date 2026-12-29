@@ -8,6 +8,7 @@ struct TreeState {
     let searchText: String
     let showsOnlyMatches: Bool
     let scrollPlace: ScrollPlace?
+    let history: TreeHistory
 }
 
 @MainActor
@@ -19,6 +20,7 @@ public final class TreeModel {
     public private(set) var matches: [TreePath] = []
     public private(set) var currentMatch: Int?
     public private(set) var searchError: JSONPathError?
+    var history = TreeHistory()
 
     public var searchText = "" {
         didSet {
@@ -116,6 +118,11 @@ public final class TreeModel {
     }
 
     func show(_ path: TreePath) {
+        if path != selection { history.leave(selectedLocation) }
+        move(to: path)
+    }
+
+    func move(to path: TreePath) {
         showsOnlyMatches = false
         change { $0.reveal(path) }
         selection = path
@@ -128,12 +135,14 @@ public final class TreeModel {
             selection: selectedLocation,
             searchText: searchText,
             showsOnlyMatches: showsOnlyMatches,
-            scrollPlace: scrollPlace
+            scrollPlace: scrollPlace,
+            history: history
         )
     }
 
     func restore(_ state: TreeState) {
         isRestored = true
+        history = state.history
         if let expansion = state.expansion { change { $0.expand(like: expansion) } }
         if let path = state.selection?.path(in: outline.root) {
             change { $0.reveal(path) }
