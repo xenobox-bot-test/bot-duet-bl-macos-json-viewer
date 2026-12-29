@@ -90,6 +90,20 @@ final class WebDocumentTests: XCTestCase {
         XCTAssertEqual(WebDocument.suggestedAddress(in: nil), "")
     }
 
+    func testReadsTheCurlCommandOfARecordedRequest() async throws {
+        let model = DocumentModel(text: #"""
+        {"log":{"entries":[{"request":{"method":"POST","url":"https://a.b/c?d=it's","headers":[{"name":"Content-Type","value":"text/x"}],"postData":{"text":"e'f"}},"response":{}}]}}
+        """#)
+        await model.waitForParse()
+        let tree = try XCTUnwrap(model.tree)
+        XCTAssertNil(tree.request(around: [0]))
+        let request = try WebRequest.read(try XCTUnwrap(tree.request(around: [0, 0, 0, 1])).curl)
+        XCTAssertEqual(request.url.host(), "a.b")
+        XCTAssertEqual(request.method, "POST")
+        XCTAssertEqual(request.headers, [.init(name: "Content-Type", value: "text/x")])
+        XCTAssertEqual(request.body, Data("e'f".utf8))
+    }
+
     func testReadsCurlCommands() throws {
         let copied = """
         curl 'https://api.example.com/search?q=a&n=1' \\

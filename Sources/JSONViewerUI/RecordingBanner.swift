@@ -1,6 +1,12 @@
 import JSONViewerCore
 import SwiftUI
 
+extension TreeModel {
+    func request(around path: TreePath) -> RecordedRequest? {
+        RecordedRequest(around: path, in: outline.root)
+    }
+}
+
 struct RecordingBannerRow: View {
     let model: DocumentModel
 
