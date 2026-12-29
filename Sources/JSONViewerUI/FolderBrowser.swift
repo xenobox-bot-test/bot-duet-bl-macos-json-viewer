@@ -78,7 +78,7 @@ final class FolderBrowser {
         panel.directoryURL = tabs.folder.isArchive ? nil : tabs.folder.url ?? tabs.selected.fileURL?.deletingLastPathComponent()
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
-            tabs.folder.open(url)
+            Task { await tabs.open(url) }
         }
     }
 }

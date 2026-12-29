@@ -33,8 +33,8 @@ public final class RecentFiles {
     }
 
     func title(for url: URL) -> String {
-        let name = url.lastPathComponent
-        guard urls.filter({ $0.lastPathComponent == name }).count > 1 else { return name }
+        let name = url.hasDirectoryPath ? "\(url.lastPathComponent)/" : url.lastPathComponent
+        guard urls.filter({ $0.lastPathComponent == url.lastPathComponent }).count > 1 else { return name }
         let folder = url.deletingLastPathComponent().path
         return "\(name) — \((folder as NSString).abbreviatingWithTildeInPath)"
     }
