@@ -101,6 +101,12 @@ final class TableModel {
         return await Task.detached { LogFieldValues(of: column, in: table, rows: rows) }.value
     }
 
+    func groupsText(by column: JSONTable.Column) async -> String {
+        guard let table else { return "" }
+        let rows = order ?? Array(table.elements.indices)
+        return await Task.detached { JSONFormatter().string(from: table.grouped(by: column, rows: rows)) + "\n" }.value
+    }
+
     func showAllColumns() {
         hiddenColumns = []
     }

@@ -11,11 +11,11 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Packaging/Info.plist "$app/Contents/Info.plist"
 cp "$binary" "$app/Contents/MacOS/JSONViewer"
-for strings in Packaging/*.lproj/Localizable.strings; do
+for strings in Packaging/*.lproj/*.strings; do
   folder="$app/Contents/Resources/$(basename "$(dirname "$strings")")"
   mkdir -p "$folder"
   plutil -lint "$strings"
-  plutil -convert binary1 -o "$folder/Localizable.strings" "$strings"
+  plutil -convert binary1 -o "$folder/$(basename "$strings")" "$strings"
 done
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - "$app"

@@ -33,6 +33,7 @@ public struct DocumentTabsView: View {
         .modifier(UnsavedTabAlert(tabs: tabs))
         .modifier(AddressAlert(tabs: tabs))
         .modifier(CommandAlert(tabs: tabs))
+        .onAppear { OpenTextService.shared.open(in: tabs) }
         .modifier(TabSearchSheet(tabs: tabs))
         .modifier(ShortcutHelpSheet(tabs: tabs))
         .modifier(UnseenErrorWatch(tabs: tabs))
@@ -99,6 +100,7 @@ struct DocumentTabItem: View {
             isSelected ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.1),
             in: RoundedRectangle(cornerRadius: 6)
         )
+        .contextMenu { TabMenuItems(tabs: tabs, model: model) }
     }
 
     private var numberShortcut: KeyboardShortcut? {

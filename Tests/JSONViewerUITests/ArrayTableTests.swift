@@ -135,6 +135,21 @@ final class ArrayTableTests: XCTestCase {
         XCTAssertEqual(reloaded.conditions, [])
     }
 
+    func testComparesGroupsOfTheRowsShown() async throws {
+        let model = DocumentModel(text: #"[{"host":"a","ms":10},{"host":"b","ms":4},{"host":"a","ms":20},{"host":"c","ms":1}]"#)
+        model.mode = .table
+        let table = try XCTUnwrap(model.table)
+        await table.waitForTable()
+        let host = try XCTUnwrap(table.shownColumns.first)
+        table.add(JSONTable.Condition(column: host, value: .string("b"), isEqual: false))
+        await table.waitForTable()
+        let groups = DocumentModel(text: await table.groupsText(by: host))
+        XCTAssertEqual(groups.jsonValue?.childCount, 2)
+        XCTAssertEqual(groups.jsonValue?[0]?["host"], .string("a"))
+        XCTAssertEqual(groups.jsonValue?[0]?["ms"]?["average"]?.scalarText, "15")
+        XCTAssertEqual(groups.jsonValue?[1]?["host"], .string("c"))
+    }
+
     func testHidesColumns() async throws {
         let model = DocumentModel(text: text)
         let table = try await show(model)

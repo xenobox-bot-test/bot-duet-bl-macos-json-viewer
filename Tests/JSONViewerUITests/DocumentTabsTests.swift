@@ -43,6 +43,46 @@ final class DocumentTabsTests: XCTestCase {
         XCTAssertEqual(tabs.selected.text, "[1,2]")
     }
 
+    func testTabMenuMovesComparesAndCloses() async throws {
+        guard #available(macOS 14.4, *) else { throw XCTSkip("NSHostingMenu needs macOS 14.4") }
+        let tabs = DocumentTabs()
+        await tabs.open([try file("a.json", "[1]"), try file("b.json", "[2]"), try file("c.json", "[3]")])
+        let models = tabs.tabs
+        func makeMenu(_ model: DocumentModel) -> NSMenu {
+            let menu = NSHostingMenu(rootView: TabMenuItems(tabs: tabs, model: model))
+            menu.update()
+            return menu
+        }
+        func press(_ title: String, of model: DocumentModel) throws {
+            let menu = makeMenu(model)
+            let index = menu.indexOfItem(withTitle: title)
+            XCTAssertTrue(try XCTUnwrap(menu.item(withTitle: title), title).isEnabled, title)
+            menu.performActionForItem(at: index)
+        }
+        XCTAssertEqual(makeMenu(models[0]).items.map(\.title), [
+            "Compare With This Tab", "", "Show in Finder", "Copy File Path", "",
+            "Move Left", "Move Right", "", "Close Tab", "Close Other Tabs", "Close Tabs to the Right"
+        ])
+        XCTAssertEqual(makeMenu(models[2]).items.first?.title, "Show in Finder")
+        XCTAssertEqual(makeMenu(models[0]).item(withTitle: "Move Left")?.isEnabled, false)
+        try press("Move Right", of: models[0])
+        XCTAssertEqual(titles(tabs), ["b.json", "a.json", "c.json"])
+        try press("Move Left", of: models[2])
+        XCTAssertEqual(titles(tabs), ["b.json", "c.json", "a.json"])
+        XCTAssertTrue(tabs.selected === models[2])
+        try press("Copy File Path", of: models[0])
+        XCTAssertEqual(Clipboard.text(), models[0].fileURL?.path)
+        models[1].text = "[2,2]"
+        await models[1].waitForParse()
+        try press("Close Tabs to the Right", of: models[2])
+        XCTAssertEqual(titles(tabs), ["b.json", "c.json"])
+        XCTAssertEqual(makeMenu(models[2]).item(withTitle: "Close Other Tabs")?.isEnabled, false)
+        XCTAssertEqual(makeMenu(models[2]).item(withTitle: "Close Tabs to the Right")?.isEnabled, false)
+        try press("Close Other Tabs", of: models[1])
+        XCTAssertEqual(tabs.tabs.count, 1)
+        XCTAssertTrue(tabs.selected === models[1])
+    }
+
     func testOpensPartOfADocumentInANewTab() async throws {
         _ = NSApplication.shared
         let tabs = DocumentTabs()

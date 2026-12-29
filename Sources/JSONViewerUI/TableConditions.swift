@@ -52,6 +52,7 @@ struct ColumnValuesView: View {
     let model: TableModel
     @State private var column: JSONTable.Column?
     @State private var values: LogFieldValues?
+    @Environment(\.openText) private var openText
 
     init(model: TableModel) {
         self.model = model
@@ -70,6 +71,13 @@ struct ColumnValuesView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 list(values, of: column)
+                if let openText {
+                    Button("Compare These Groups in New Tab", systemImage: "tablecells.badge.ellipsis") {
+                        Task { openText(await model.groupsText(by: column), as: .table) }
+                    }
+                    .disabled(model.rowCount == 0)
+                    .help("One row for each value, with the average, median, largest and total of every number column")
+                }
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
