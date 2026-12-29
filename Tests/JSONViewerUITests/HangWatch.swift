@@ -49,30 +49,23 @@ final class HangWatch: NSObject, XCTestObservation, @unchecked Sendable {
 
     private func report(_ name: String) {
         print("[hang] \(name) did not end in \(Int(HangWatch.limit)) seconds")
-        let apps = output(of: "/usr/bin/pgrep", ["-x", "JSONViewer"]).split(separator: "\n").map(String.init)
+        let apps = MacState.output(of: "/usr/bin/pgrep", ["-x", "JSONViewer"]).split(separator: "\n").map(String.init)
         for process in ["\(getpid())"] + apps {
             let file = NSTemporaryDirectory() + "sample-\(process).txt"
-            _ = output(of: "/usr/bin/sample", [process, "1", "-file", file])
+            _ = MacState.output(of: "/usr/bin/sample", [process, "1", "-file", file])
             let text = (try? String(contentsOfFile: file, encoding: .utf8)) ?? "no sample"
             print("[hang] process \(process)")
             let calls = text.components(separatedBy: "Total number in stack")[0]
             print(calls.split(separator: "\n").prefix(HangWatch.shownLines).joined(separator: "\n"))
         }
+        fflush(stdout)
+        Thread.detachNewThread {
+            Thread.sleep(forTimeInterval: 40)
+            exit(1)
+        }
+        MacState.report()
         print("[hang] end")
         fflush(stdout)
         exit(1)
-    }
-
-    private func output(of path: String, _ arguments: [String]) -> String {
-        let process = Process()
-        let pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return "" }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
     }
 }
