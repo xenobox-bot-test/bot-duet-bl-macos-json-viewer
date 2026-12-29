@@ -30,9 +30,10 @@ struct LoadedFile: Sendable {
     ) throws {
         self.name = name
         self.stamp = stamp
-        isCompressed = GzipDecoder.canDecode(stored)
-        let unpacked = try isCompressed ? LoadedFile.unpack(stored, onProgress: onProgress) : stored
-        format = ViewerDocument.Format(fileName: isCompressed ? GzipDecoder.contentName(for: name) : name)
+        let compressedFormat = CompressedFormat(stored)
+        isCompressed = compressedFormat != nil
+        let unpacked = try compressedFormat.map { try LoadedFile.unpack(stored, as: $0, onProgress: onProgress) } ?? stored
+        format = ViewerDocument.Format(fileName: isCompressed ? CompressedFormat.contentName(for: name) : name)
         let isBinaryList = format == .propertyList && PropertyListReader.isBinary(unpacked)
         let data = try isBinaryList ? PropertyListReader.xml(from: unpacked) : unpacked
         text = String(decoding: data, as: UTF8.self)
@@ -58,8 +59,8 @@ struct LoadedFile: Sendable {
         } ?? data.elementsEqual(text.utf8)
     }
 
-    private static func unpack(_ data: Data, onProgress: (Double) -> Void) throws -> Data {
-        try GzipDecoder().decode(data) { bytesRead in
+    private static func unpack(_ data: Data, as format: CompressedFormat, onProgress: (Double) -> Void) throws -> Data {
+        try format.decode(data) { bytesRead in
             try Task.checkCancellation()
             onProgress(readingShare + unpackingShare * Double(bytesRead) / Double(data.count))
         }

@@ -8,7 +8,7 @@ public enum RotatedLogs {
         for other in names where other != name && other.hasPrefix(stem) {
             let parts = RotatedLogName(other)
             guard parts.family == family else { continue }
-            if let known = found[parts], known == name || !known.lowercased().hasSuffix(".gz") { continue }
+            if let known = found[parts], known == name || CompressedFormat.contentName(for: known) == known { continue }
             found[parts] = other
         }
         return found.sorted { $0.key.isOlder(than: $1.key) }.map(\.value)
@@ -44,7 +44,7 @@ struct RotatedLogName: Hashable {
     let number: Int?
 
     init(_ name: String) {
-        let content = GzipDecoder.contentName(for: name)
+        let content = CompressedFormat.contentName(for: name)
         if let match = content.wholeMatch(of: RotatedLogName.datedEnd) {
             self.init(family: String(match.1), date: String(match.2), number: match.3.flatMap { Int($0) })
         } else if let match = content.wholeMatch(of: RotatedLogName.datedMiddle) {

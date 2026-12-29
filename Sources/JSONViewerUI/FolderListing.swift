@@ -72,8 +72,7 @@ struct FolderListing: Equatable, Sendable {
     }
 
     static func canList(_ name: String) -> Bool {
-        var name = name.lowercased()
-        if name.hasSuffix(".gz") { name.removeLast(3) }
+        let name = CompressedFormat.contentName(for: name.lowercased())
         let fileExtension = (name as NSString).pathExtension
         switch ViewerDocument.Format(fileName: name) {
         case .lines, .csv, .yaml, .toml, .propertyList, .settings, .json:
