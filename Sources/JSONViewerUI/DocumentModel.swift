@@ -255,7 +255,7 @@ public final class DocumentModel: Identifiable {
     }
 
     var tableExportName: String {
-        let name = GzipDecoder.contentName(for: fileURL?.lastPathComponent ?? webName ?? "")
+        let name = CompressedFormat.contentName(for: fileURL?.lastPathComponent ?? webName ?? "")
         return name.isEmpty ? "table.csv" : "\((name as NSString).deletingPathExtension)-table.csv"
     }
 
@@ -404,11 +404,11 @@ public final class DocumentModel: Identifiable {
     var suggestedFileName: String {
         guard let name = fileURL?.lastPathComponent else {
             if let webName, mergedURLs.isEmpty {
-                return isCompressed ? GzipDecoder.contentName(for: webName) : webName
+                return isCompressed ? CompressedFormat.contentName(for: webName) : webName
             }
             return mergedURLs.isEmpty ? "Untitled.\(log == nil ? "json" : "log")" : "merged.log"
         }
-        return isCompressed ? GzipDecoder.contentName(for: name) : name
+        return isCompressed ? CompressedFormat.contentName(for: name) : name
     }
 
     public func save() async {

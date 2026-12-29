@@ -28,6 +28,28 @@ final class CompressedFileTests: XCTestCase {
         XCTAssertFalse(model.isFollowing)
     }
 
+    func testOpensLogsInOtherFormats() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let contents = [
+            "app.log.2.bz2": "QlpoOTFBWSZTWfsYFg0AAAFWIQAQQAACAJAAIEAACCAAMQwIIaMnqdMUUA8XckU4UJD7GBYN",
+            "app.log.3.xz": "/Td6WFoAAATm1rRGAgAhARYAAAB0L+WjAQAJRVJST1Ig65GYCgAAACFt7NmYKiZjAAEiChUa4WcftvN9AQAAAAAEWVo="
+        ]
+        for (name, content) in contents {
+            let url = folder.appendingPathComponent(name)
+            try XCTUnwrap(Data(base64Encoded: content)).write(to: url)
+            let model = DocumentModel()
+            await model.open(url)
+            XCTAssertNil(model.fileError)
+            XCTAssertEqual(model.text, "ERROR 둘\n")
+            XCTAssertEqual(model.log?.levelCounts, [.error: 1])
+            XCTAssertFalse(model.canFollow)
+            XCTAssertEqual(model.suggestedFileName, String(name.prefix(9)))
+            XCTAssertTrue(FolderListing.canList(name))
+        }
+    }
+
     func testKeepsLogFormatWhenCompressedLogIsEdited() async throws {
         let model = DocumentModel()
         await model.open(try compressedFile("app.log", "[1]\n"))

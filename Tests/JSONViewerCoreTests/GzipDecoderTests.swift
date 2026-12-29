@@ -15,14 +15,14 @@ final class GzipDecoderTests: XCTestCase {
     }
 
     func testDecodesFile() throws {
-        XCTAssertTrue(GzipDecoder.canDecode(named))
+        XCTAssertTrue(isGzip(named))
         XCTAssertEqual(try GzipDecoder().decode(named), Data("INFO one\n".utf8))
         XCTAssertEqual(try GzipDecoder().decode(unnamed), Data("ERROR 둘\n".utf8))
     }
 
     func testDecodesSliceThatDoesNotStartAtZero() throws {
         let data = (Data([1, 2, 3]) + named).dropFirst(3)
-        XCTAssertTrue(GzipDecoder.canDecode(data))
+        XCTAssertTrue(isGzip(data))
         XCTAssertEqual(try GzipDecoder().decode(data), Data("INFO one\n".utf8))
     }
 
@@ -57,14 +57,18 @@ final class GzipDecoderTests: XCTestCase {
         }
     }
 
+    private func isGzip(_ data: Data) -> Bool {
+        CompressedFormat(data) == .gzip
+    }
+
     func testRecognizesOnlyGzip() {
-        XCTAssertFalse(GzipDecoder.canDecode(Data()))
-        XCTAssertFalse(GzipDecoder.canDecode(Data([0x1F, 0x8B])))
-        XCTAssertFalse(GzipDecoder.canDecode(Data("{\"a\":1}".utf8)))
+        XCTAssertFalse(isGzip(Data()))
+        XCTAssertFalse(isGzip(Data([0x1F, 0x8B])))
+        XCTAssertFalse(isGzip(Data("{\"a\":1}".utf8)))
     }
 
     func testFindsNameOfContent() {
-        let names = ["server.log.2.gz": "server.log.2", "data.JSON.GZ": "data.JSON", "data.json": "data.json", ".gz": ".gz"]
-        for (name, expected) in names { XCTAssertEqual(GzipDecoder.contentName(for: name), expected) }
+        let names = ["server.log.2.gz": "server.log.2", "data.JSON.GZ": "data.JSON", "data.json": "data.json", ".gz": ".gz", "app.log.3.bz2": "app.log.3", "app.log.4.XZ": "app.log.4"]
+        for (name, expected) in names { XCTAssertEqual(CompressedFormat.contentName(for: name), expected) }
     }
 }

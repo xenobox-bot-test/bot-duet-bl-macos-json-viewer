@@ -35,15 +35,6 @@ public struct GzipDecoder: Sendable {
         self.windowBits = windowBits
     }
 
-    public static func canDecode(_ data: Data) -> Bool {
-        data.starts(with: signature)
-    }
-
-    public static func contentName(for fileName: String) -> String {
-        guard fileName.lowercased().hasSuffix(".gz"), fileName.count > 3 else { return fileName }
-        return String(fileName.dropLast(3))
-    }
-
     public func decode(_ data: Data, onProgress: (Int) throws -> Void = { _ in }) throws -> Data {
         let stream = UnsafeMutablePointer<z_stream>.allocate(capacity: 1)
         stream.initialize(to: z_stream())

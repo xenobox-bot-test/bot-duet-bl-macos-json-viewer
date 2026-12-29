@@ -134,8 +134,8 @@ final class TabSearch {
     }
 
     private nonisolated static func unpacked(_ data: Data) -> Data? {
-        guard GzipDecoder.canDecode(data) else { return data }
-        return try? GzipDecoder(limit: longestFile).decode(data)
+        guard let format = CompressedFormat(data) else { return data }
+        return try? format.decode(data, limit: longestFile)
     }
 
     private nonisolated static func utf16Range(of match: LineMatch, in text: String) async -> Range<Int>? {
