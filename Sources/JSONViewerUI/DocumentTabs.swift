@@ -29,14 +29,22 @@ public final class DocumentTabs {
     private var closedTabs: [ClosedTab] = []
     @ObservationIgnored private let recentFiles: RecentFiles?
     @ObservationIgnored private let markedLines: MarkedLines?
+    @ObservationIgnored private let preferences: Preferences?
     @ObservationIgnored let session: TabSession?
     @ObservationIgnored var isAppActive: @MainActor () -> Bool = { NSApplication.shared.isActive }
 
-    public init(recentFiles: RecentFiles? = nil, session: TabSession? = nil, markedLines: MarkedLines? = nil) {
+    public init(
+        recentFiles: RecentFiles? = nil,
+        session: TabSession? = nil,
+        markedLines: MarkedLines? = nil,
+        preferences: Preferences? = nil
+    ) {
         self.recentFiles = recentFiles
         self.markedLines = markedLines
+        self.preferences = preferences
         self.session = session
         let model = DocumentModel(recentFiles: recentFiles, markedLines: markedLines)
+        if let preferences { model.formatter = preferences.formatter }
         tabs = [model]
         selected = model
         watchErrors(of: model)
@@ -57,6 +65,7 @@ public final class DocumentTabs {
     @discardableResult
     public func add() -> DocumentModel {
         let model = DocumentModel(recentFiles: recentFiles, markedLines: markedLines)
+        if let preferences { model.formatter = preferences.formatter }
         watchErrors(of: model)
         tabs.append(model)
         selected = model
@@ -155,6 +164,11 @@ public final class DocumentTabs {
         await open(session.takePreviousFiles())
     }
 
+    public func reopenFilesAtLaunch() async {
+        guard preferences?.reopensFiles == true, tabs.count == 1, selected.isBlank else { return }
+        await reopenPreviousFiles()
+    }
+
     func saveSession() {
         session?.save(tabs.compactMap(\.fileURL).filter { !UnpackedArchive.contains($0) }, of: ObjectIdentifier(self))
     }
@@ -200,6 +214,7 @@ public final class DocumentTabs {
         let previous = selected
         let target = previous.isBlank || previous.shows(url) ? previous : add()
         await target.open(url, request: request)
+        preferences?.prepareOpened(target)
         if target.fileURL != nil { saveSession() }
         guard target !== previous, target.isBlank else { return }
         let wasSelected = selected === target

@@ -30,7 +30,8 @@ struct ShortcutGroup: Identifiable {
                 Entry(keys: "⌘T  ⌘W", action: localized("New tab, close the tab")),
                 Entry(keys: "⇧⌘T", action: localized("Open the last closed tab again")),
                 Entry(keys: "⌃Tab  ⌘1–⌘9", action: localized("Next tab, tab by its number")),
-                Entry(keys: "⌘S  ⌥⌘S", action: localized("Save, save under another name"))
+                Entry(keys: "⌘S  ⌥⌘S", action: localized("Save, save under another name")),
+                Entry(keys: "⌘,", action: localized("Open the settings"))
             ]),
             ShortcutGroup(title: localized("Finding"), entries: [
                 Entry(keys: "⌘F", action: localized("Find in this view")),

@@ -41,15 +41,24 @@ struct JSONViewerApp: App {
             LogCommands()
             TextSizeCommands(textSize: .shared)
         }
+        Settings {
+            PreferencesView(preferences: .shared, textSize: .shared)
+        }
     }
 }
 
 struct DocumentWindow: View {
-    @State private var tabs = DocumentTabs(recentFiles: .shared, session: .shared, markedLines: .shared)
+    @State private var tabs = DocumentTabs(
+        recentFiles: .shared,
+        session: .shared,
+        markedLines: .shared,
+        preferences: .shared
+    )
 
     var body: some View {
         DocumentTabsView(tabs: tabs)
             .modifier(SmallestWindowSize(tabs: tabs))
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+            .task { await tabs.reopenFilesAtLaunch() }
     }
 }

@@ -296,6 +296,15 @@ final class SnapshotTests: XCTestCase {
         try render(ShortcutHelpView {}, name: "shortcuts")
     }
 
+    func testRendersSettings() throws {
+        let name = "JSONViewerTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let view = PreferencesView(preferences: Preferences(defaults: defaults), textSize: TextSize(defaults: defaults))
+        XCTAssertGreaterThan(NSHostingView(rootView: view).fittingSize.height, 200)
+        try render(view, name: "settings")
+    }
+
     func testRendersTabSearch() async throws {
         let tabs = DocumentTabs()
         tabs.selected.text = sample
