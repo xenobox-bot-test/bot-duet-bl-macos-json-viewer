@@ -76,6 +76,9 @@ public struct LogCommands: Commands {
             Button("Previous Error") { log?.goToPrevious(.error) }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .option])
                 .disabled(log?.hasErrors != true)
+            Button("Go to Line or Time") { log?.isAskingPlace = true }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+                .disabled(log == nil || tabs?.selected.mode != .tree)
             Button("Show Line in Full Log") {
                 guard let log, let line = log.selection else { return }
                 Task { await log.showInFullLog(line) }

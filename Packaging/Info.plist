@@ -75,6 +75,7 @@
                 <string>com.xenobox.bot.ndjson</string>
                 <string>com.xenobox.bot.jsonc</string>
                 <string>com.xenobox.bot.har</string>
+                <string>com.xenobox.bot.toml</string>
                 <string>org.gnu.gnu-zip-archive</string>
             </array>
         </dict>
@@ -130,6 +131,23 @@
                 <key>public.filename-extension</key>
                 <array>
                     <string>har</string>
+                </array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.xenobox.bot.toml</string>
+            <key>UTTypeDescription</key>
+            <string>TOML</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.text</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>toml</string>
                 </array>
             </dict>
         </dict>
