@@ -189,6 +189,7 @@
 "Enter a line number, or a time such as 10:05 or 2026-12-24 10:05" = "줄 번호나 10:05, 2026-12-24 10:05 같은 시각을 넣으십시오";
 "Enter a path such as $.items[0]" = "$.items[0]처럼 경로를 넣으세요";
 "Enter a time such as 10:05 or 2026-12-24 10:05" = "10:05나 2026-12-24 10:05처럼 시각을 넣으세요";
+"Errors, warnings and marks in the log. Click one to go there." = "로그의 오류, 경고, 표시가 있는 자리예요. 누르면 그 줄로 가요.";
 "Expand" = "펼치기";
 "Expand All" = "모두 펼치기";
 "Expand the tree to a level" = "트리를 정한 단계까지 펼치기";

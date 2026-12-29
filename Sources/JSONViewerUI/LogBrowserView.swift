@@ -53,19 +53,22 @@ struct LogBrowserView: View {
         if log.showsGroups {
             LogGroupTableView(log: log, revision: log.groupsRevision, showsLocalTimes: log.showsLocalTimes)
         } else {
-            LogTableView(
-                log: log,
-                revision: log.listRevision,
-                selection: log.selection,
-                keyword: log.keyword,
-                columns: log.columns,
-                showsGaps: log.showsGaps,
-                showsLocalTimes: log.showsLocalTimes,
-                highlights: log.highlights,
-                marks: log.marks,
-                revealRequest: log.revealRequest,
-                isFollowing: isFollowing
-            )
+            HStack(spacing: 0) {
+                LogTableView(
+                    log: log,
+                    revision: log.listRevision,
+                    selection: log.selection,
+                    keyword: log.keyword,
+                    columns: log.columns,
+                    showsGaps: log.showsGaps,
+                    showsLocalTimes: log.showsLocalTimes,
+                    highlights: log.highlights,
+                    marks: log.marks,
+                    revealRequest: log.revealRequest,
+                    isFollowing: isFollowing
+                )
+                LogOverviewBar(log: log)
+            }
         }
     }
 

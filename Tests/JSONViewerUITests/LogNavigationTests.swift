@@ -46,6 +46,24 @@ final class LogNavigationTests: XCTestCase {
         XCTAssertEqual(log.selection, 4)
     }
 
+    func testGoesToTheLineOfAPlaceInTheOverview() async throws {
+        let lines = (1...600).map { "20:00:01 \($0 == 301 ? "ERROR" : "INFO") line \($0)" }
+        let (_, log) = try makeLog(lines)
+        let overview = await log.overview()
+        XCTAssertEqual(overview.places.map(\.kind), [.error])
+        log.showLine(at: 0.505, of: overview)
+        XCTAssertEqual(log.selection, 301)
+        log.showLine(at: 0.9, of: overview)
+        XCTAssertEqual(log.selection, 541)
+        log.keyword = "ERROR"
+        await log.waitForFilter()
+        let filtered = await log.overview()
+        XCTAssertEqual(filtered.rowCount, 1)
+        log.selection = nil
+        log.showLine(at: 0.9, of: overview)
+        XCTAssertNil(log.selection)
+    }
+
     func testMovesBetweenErrorsAndWrapsAround() async throws {
         let (_, log) = try makeLog([
             "20:00:01 INFO ready", "20:00:02 ERROR one", "\tat Api.run", "20:00:03 WARN slow", "20:00:04 FATAL two"
