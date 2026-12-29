@@ -17,7 +17,7 @@ final class TreeTableTests: XCTestCase {
         return view?.subviews.lazy.compactMap { self.descendant(type, of: $0) }.first
     }
 
-    private func showTable(_ model: DocumentModel) throws -> NSTableView {
+    private func show(_ model: DocumentModel) {
         _ = NSApplication.shared
         let size = NSSize(width: 600, height: 300)
         let window = NSWindow(
@@ -33,7 +33,11 @@ final class TreeTableTests: XCTestCase {
         window.orderFrontRegardless()
         self.window = window
         settle()
-        return try XCTUnwrap(descendant(NSTableView.self, of: window.contentView))
+    }
+
+    private func showTable(_ model: DocumentModel) throws -> NSTableView {
+        show(model)
+        return try XCTUnwrap(descendant(NSTableView.self, of: window?.contentView))
     }
 
     private func temporaryFile(_ text: String) throws -> URL {
@@ -181,7 +185,7 @@ final class TreeTableTests: XCTestCase {
     func testShowsThePlaceOfTheCursorInRaw() async throws {
         let model = DocumentModel(text: sample)
         model.mode = .raw
-        _ = try? showTable(model)
+        show(model)
         let textView = try XCTUnwrap(descendant(NSTextView.self, of: window?.contentView))
         let place = (sample as NSString).range(of: "two").location
         textView.setSelectedRange(NSRange(location: place, length: 0))
