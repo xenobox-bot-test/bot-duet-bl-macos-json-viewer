@@ -73,6 +73,41 @@ final class FolderBrowserTests: XCTestCase {
         XCTAssertTrue(tabs.folder.files.isEmpty)
     }
 
+    func testComparesWithAnotherFolder() async throws {
+        try write(#"{"a":1,"b":2}"#, to: "here/same.json")
+        try write("{\n  \"b\": 2,\n  \"a\": 1\n}\n", to: "there/same.json")
+        try write(#"{"host":"dev","port":80,"v":1}"#, to: "here/in/config.json")
+        try write(#"{"host":"prod","port":443,"v":1}"#, to: "there/in/config.json")
+        try write("INFO one\n", to: "here/run.log")
+        try write("INFO two\n", to: "there/run.log")
+        try write("{}", to: "here/old.json")
+        try write("{}", to: "there/new.json")
+        let tabs = DocumentTabs()
+        await tabs.open(folder.appendingPathComponent("here"))
+        await tabs.folder.waitForListing()
+        let browser = tabs.folder
+        browser.compare(with: folder.appendingPathComponent("there"))
+        await browser.waitForListing()
+        XCTAssertEqual(browser.comparison?.states, [
+            "same.json": .same, "in/config.json": .changed(count: 2), "run.log": .changed(count: nil),
+            "old.json": .onlyHere, "new.json": .onlyThere
+        ])
+        XCTAssertEqual(browser.files.map(\.path), ["in/config.json", "new.json", "old.json", "run.log"])
+        await browser.openFile(try XCTUnwrap(browser.files.first), in: tabs)
+        XCTAssertEqual(tabs.selected.mode, .diff)
+        XCTAssertEqual(tabs.selected.comparison?.visibleChanges.map(\.location.description), ["$.host", "$.port"])
+        browser.showsOnlyDifferences = false
+        XCTAssertEqual(browser.files.count, 5)
+        try write(#"{"host":"prod","port":443,"v":1}"#, to: "here/in/config.json")
+        browser.read()
+        await browser.waitForListing()
+        XCTAssertEqual(browser.comparison?.states["in/config.json"], .same)
+        browser.stopComparing()
+        await browser.waitForListing()
+        XCTAssertNil(browser.comparison)
+        XCTAssertEqual(browser.files.map(\.path), ["in/config.json", "old.json", "run.log", "same.json"])
+    }
+
     func testTellsWhenTheFolderCannotBeRead() async {
         let browser = FolderBrowser()
         browser.open(folder.appendingPathComponent("missing"))
