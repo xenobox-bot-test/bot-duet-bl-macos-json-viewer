@@ -1,6 +1,7 @@
 " or " = " 또는 ";
 "%@ (first %lld)" = "%@ (처음 %lld개)";
 "%@ and %lld more" = "%@ 외 %lld개";
+"%@ appeared in line %lld" = "%@: %lld줄에 나왔습니다";
 "%@ at character %lld" = "%@ (%lld번째 글자)";
 "%@ changed on disk" = "%@: 디스크에서 바뀌었습니다";
 "%@ changed on disk. Saving asks before replacing those changes." = "%@: 디스크에서 바뀌었습니다. 저장할 때 덮어쓸지 묻습니다.";
@@ -413,6 +414,7 @@
 "Show All Lines" = "모든 줄 보기";
 "Show All Times" = "모든 시간 보기";
 "Show From This Time" = "이 시각부터 보기";
+"Show Line" = "줄 보기";
 "Show Line in Full Log" = "전체 로그에서 줄 보기";
 "Show Lines From p95 Up" = "p95 이상인 줄 보기";
 "Show Lines With %@" = "%@ 든 줄만 보기";
@@ -447,6 +449,8 @@
 "Start time" = "시작 시각";
 "Stop" = "중지";
 "Stop Checking" = "검사 끝내기";
+"Stop Waiting" = "그만 기다리기";
+"Stop waiting for this text" = "이 글을 그만 기다립니다";
 "Table" = "표";
 "Tabs" = "탭 문자";
 "Text or a regular expression like /^id$/ finds keys and values. A JSONPath such as $.items[?(@.price > 10)] finds places." = "글자나 /^id$/ 같은 정규식으로 키와 값을 찾습니다. $.items[?(@.price > 10)] 같은 JSONPath는 자리를 찾습니다.";
@@ -487,6 +491,7 @@
 "Times in This Mac’s Time Zone" = "이 Mac의 시간대로 보기";
 "Tree" = "트리";
 "Tree, Table, Formatted, Raw, Diff" = "트리, 표, 정리, 원본, 비교";
+"Turn on Follow to read new lines" = "이어 보기를 켜야 새 줄을 읽습니다";
 "Type a word, or a regular expression between two slashes" = "찾을 말이나, 빗금 사이에 정규식을 넣으세요";
 "URL encoding" = "URL 인코딩";
 "Unescaped control character in string" = "글자 값 안에 줄바꿈 같은 제어 문자가 그대로 들어 있습니다";
@@ -510,6 +515,8 @@
 "Version Before Reload" = "다시 읽기 전 내용";
 "View" = "보기";
 "Views" = "보기";
+"Wait for the Keyword to Appear" = "키워드가 나올 때까지 기다리기";
+"Waiting for %@" = "기다리는 글: %@";
 "What Takes Space" = "자리를 많이 차지하는 항목";
 "Wrap Lines" = "줄 접기";
 "YAML" = "YAML";

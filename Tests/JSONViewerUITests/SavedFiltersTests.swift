@@ -99,6 +99,28 @@ final class SavedFiltersTests: XCTestCase {
         return menu
     }
 
+    func testMenuWaitsForTheKeyword() throws {
+        guard #available(macOS 14.4, *) else { throw XCTSkip("NSHostingMenu needs macOS 14.4") }
+        let log = try makeLog()
+        log.keyword = "slow"
+        var follows = 0
+        let items = SavedFilterItems(
+            log: log,
+            savedFilters: SavedFilters(defaults: try makeDefaults()),
+            onFollow: { follows += 1 },
+            onSave: {}
+        )
+        let menu = NSHostingMenu(rootView: items)
+        menu.update()
+        let position = menu.indexOfItem(withTitle: "Wait for the Keyword to Appear")
+        XCTAssertEqual(position, 3)
+        guard position >= 0 else { return }
+        menu.performActionForItem(at: position)
+        XCTAssertEqual(follows, 1)
+        XCTAssertEqual(log.awaited?.matcher.query, "slow")
+        XCTAssertEqual(log.keyword, "")
+    }
+
     func testMenuAppliesAndDeletes() throws {
         guard #available(macOS 14.4, *) else { throw XCTSkip("NSHostingMenu needs macOS 14.4") }
         let savedFilters = SavedFilters(defaults: try makeDefaults())

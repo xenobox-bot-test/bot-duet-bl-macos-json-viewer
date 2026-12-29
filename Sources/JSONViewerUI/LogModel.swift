@@ -54,6 +54,7 @@ public final class LogModel {
     private(set) var revealRequest = 0
     var isAskingPlace = false
     var filterToReturnTo: LogSettings?
+    var awaited: AwaitedLine?
     var followedIdentifier: String?
     public var showsGaps = false
     var highlights: [LogHighlight] = []
@@ -266,7 +267,7 @@ public final class LogModel {
     }
 
     func insertMergedEntries(from firstLine: Int, with newEntries: [LogEntry]) {
-        let tracked = marks.union([selection].compactMap { $0 }).filter { $0 >= firstLine }
+        let tracked = marks.union([selection, awaited?.foundLine].compactMap { $0 }).filter { $0 >= firstLine }
         guard !tracked.isEmpty else { return replaceEntries(from: firstLine, with: newEntries) }
         let linesBySource = Dictionary(grouping: newEntries, by: \.source)
         var positions: [Int: Int] = [:]
@@ -288,6 +289,7 @@ public final class LogModel {
         replaceEntries(from: firstLine, with: newEntries)
         marks = movedMarks
         markNotes = movedNotes
+        if let line = awaited?.foundLine, line >= firstLine { awaited?.foundLine = moved[line] ?? line }
         selection = movedSelection.flatMap { visibleRow(of: $0) == nil ? nil : $0 }
     }
 
@@ -313,7 +315,7 @@ public final class LogModel {
         entries.compactMap { $0.isContinuation ? nil : $0.level }
     }
 
-    private static func count(of entries: [LogEntry], before line: Int) -> Int {
+    static func count(of entries: [LogEntry], before line: Int) -> Int {
         entries.lastIndex { $0.id < line }.map { $0 + 1 } ?? 0
     }
 

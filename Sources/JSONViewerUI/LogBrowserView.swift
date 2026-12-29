@@ -8,11 +8,20 @@ struct LogBrowserView: View {
     let isFollowing: Bool
     var name = ""
     var otherLogs: [DocumentModel] = []
+    var onFollow: (() -> Void)?
     let onExport: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            LogFilterBar(log: log, savedFilters: savedFilters, name: name, otherLogs: otherLogs, onExport: onExport)
+            LogFilterBar(
+                log: log,
+                savedFilters: savedFilters,
+                name: name,
+                otherLogs: otherLogs,
+                isFollowing: isFollowing,
+                onFollow: onFollow,
+                onExport: onExport
+            )
             if log.showsTimeline {
                 LogTimelineView(log: log)
             }
@@ -76,6 +85,8 @@ struct LogFilterBar: View {
     let savedFilters: SavedFilters
     var name = ""
     var otherLogs: [DocumentModel] = []
+    var isFollowing = false
+    var onFollow: (() -> Void)?
     let onExport: () -> Void
     @FocusState private var isKeywordFocused: Bool
 
@@ -109,7 +120,7 @@ struct LogFilterBar: View {
                         }
                         .help("Text to look for, or a regular expression between slashes like /time(d )?out/")
                     InvalidExpressionIcon(query: log.keyword)
-                    SavedFilterMenu(log: log, savedFilters: savedFilters, otherLogs: otherLogs)
+                    SavedFilterMenu(log: log, savedFilters: savedFilters, otherLogs: otherLogs, onFollow: onFollow)
                 }
             }
             AdaptiveBar {
@@ -149,6 +160,7 @@ struct LogFilterBar: View {
                         .help("Save the lines shown to a file")
                 }
             }
+            if let awaited = log.awaited { AwaitedLineBar(log: log, awaited: awaited, isFollowing: isFollowing) }
             if log.filterToReturnTo != nil { ReturnToFilterBar(log: log) }
             if let pattern = log.pattern {
                 HStack(spacing: 6) {

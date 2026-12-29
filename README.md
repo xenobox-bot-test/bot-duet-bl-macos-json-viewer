@@ -98,6 +98,8 @@ swift test
 
 로그 파일에서 Follow를 켜면 파일에 새로 쌓이는 줄을 0.5초마다 이어서 보여 준다. 파일이 비워지거나 새 파일로 바뀌면 처음부터 다시 읽고, 줄을 고르면 그 자리에 머문다. 다른 탭이나 다른 앱을 보는 동안 새로 쌓인 오류 줄(ERROR, FATAL)은 그 탭과 Dock 아이콘에 빨간 숫자로 나오고, 그 탭을 보면 사라진다.
 
+배포가 끝났다는 줄처럼 기다리는 글이 있으면 키워드 칸에 적고 Filters 메뉴의 Wait for the Keyword to Appear를 누른다. Follow가 켜지고, 다른 줄도 그대로 보여 주다가 그 글이 든 새 줄이 쌓이면 소리와 함께 알려 주고, 다른 앱을 보고 있으면 Dock 아이콘이 뛴다. Show Line을 누르면 그 줄로 간다.
+
 JSON이 아닌 텍스트 로그도 같은 표로 열린다. `.log`, `.out`, `.err`, `.txt`, `server.log.1` 같은 묵은 로그, 확장자 없는 파일을 읽고, 줄 앞의 시각과 `ERROR`, `[warn]`, `error:`, `level=info` 꼴의 레벨을 찾는다. 스택 트레이스처럼 이어지는 줄은 앞줄의 레벨을 따르므로 레벨로 걸러도 함께 남는다. 터미널 색상 코드는 지우고 보여 준다. `time=… level=info msg="…" status=500`처럼 줄 전체가 `키=값`으로 된 로그(logfmt)는 JSON 로그처럼 필드로 읽어서, 조건으로 거르고 열로 보고 표로 연다. `docker compose logs`처럼 줄 앞에 `api-1  | `이 붙은 JSON과 logfmt 줄도 필드로 읽고, 앞의 이름을 `service` 필드로 넣는다. `kubectl logs --timestamps`처럼 줄 앞에 날짜와 시각이 붙은 JSON과 logfmt 줄도 읽고, 줄 안에 시각이 따로 없으면 앞의 시각을 `time` 필드로 넣는다. `2026-12-26 22:00:00 INFO 요청 끝 {"ms":12}`처럼 시각이나 레벨이 있는 글 뒤에 JSON 객체가 붙은 줄은 앞의 시각, 레벨, 글도 필드로 넣는다. 그 밖의 줄은 일반 텍스트로 읽는다.
 
 `server.log.2.gz`, `server.log.3.bz2`, `server.log.4.xz`처럼 gzip, bzip2, xz로 압축된 파일은 풀지 않고 그대로 연다. 압축을 풀었을 때 1GB가 넘으면 열지 않고, 압축된 로그에서는 Follow를 쓸 수 없다. zst는 아직 열지 못한다.

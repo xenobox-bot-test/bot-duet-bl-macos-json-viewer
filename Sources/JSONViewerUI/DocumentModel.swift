@@ -157,6 +157,7 @@ public final class DocumentModel: Identifiable {
     private var canFollowMerged = false
     private(set) var unseenErrors = 0
     @ObservationIgnored var isOnScreen: @MainActor () -> Bool = { true }
+    @ObservationIgnored var onAwaitedLine: @MainActor () -> Void = {}
     public private(set) var isChangedOnDisk = false
     public private(set) var isOutdated = false
     public private(set) var saveError: String?
@@ -595,7 +596,9 @@ public final class DocumentModel: Identifiable {
     private func showFollowed(_ update: LogUpdate) {
         guard !Task.isCancelled else { return }
         let errorsBefore = log?.errorCount ?? 0
+        let knownLines = update.restartsFile ? 0 : log?.awaitedLines(from: update.firstLine).count ?? 0
         show(update)
+        if log?.findAwaitedLine(from: update.firstLine, knownCount: knownLines) == true { onAwaitedLine() }
         if update.restartsFile { restoreMarks() }
         if !isOnScreen() { unseenErrors += max((log?.errorCount ?? 0) - errorsBefore, 0) }
     }

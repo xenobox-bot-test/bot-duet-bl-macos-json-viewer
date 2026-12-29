@@ -103,6 +103,35 @@ final class FollowTests: XCTestCase {
         XCTAssertNil(model.fileError)
     }
 
+    func testWaitsForALineToAppear() async throws {
+        let url = try logFile("INFO deploy finished\nINFO dep")
+        let model = DocumentModel()
+        var alerts = 0
+        model.onAwaitedLine = { alerts += 1 }
+        await model.open(url)
+        let log = try XCTUnwrap(model.log)
+        log.keyword = " "
+        log.awaitKeyword()
+        XCTAssertNil(log.awaited)
+        log.keyword = "Deploy finished "
+        log.awaitKeyword()
+        XCTAssertEqual(log.keyword, "")
+        model.startFollowing(interval: .milliseconds(20))
+        try append("loy started\nINFO two\n", to: url)
+        try await wait { log.entries.count == 3 }
+        XCTAssertNotNil(log.awaited)
+        XCTAssertNil(log.awaited?.foundLine)
+        XCTAssertEqual(alerts, 0)
+        try append("INFO three\nINFO deploy finished\n", to: url)
+        try await wait { log.entries.count == 5 }
+        XCTAssertEqual(log.awaited?.foundLine, 5)
+        try append("INFO deploy finished\n", to: url)
+        try await wait { log.entries.count == 6 }
+        XCTAssertEqual(log.awaited?.foundLine, 5)
+        XCTAssertEqual(alerts, 1)
+        model.stopFollowing()
+    }
+
     func testCountsErrorsNobodyHasSeen() async throws {
         let api = try logFile("INFO api\n")
         let worker = try logFile("ERROR old\n")

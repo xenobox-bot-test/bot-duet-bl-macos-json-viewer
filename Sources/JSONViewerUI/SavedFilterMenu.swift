@@ -6,6 +6,7 @@ struct SavedFilterItems: View {
     let log: LogModel
     let savedFilters: SavedFilters
     var otherLogs: [DocumentModel] = []
+    var onFollow: (() -> Void)?
     let onSave: () -> Void
 
     var body: some View {
@@ -30,6 +31,13 @@ struct SavedFilterItems: View {
         Divider()
         Button("Color the Keyword Instead", action: log.highlightKeyword)
             .disabled(log.keyword.isEmpty)
+        if let onFollow {
+            Button("Wait for the Keyword to Appear") {
+                log.awaitKeyword()
+                onFollow()
+            }
+            .disabled(log.keyword.allSatisfy(\.isWhitespace))
+        }
         Menu("Lines Around Matches") {
             ForEach(Self.nearbyLineCounts, id: \.self) { count in
                 Toggle(count == 0 ? localized("None") : "\(count)", isOn: Binding(
@@ -47,12 +55,13 @@ struct SavedFilterMenu: View {
     let log: LogModel
     let savedFilters: SavedFilters
     var otherLogs: [DocumentModel] = []
+    var onFollow: (() -> Void)?
     @State private var isNaming = false
     @State private var name = ""
 
     var body: some View {
         Menu("Filters", systemImage: "line.3.horizontal.decrease.circle") {
-            SavedFilterItems(log: log, savedFilters: savedFilters, otherLogs: otherLogs) {
+            SavedFilterItems(log: log, savedFilters: savedFilters, otherLogs: otherLogs, onFollow: onFollow) {
                 name = log.suggestedFilterName
                 isNaming = true
             }
