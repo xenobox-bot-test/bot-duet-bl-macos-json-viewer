@@ -5,6 +5,7 @@ import SwiftUI
 struct ArrayTablePane: View {
     @Bindable var model: TableModel
     let onShowInTree: (TreePath) -> Void
+    var onEdit: ((TreePath) -> Void)?
     let onExport: () -> Void
     @FocusState private var isFilterFocused: Bool
 
@@ -18,7 +19,8 @@ struct ArrayTablePane: View {
                     model: model,
                     revision: model.revision,
                     hiddenColumns: model.hiddenColumns,
-                    onShowInTree: onShowInTree
+                    onShowInTree: onShowInTree,
+                    onEdit: onEdit
                 )
                 if let column = model.sorting?.column, let summary = model.columnSummary {
                     Divider()
@@ -113,6 +115,7 @@ struct ArrayTableView: NSViewRepresentable {
     let revision: Int
     let hiddenColumns: Set<JSONTable.Column>
     let onShowInTree: (TreePath) -> Void
+    let onEdit: ((TreePath) -> Void)?
 
     static let indexIdentifier = NSUserInterfaceItemIdentifier("index")
 
@@ -137,16 +140,18 @@ struct ArrayTableView: NSViewRepresentable {
         tableView.delegate = context.coordinator
         context.coordinator.tableView = tableView
         context.coordinator.prepare(tableView, textSize: context.environment.textSize)
-        let scrollView = NSScrollView()
+        let scrollView = PlaceKeepingScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
+        context.coordinator.keepPlace(of: scrollView)
         return scrollView
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.onShowInTree = onShowInTree
+        context.coordinator.onEdit = onEdit
         context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.display(model)
     }
@@ -159,6 +164,7 @@ struct ArrayTableView: NSViewRepresentable {
         private static let maximumLength = 300
 
         var onShowInTree: (TreePath) -> Void = { _ in }
+        var onEdit: ((TreePath) -> Void)?
         weak var tableView: NSTableView?
         var textSize = TextSize.standard
         private var model: TableModel
@@ -176,6 +182,7 @@ struct ArrayTableView: NSViewRepresentable {
             guard let tableView, let table = model.table else { return }
             defer { hideColumns(model.hiddenColumns, in: tableView) }
             guard model !== self.model || model.revision != displayedRevision else { return }
+            let staysInPlace = model !== self.model && model.scrollOrigin != nil
             self.model = model
             displayedRevision = model.revision
             isUpdating = true
@@ -184,7 +191,26 @@ struct ArrayTableView: NSViewRepresentable {
             showSorting(in: tableView)
             tableView.deselectAll(nil)
             tableView.reloadData()
-            tableView.scrollRowToVisible(0)
+            if !staysInPlace { tableView.scrollRowToVisible(0) }
+        }
+
+        func keepPlace(of scrollView: PlaceKeepingScrollView) {
+            if let origin = model.scrollOrigin {
+                let place = ScrollPlace(origin: origin, textSize: textSize, revision: 0, selection: nil)
+                scrollView.restore(place, textSize: textSize)
+            }
+            scrollView.contentView.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(scrolled),
+                name: NSView.boundsDidChangeNotification,
+                object: scrollView.contentView
+            )
+        }
+
+        @objc private func scrolled(_ notification: Notification) {
+            guard let clipView = notification.object as? NSClipView else { return }
+            model.scrollOrigin = clipView.bounds.origin
         }
 
         private func hideColumns(_ hidden: Set<JSONTable.Column>, in tableView: NSTableView) {
@@ -305,6 +331,9 @@ struct ArrayTableView: NSViewRepresentable {
                 ? columns[tableView.tableColumns[tableView.clickedColumn].identifier] : nil
             if let column = clickedColumn, let value = model.table?.value(row: element, column: column) {
                 addItem(localized("Copy Value"), #selector(copyValue), value.scalarText ?? JSONFormatter().string(from: value), to: menu)
+                if onEdit != nil, !value.isContainer, let place = model.path(ofRow: tableView.clickedRow, column: column) {
+                    addItem(localized("Edit Value…"), #selector(editValue), place, to: menu)
+                }
             }
             if let column = clickedColumn {
                 let value = model.table?.value(row: element, column: column) ?? .null
@@ -336,6 +365,11 @@ struct ArrayTableView: NSViewRepresentable {
         @objc private func copyValue(_ item: NSMenuItem) {
             guard let text = item.representedObject as? String else { return }
             Clipboard.copy(text)
+        }
+
+        @objc private func editValue(_ item: NSMenuItem) {
+            guard let path = item.representedObject as? TreePath else { return }
+            onEdit?(path)
         }
 
         @objc private func copyRows(from item: NSMenuItem) {
