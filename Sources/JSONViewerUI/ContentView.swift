@@ -356,6 +356,7 @@ public struct ContentView: View {
                 log: log,
                 savedFilters: savedFilters,
                 isFollowing: model.isFollowing,
+                otherLogs: tabs?.comparable(with: model).filter { $0.log != nil } ?? [],
                 onExport: chooseLogExportFile
             )
         } else if model.mode == .table, let table = model.table {

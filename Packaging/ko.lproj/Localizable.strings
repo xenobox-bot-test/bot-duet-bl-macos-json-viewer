@@ -218,12 +218,14 @@
 "Group lines that differ only in numbers and identifiers" = "숫자와 ID만 다른 줄을 하나로 묶기";
 "Hide All" = "모두 숨기기";
 "Hide Column %@" = "%@ 열 숨기기";
+"Hide Lines Also In" = "다른 로그에도 있는 줄 숨기기";
 "Hide Lines Like This" = "이런 줄 숨기기";
 "Hide Lines With This Value" = "이 값의 줄 숨기기";
 "Hide These Lines" = "이 줄들 숨기기";
 "Hide These Rows" = "이 값의 행 숨기기";
 "Hide everything in the tree but the matches and what contains them" = "찾은 항목과 그 위 항목만 트리에 남기기";
 "Hiding lines like" = "숨긴 줄";
+"Hiding lines like those in %@" = "%@에도 나온 종류의 줄은 숨겼습니다";
 "Invalid UTF-8" = "UTF-8이 아닙니다";
 "Invalid escape sequence" = "역슬래시로 적은 글자가 올바르지 않습니다";
 "Invalid index" = "번호가 올바르지 않습니다";
@@ -370,6 +372,7 @@
 "Show Only These Rows" = "이 값의 행만 보기";
 "Show Previous Tab" = "이전 탭 보기";
 "Show Requests as Table" = "요청을 표로 보기";
+"Show Them Again" = "다시 보기";
 "Show These Lines" = "이 줄들 보기";
 "Show Until This Time" = "이 시각까지 보기";
 "Show all lines" = "모든 줄 보기";

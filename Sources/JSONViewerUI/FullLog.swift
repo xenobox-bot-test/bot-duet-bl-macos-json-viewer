@@ -4,7 +4,7 @@ import SwiftUI
 extension LogModel {
     public var isFiltering: Bool {
         !levels.isEmpty || !keyword.isEmpty || !conditionText.isEmpty || hasTimeLimit || pattern != nil
-            || !hiddenPatterns.isEmpty
+            || !hiddenPatterns.isEmpty || baseline != nil
     }
 
     func showInFullLog(_ id: LogEntry.ID) async {
@@ -17,6 +17,7 @@ extension LogModel {
         clearTimes()
         pattern = nil
         hiddenPatterns = []
+        baseline = nil
         filterToReturnTo = filter
         await waitForFilter()
         reveal(id)
@@ -32,6 +33,7 @@ extension LogModel {
         endTime = filterToReturnTo.endTime
         pattern = filterToReturnTo.pattern
         hiddenPatterns = filterToReturnTo.hiddenPatterns
+        baseline = filterToReturnTo.baseline
     }
 }
 

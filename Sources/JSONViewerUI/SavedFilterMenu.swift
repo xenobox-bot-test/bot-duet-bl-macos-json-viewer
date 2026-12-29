@@ -5,6 +5,7 @@ struct SavedFilterItems: View {
 
     let log: LogModel
     let savedFilters: SavedFilters
+    var otherLogs: [DocumentModel] = []
     let onSave: () -> Void
 
     var body: some View {
@@ -38,18 +39,20 @@ struct SavedFilterItems: View {
             }
         }
         Toggle("Fold Stack Traces", isOn: Binding(get: { log.foldsTraces }, set: { log.foldsTraces = $0 }))
+        if !otherLogs.isEmpty { LogBaselineMenu(log: log, otherLogs: otherLogs) }
     }
 }
 
 struct SavedFilterMenu: View {
     let log: LogModel
     let savedFilters: SavedFilters
+    var otherLogs: [DocumentModel] = []
     @State private var isNaming = false
     @State private var name = ""
 
     var body: some View {
         Menu("Filters", systemImage: "line.3.horizontal.decrease.circle") {
-            SavedFilterItems(log: log, savedFilters: savedFilters) {
+            SavedFilterItems(log: log, savedFilters: savedFilters, otherLogs: otherLogs) {
                 name = log.suggestedFilterName
                 isNaming = true
             }

@@ -45,7 +45,10 @@ public struct LogFilter: Hashable, Sendable {
     public var condition: Condition?
     public var timeRange: LogTimeRange?
     public var pattern: LogPattern?
-    public var hiddenPatterns: Set<LogPattern>
+    public var hiddenPatterns: Set<LogPattern> {
+        didSet { hiddenLevels = LogFilter.levels(of: hiddenPatterns) }
+    }
+    private var hiddenLevels: Set<LogLevel?>
     public var foldsTraces: Bool
 
     public init(
@@ -63,6 +66,7 @@ public struct LogFilter: Hashable, Sendable {
         self.timeRange = timeRange
         self.pattern = pattern
         self.hiddenPatterns = hiddenPatterns
+        hiddenLevels = LogFilter.levels(of: hiddenPatterns)
         self.foldsTraces = foldsTraces
     }
 
@@ -142,13 +146,17 @@ public struct LogFilter: Hashable, Sendable {
         return shown
     }
 
+    private static func levels(of patterns: Set<LogPattern>) -> Set<LogLevel?> {
+        Set(patterns.map(\.level))
+    }
+
     private var limitsPatterns: Bool {
         pattern != nil || !hiddenPatterns.isEmpty
     }
 
     private func showsPattern(of entry: LogEntry) -> Bool {
         if let pattern, pattern.level != entry.level { return false }
-        guard pattern != nil || hiddenPatterns.contains(where: { $0.level == entry.level }) else { return true }
+        guard pattern != nil || hiddenLevels.contains(entry.level) else { return true }
         let own = LogPattern(of: entry)
         return (pattern == nil || pattern == own) && !hiddenPatterns.contains(own)
     }
