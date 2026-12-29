@@ -40,6 +40,7 @@ public final class LogModel {
     public internal(set) var sourceNames: [String] = []
     public private(set) var marks: Set<LogEntry.ID> = []
     private(set) var revealRequest = 0
+    var isAskingPlace = false
     var filterToReturnTo: LogSettings?
     public var showsGaps = false
     var highlights: [LogHighlight] = []

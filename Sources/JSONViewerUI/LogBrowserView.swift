@@ -14,6 +14,9 @@ struct LogBrowserView: View {
             if log.showsTimeline {
                 LogTimelineView(log: log)
             }
+            if log.isAskingPlace {
+                LogPlaceBar(log: log)
+            }
             Divider()
             VSplitView {
                 lines

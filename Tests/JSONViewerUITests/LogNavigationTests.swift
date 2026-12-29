@@ -17,6 +17,35 @@ final class LogNavigationTests: XCTestCase {
         return (model, try XCTUnwrap(model.log))
     }
 
+    func testGoesToLineOrTime() async throws {
+        let (_, log) = try makeLog([
+            "2026-12-24 20:00:01 INFO ready", "\tat Api.run", "2026-12-24 20:00:05 ERROR one", "2026-12-25 09:30:00 INFO two"
+        ])
+        var problem = await log.go(to: "3")
+        XCTAssertNil(problem)
+        XCTAssertEqual(log.selection, 3)
+        for (text, line) in [("20:00:02", 3), ("2026-12-25", 4), (" 1,000 ", 4), ("20:00", 1), ("09:00", 4), ("23:00", 4), ("2", 2)] {
+            problem = await log.go(to: text)
+            XCTAssertNil(problem, text)
+            XCTAssertEqual(log.selection, line, text)
+        }
+        for text in ["2026-12-26 10:00", "soon", "0", ""] {
+            problem = await log.go(to: text)
+            XCTAssertNotNil(problem, text)
+            XCTAssertEqual(log.selection, 2, text)
+        }
+        log.keyword = "INFO"
+        await log.waitForFilter()
+        problem = await log.go(to: "20:00:02")
+        XCTAssertNil(problem)
+        XCTAssertEqual(log.selection, 4)
+        problem = await log.go(to: "1")
+        XCTAssertNil(problem)
+        problem = await log.go(to: "3")
+        XCTAssertNil(problem)
+        XCTAssertEqual(log.selection, 4)
+    }
+
     func testMovesBetweenErrorsAndWrapsAround() async throws {
         let (_, log) = try makeLog([
             "20:00:01 INFO ready", "20:00:02 ERROR one", "\tat Api.run", "20:00:03 WARN slow", "20:00:04 FATAL two"

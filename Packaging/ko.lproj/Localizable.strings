@@ -47,6 +47,7 @@
 "1 schema problem" = "스키마 문제 1개";
 "1 value" = "값 1개";
 "1 warning" = "경고 1개";
+"1520 or 10:05:30" = "1520 또는 10:05:30";
 "2 Spaces" = "빈칸 2개";
 "4 Spaces" = "빈칸 4개";
 "A curl command that sends a file cannot be used here" = "파일을 보내는 curl 명령은 쓸 수 없습니다";
@@ -86,6 +87,7 @@
 "Clear Menu" = "메뉴 지우기";
 "Click a bar or drag across several to show only those times" = "막대를 누르거나 여러 개를 끌면 그 시간만 보여 줍니다";
 "Clipboard" = "클립보드";
+"Close" = "닫기";
 "Close %@" = "%@ 닫기";
 "Close Other Tabs" = "다른 탭 닫기";
 "Close Tab" = "탭 닫기";
@@ -158,6 +160,7 @@
 "Empty" = "비어 있음";
 "End the command and keep what it has printed" = "명령을 끝내고 지금까지 나온 출력은 남기기";
 "End time" = "끝 시각";
+"Enter a line number, or a time such as 10:05 or 2026-12-24 10:05" = "줄 번호나 10:05, 2026-12-24 10:05 같은 시각을 넣으십시오";
 "Enter a path such as $.items[0]" = "$.items[0]처럼 경로를 넣으세요";
 "Enter a time such as 10:05 or 2026-12-24 10:05" = "10:05나 2026-12-24 10:05처럼 시각을 넣으세요";
 "Expand" = "펼치기";
@@ -204,7 +207,9 @@
 "Gap" = "간격";
 "Go" = "가기";
 "Go to Line" = "줄로 가기";
+"Go to Line or Time" = "줄이나 시각으로 가기";
 "Go to a line by its number" = "번호를 넣어 그 줄로 가기";
+"Go to a line or a time of the log" = "로그의 줄이나 시각으로 가기";
 "Go to the mistake in the text" = "오류가 난 자리로 가기";
 "Go to the next error" = "다음 오류로 가기";
 "Go to the part that holds this one" = "이 부분을 담은 곳으로 가기";
@@ -275,6 +280,7 @@
 "No anchor is named %@" = "%@이라는 앵커가 없습니다";
 "No differences" = "차이 없음";
 "No document" = "문서 없음";
+"No line shown is at that time or later" = "보이는 줄 가운데 그 시각이거나 그 뒤인 줄이 없습니다";
 "No matches" = "결과 없음";
 "No rotated files such as app.log.1 or app.log.2.gz were found next to this log." = "이 로그 옆에 app.log.1이나 app.log.2.gz 같은 지난 파일이 없습니다.";
 "No table in this document" = "표로 볼 내용 없음";
