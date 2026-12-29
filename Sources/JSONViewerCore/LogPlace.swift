@@ -6,6 +6,8 @@ public enum LogPlace: Equatable, Sendable {
     case time(LogTimeRange)
 
     private static let longestLineNumber = 9
+    private static let longestDisorder = 60 * LogTime.minute
+    private static let shortestWait = 60 * LogTime.minute
 
     public init?(_ text: String) {
         let digits = text.filter { !$0.isWhitespace && $0 != "," }
@@ -33,24 +35,29 @@ public enum LogPlace: Equatable, Sendable {
     }
 
     private static func row(passing clock: Int64, in entries: [LogEntry]) -> Int? {
-        var latest: Int64?
+        var latest: LogTime?
         var beginning: Int?
         for (row, entry) in entries.enumerated() {
-            guard let time = entry.time?.timeOfDay else { continue }
+            guard let time = entry.time else { continue }
             guard let last = latest else {
-                if time == clock { return row }
-                if time > clock { beginning = row }
+                let wait = time.timeOfDay - clock
+                if (0...shortestWait).contains(wait) { return row }
+                if wait > 0 { beginning = row }
                 latest = time
                 continue
             }
-            if last - time > LogTime.day / 2 {
-                if clock <= time || last < clock { return row }
-                latest = time
-            } else if time > last {
-                if last < clock, clock <= time { return row }
-                latest = time
-            }
+            let elapsed = elapsed(from: last, to: time)
+            guard elapsed > 0 else { continue }
+            let distance = (clock - last.timeOfDay + LogTime.day - 1) % LogTime.day + 1
+            if distance <= elapsed { return row }
+            latest = time
         }
         return beginning
+    }
+
+    private static func elapsed(from last: LogTime, to time: LogTime) -> Int64 {
+        guard last.detail == .clock || time.detail == .clock else { return time.microseconds - last.microseconds }
+        let difference = time.timeOfDay - last.timeOfDay
+        return difference < -longestDisorder ? difference + LogTime.day : difference
     }
 }

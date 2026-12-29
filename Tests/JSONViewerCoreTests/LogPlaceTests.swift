@@ -18,6 +18,19 @@ final class LogPlaceTests: XCTestCase {
         XCTAssertNil(row("10:00", in: ["no time"]))
     }
 
+    func testFindsClockTimesAcrossDays() {
+        let nights = ["2026-12-24 20:00:05 INFO a", "2026-12-25 09:30:00 INFO b", "2026-12-25 09:29:00 INFO c", "2026-12-27 09:31:00 INFO d"]
+        XCTAssertEqual(row("09:00", in: nights), 1)
+        XCTAssertEqual(row("23:00", in: nights), 1)
+        XCTAssertEqual(row("15:00", in: nights), 3)
+        XCTAssertEqual(row("20:00:05", in: nights), 0)
+        XCTAssertEqual(row("20:00", in: nights), 0)
+        XCTAssertEqual(row("18:00", in: nights), 3)
+        let clocks = ["20:00:05 INFO a", "19:59:50 INFO b", "09:30:00 INFO c"]
+        XCTAssertEqual(row("23:00", in: clocks), 2)
+        XCTAssertEqual(row("20:00", in: clocks), 0)
+    }
+
     func testReadsLinesAndTimes() {
         XCTAssertEqual(LogPlace("1,520"), .line(1_520))
         XCTAssertNil(LogPlace("0"))
