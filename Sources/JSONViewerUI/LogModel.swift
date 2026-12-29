@@ -28,6 +28,7 @@ struct LogSettings {
 @Observable
 public final class LogModel {
     static let immediateGroupLimit = 2_000
+    static let longestNote = 1_000
 
     public private(set) var entries: [LogEntry] = []
     public private(set) var levelCounts: [LogLevel: Int] = [:]
@@ -44,7 +45,12 @@ public final class LogModel {
     public private(set) var groups: [LogGroup] = []
     public private(set) var groupsRevision = 0
     public internal(set) var sourceNames: [String] = []
-    public private(set) var marks: Set<LogEntry.ID> = []
+    public private(set) var marks: Set<LogEntry.ID> = [] {
+        didSet {
+            if !markNotes.isEmpty { markNotes = markNotes.filter { marks.contains($0.key) } }
+        }
+    }
+    public private(set) var markNotes: [LogEntry.ID: String] = [:]
     private(set) var revealRequest = 0
     var isAskingPlace = false
     var filterToReturnTo: LogSettings?
@@ -273,10 +279,15 @@ public final class LogModel {
             moved[entry.id] = lines[position].id
         }
         let movedMarks = marks.filter { $0 < firstLine }.union(marks.compactMap { moved[$0] })
+        let movedNotes = markNotes.reduce(into: [LogEntry.ID: String]()) { notes, note in
+            guard let id = note.key < firstLine ? note.key : moved[note.key] else { return }
+            notes[id] = note.value
+        }
         let movedSelection = selection.flatMap { $0 < firstLine ? $0 : moved[$0] }
         selection = nil
         replaceEntries(from: firstLine, with: newEntries)
         marks = movedMarks
+        markNotes = movedNotes
         selection = movedSelection.flatMap { visibleRow(of: $0) == nil ? nil : $0 }
     }
 
@@ -380,8 +391,15 @@ public final class LogModel {
         onMarksChange()
     }
 
-    func restoreMarks(_ marks: Set<LogEntry.ID>) {
+    public func setNote(_ note: String, for id: LogEntry.ID) {
+        guard marks.contains(id) else { return }
+        markNotes[id] = note.isEmpty ? nil : String(note.prefix(LogModel.longestNote))
+        onMarksChange()
+    }
+
+    func restoreMarks(_ marks: Set<LogEntry.ID>, notes: [LogEntry.ID: String]) {
         self.marks = marks
+        markNotes = notes
     }
 
     func reveal(_ id: LogEntry.ID) {

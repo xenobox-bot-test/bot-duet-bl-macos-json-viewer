@@ -75,7 +75,7 @@ struct FolderListing: Equatable, Sendable {
         let name = CompressedFormat.contentName(for: name.lowercased())
         let fileExtension = (name as NSString).pathExtension
         switch ViewerDocument.Format(fileName: name) {
-        case .lines, .csv, .yaml, .toml, .propertyList, .settings, .json:
+        case .lines, .csv, .yaml, .toml, .propertyList, .settings, .xml, .json:
             return true
         case .text:
             return !fileExtension.isEmpty

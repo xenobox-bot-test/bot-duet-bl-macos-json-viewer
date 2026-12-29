@@ -68,7 +68,7 @@ public struct LogSummary: Equatable, Sendable {
         }
     }
 
-    private static func short(_ message: String) -> String {
+    static func short(_ message: String) -> String {
         let line = message.prefix(while: { !$0.isNewline }).replacing("`", with: "'")
         return line.count > longestExample ? "\(line.prefix(longestExample))…" : String(line)
     }

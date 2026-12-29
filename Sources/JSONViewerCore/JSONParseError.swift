@@ -18,6 +18,7 @@ public struct JSONParseError: Error, Hashable, Sendable {
         case unsupportedKey
         case repeatedKey(String)
         case invalidPropertyList
+        case invalidXML
     }
 
     public let reason: Reason
@@ -74,6 +75,8 @@ extension JSONParseError.Reason {
             return localized("The key \(key) is set twice")
         case .invalidPropertyList:
             return localized("This is not a valid property list")
+        case .invalidXML:
+            return localized("This is not valid XML")
         }
     }
 }

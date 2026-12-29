@@ -98,7 +98,8 @@ final class PlainTextLogTests: XCTestCase {
             "notes.txt": .text, "syslog": .text, "server.log.gz": .automatic, "data.json": .automatic, "log.json": .automatic,
             "users.csv": .csv, "users.TSV": .csv, "deploy.yaml": .yaml, "ci.YML": .yaml, "Info.plist": .propertyList,
             "Cargo.toml": .toml, "Cargo.lock": .toml, "yarn.lock": .automatic,
-            "php.ini": .settings, ".env": .settings, ".env.local": .settings, "app.properties": .settings, ".gitconfig": .settings
+            "php.ini": .settings, ".env": .settings, ".env.local": .settings, "app.properties": .settings, ".gitconfig": .settings,
+            "pom.xml": .xml, "Main.storyboard": .xml
         ]
         for (name, format) in expected {
             XCTAssertEqual(ViewerDocument.Format(fileName: name), format, name)

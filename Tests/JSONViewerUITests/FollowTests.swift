@@ -78,6 +78,7 @@ final class FollowTests: XCTestCase {
         let log = try XCTUnwrap(model.log)
         log.toggleMark(of: 2)
         log.toggleMark(of: 3)
+        log.setNote("look here", for: 3)
         log.selection = 3
         XCTAssertTrue(model.canFollow)
         model.startFollowing(interval: .milliseconds(20))
@@ -94,6 +95,7 @@ final class FollowTests: XCTestCase {
                 + "20:00:04 INFO api two\n20:00:05 INFO api three\n"
         )
         XCTAssertEqual(log.marks, [2, 5])
+        XCTAssertEqual(log.markNotes, [5: "look here"])
         XCTAssertEqual(log.selection, 5)
         XCTAssertTrue(model.log === log)
         XCTAssertEqual(log.sourceNames, [api.lastPathComponent, worker.lastPathComponent])

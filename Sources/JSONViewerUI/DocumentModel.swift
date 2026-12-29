@@ -1032,10 +1032,11 @@ public final class DocumentModel: Identifiable {
 
     private func restoreMarks() {
         guard let log, let fileURL, mergedURLs.isEmpty, let markedLines else { return }
-        log.restoreMarks(markedLines.marks(in: log.entries, of: fileURL))
+        let marked = markedLines.marks(in: log.entries, of: fileURL)
+        log.restoreMarks(marked.lines, notes: marked.notes)
         log.onMarksChange = { [weak log] in
             guard let log else { return }
-            markedLines.save(log.marks, in: log.entries, of: fileURL)
+            markedLines.save(log.marks, notes: log.markNotes, in: log.entries, of: fileURL)
         }
     }
 

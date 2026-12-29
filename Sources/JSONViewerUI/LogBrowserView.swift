@@ -6,12 +6,13 @@ struct LogBrowserView: View {
     @Bindable var log: LogModel
     let savedFilters: SavedFilters
     let isFollowing: Bool
+    var name = ""
     var otherLogs: [DocumentModel] = []
     let onExport: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            LogFilterBar(log: log, savedFilters: savedFilters, otherLogs: otherLogs, onExport: onExport)
+            LogFilterBar(log: log, savedFilters: savedFilters, name: name, otherLogs: otherLogs, onExport: onExport)
             if log.showsTimeline {
                 LogTimelineView(log: log)
             }
@@ -73,6 +74,7 @@ struct LogBrowserView: View {
 struct LogFilterBar: View {
     @Bindable var log: LogModel
     let savedFilters: SavedFilters
+    var name = ""
     var otherLogs: [DocumentModel] = []
     let onExport: () -> Void
     @FocusState private var isKeywordFocused: Bool
@@ -94,6 +96,7 @@ struct LogFilterBar: View {
                 }
                 HStack(spacing: 8) {
                     LogNavigationButtons(log: log)
+                    MarkNotesButton(log: log, name: name)
                     TextField("Keyword", text: $log.keyword)
                         .textFieldStyle(.roundedBorder)
                         .frame(minWidth: 100)
