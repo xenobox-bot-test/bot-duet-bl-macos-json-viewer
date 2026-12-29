@@ -34,6 +34,12 @@ final class Comparison {
 
     private(set) var hiddenKinds: Set<JSONChange.Kind> = []
     private(set) var listRevision = 0
+    var ignoredKeys: [String] = [] {
+        didSet {
+            guard ignoredKeys != oldValue else { return }
+            updateVisibleChanges()
+        }
+    }
     var filterText = "" {
         didSet {
             guard filterText != oldValue else { return }
@@ -86,11 +92,14 @@ final class Comparison {
         filterTask?.cancel()
         let diff = diff
         let hiddenKinds = hiddenKinds
+        let ignoredKeys = Set(ignoredKeys)
         let query = filterText
         filterTask = Task { [weak self] in
             if delay > .zero { try? await Task.sleep(for: delay) }
             guard !Task.isCancelled else { return }
-            let changes = await Task.detached { diff.changes(hiding: hiddenKinds, containing: query) }.value
+            let changes = await Task.detached {
+                diff.changes(hiding: hiddenKinds, ignoring: ignoredKeys, containing: query)
+            }.value
             guard !Task.isCancelled, let self else { return }
             ReplacedContent(changes: visibleChanges).releaseInBackground()
             visibleChanges = changes

@@ -681,8 +681,11 @@ public final class DocumentModel: Identifiable {
             let root = other.root
             return (root, JSONDiff(left: source.root, right: root, matchesByID: matchesByID))
         }.value
+        let ignoredKeys = comparison?.ignoredKeys ?? []
         comparison?.releaseInBackground()
-        comparison = Comparison(title: title, other: root, diff: diff, matchesByID: matchesByID)
+        let newComparison = Comparison(title: title, other: root, diff: diff, matchesByID: matchesByID)
+        newComparison.ignoredKeys = ignoredKeys
+        comparison = newComparison
         isComparisonStale = false
         mode = .diff
         fileError = nil

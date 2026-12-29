@@ -16,6 +16,13 @@ public struct JSONLocation: Hashable, Sendable, CustomStringConvertible {
         JSONLocation(components: components + [component])
     }
 
+    func hasKey(in keys: Set<String>) -> Bool {
+        components.contains { component in
+            guard case .key(let key) = component else { return false }
+            return keys.contains(key)
+        }
+    }
+
     public var description: String {
         components.reduce(into: "$") { result, component in
             switch component {
