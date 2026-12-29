@@ -76,7 +76,7 @@ struct FolderListing: Equatable, Sendable {
         if name.hasSuffix(".gz") { name.removeLast(3) }
         let fileExtension = (name as NSString).pathExtension
         switch ViewerDocument.Format(fileName: name) {
-        case .lines, .csv, .yaml, .toml, .propertyList, .json:
+        case .lines, .csv, .yaml, .toml, .propertyList, .settings, .json:
             return true
         case .text:
             return !fileExtension.isEmpty

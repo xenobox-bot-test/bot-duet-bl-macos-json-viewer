@@ -78,6 +78,18 @@ final class FileLoadingTests: XCTestCase {
         XCTAssertEqual(model.error?.line, 3)
     }
 
+    func testOpensSettingsAsTree() async throws {
+        let model = DocumentModel()
+        await model.open(try temporaryFile("app.ini", "[db]\nhost = localhost\n"))
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.mode, .tree)
+        XCTAssertEqual(model.jsonValue?["db"]?["host"], .string("localhost"))
+        XCTAssertFalse(model.canShowInRaw)
+        model.text = "[db]\nhost = remote\n"
+        await model.waitForParse()
+        XCTAssertEqual(model.jsonValue?["db"]?["host"], .string("remote"))
+    }
+
     func testOpensBinaryPropertyList() async throws {
         let content: [String: Any] = ["CFBundleName": "Viewer", "Count": 3, "On": true, "List": ["a", 1.5]]
         let data = try PropertyListSerialization.data(fromPropertyList: content, format: .binary, options: 0)
