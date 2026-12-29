@@ -124,6 +124,27 @@ final class DiffTableTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 0)
     }
 
+    func testIgnoresAKeyEverywhere() async throws {
+        let model = DocumentModel(text: #"{"at":1,"items":[{"id":1,"at":2,"meta":{"at":{"a":1}}}],"count":1}"#)
+        let other = #"{"at":5,"items":[{"id":1,"at":6,"meta":{"at":{"a":2}}}],"count":2}"#
+        await model.compare(withPasted: other)
+        let comparison = try XCTUnwrap(model.comparison)
+        XCTAssertEqual(comparison.visibleChanges.map(\.key), ["at", "at", "a", "count"])
+        comparison.ignoredKeys = ["at"]
+        await comparison.waitForFilter()
+        XCTAssertEqual(comparison.visibleChanges.map(\.location.description), ["$.count"])
+        let table = try showTable(model)
+        XCTAssertEqual(rows(table).map { $0[1] }, ["$.count"])
+        await model.compare(withPasted: other)
+        let next = try XCTUnwrap(model.comparison)
+        XCTAssertFalse(next === comparison)
+        await next.waitForFilter()
+        XCTAssertEqual(next.visibleChanges.count, 1)
+        next.ignoredKeys = []
+        await next.waitForFilter()
+        XCTAssertEqual(next.visibleChanges.count, 4)
+    }
+
     func testKeepsFilterWhenTheDocumentIsEdited() async throws {
         let model = try await comparedModel()
         let comparison = try XCTUnwrap(model.comparison)
@@ -147,13 +168,15 @@ final class DiffTableTests: XCTestCase {
         RightClick(at: try EventPump.screenPoint(screenPlace)).start()
         EventPump.run(for: 4) { !menu.items.isEmpty }
         EventPump.run(for: 1)
-        XCTAssertEqual(menu.items.map(\.title), ["Copy Path", "Copy Before", "", "Use This Change", "", "Show in Tree"])
-        guard menu.items.count == 6 else { return }
+        XCTAssertEqual(menu.items.map(\.title), ["Copy Path", "Copy Before", "", "Use This Change", "", "Ignore the Key gone Everywhere", "", "Show in Tree"])
+        guard menu.items.count == 8 else { return }
         menu.performActionForItem(at: 0)
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), "$.gone")
         menu.performActionForItem(at: 1)
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), "[\n  1\n]")
         menu.performActionForItem(at: 5)
+        XCTAssertEqual(model.comparison?.ignoredKeys, ["gone"])
+        menu.performActionForItem(at: 7)
         XCTAssertEqual(model.mode, .tree)
         XCTAssertEqual(model.tree?.selectedLocation?.description, "$.gone")
     }

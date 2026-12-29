@@ -42,8 +42,14 @@ public struct JSONDiff: Hashable, Sendable {
         counts[kind, default: 0]
     }
 
-    public func changes(hiding kinds: Set<JSONChange.Kind>, containing query: String = "") -> [JSONChange] {
-        let shown = kinds.isEmpty ? changes : changes.filter { !kinds.contains($0.kind) }
+    public func changes(
+        hiding kinds: Set<JSONChange.Kind>,
+        ignoring keys: Set<String> = [],
+        containing query: String = ""
+    ) -> [JSONChange] {
+        let shown = kinds.isEmpty && keys.isEmpty ? changes : changes.filter { change in
+            !kinds.contains(change.kind) && (keys.isEmpty || !change.location.hasKey(in: keys))
+        }
         guard !query.isEmpty else { return shown }
         let matcher = KeywordMatcher(query)
         return shown.filter { change in

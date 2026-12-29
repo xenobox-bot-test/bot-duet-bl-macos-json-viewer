@@ -59,6 +59,7 @@ struct DiffView: View {
             }
             .controlSize(.small)
             .padding(8)
+            if !comparison.ignoredKeys.isEmpty { IgnoredKeysBar(comparison: comparison) }
             Divider()
             if comparison.diff.changes.isEmpty {
                 ContentUnavailableView("No differences", systemImage: "equal.circle")
@@ -246,6 +247,13 @@ struct DiffTableView: NSViewRepresentable {
                 item.target = self
                 item.representedObject = change
             }
+            if let key = change.key {
+                menu.addItem(.separator())
+                let title = localized("Ignore the Key \(String(key.prefix(40))) Everywhere")
+                let item = menu.addItem(withTitle: title, action: #selector(ignoreKey), keyEquivalent: "")
+                item.target = self
+                item.representedObject = key
+            }
             guard onShowInTree != nil, let location = change.leftLocation else { return }
             menu.addItem(.separator())
             let item = menu.addItem(withTitle: localized("Show in Tree"), action: #selector(showInTree), keyEquivalent: "")
@@ -256,6 +264,11 @@ struct DiffTableView: NSViewRepresentable {
         @objc func showClickedChangeInTree() {
             guard let tableView, let location = change(at: tableView.clickedRow)?.leftLocation else { return }
             onShowInTree?(location)
+        }
+
+        @objc private func ignoreKey(_ item: NSMenuItem) {
+            guard let key = item.representedObject as? String, !comparison.ignoredKeys.contains(key) else { return }
+            comparison.ignoredKeys.append(key)
         }
 
         @objc private func useChange(_ item: NSMenuItem) {

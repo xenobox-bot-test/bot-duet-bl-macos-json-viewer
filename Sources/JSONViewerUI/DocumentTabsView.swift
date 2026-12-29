@@ -42,6 +42,7 @@ public struct DocumentTabsView: View {
         .modifier(CommandAlert(tabs: tabs))
         .onAppear { OpenTextService.shared.open(in: tabs) }
         .modifier(TabSearchSheet(tabs: tabs))
+        .modifier(QuickOpenSheet(tabs: tabs))
         .modifier(ShortcutHelpSheet(tabs: tabs))
         .modifier(UnseenErrorWatch(tabs: tabs))
     }
@@ -131,6 +132,9 @@ public struct TabCommands: Commands {
             }
             .keyboardShortcut("o", modifiers: [.command, .option])
             .disabled(tabs == nil)
+            Button("Open Quickly…") { tabs?.quickOpen.isShown = true }
+                .keyboardShortcut("p", modifiers: .command)
+                .disabled(tabs == nil)
             Button("Run Command…") { tabs?.isAskingForCommand = true }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(tabs == nil)
