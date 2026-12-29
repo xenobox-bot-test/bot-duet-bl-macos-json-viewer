@@ -126,7 +126,7 @@ public struct NDJSONParser: Sendable {
             return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .json(value))
         } catch let error as JSONParseError {
             let fields = LogfmtParser.value(in: line) ?? AccessLogLine.value(in: line)
-                ?? prefixedFields(in: line) ?? trailingFields(in: line)
+                ?? SyslogLine.value(in: line, parser: parser) ?? prefixedFields(in: line) ?? trailingFields(in: line)
             if let fields {
                 return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .fields(fields))
             }
