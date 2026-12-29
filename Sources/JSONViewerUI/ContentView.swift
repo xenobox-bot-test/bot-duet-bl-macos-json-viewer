@@ -301,7 +301,7 @@ public struct ContentView: View {
         case .raw:
             wrapToggle(for: model.text)
             GoToLineButton(request: $lineRequest)
-            FindTextButtons(request: $findRequest)
+            FindTextButtons(request: $findRequest, canReplace: true)
         case .diff:
             CompareMenu(model: model, tabs: tabs) { isChoosingComparison = true }
                 .disabled(!model.hasDocument)

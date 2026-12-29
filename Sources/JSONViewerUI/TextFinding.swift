@@ -13,6 +13,7 @@ struct FindRequest: Equatable {
 
 struct FindTextButtons: View {
     @Binding var request: FindRequest
+    var canReplace = false
 
     var body: some View {
         Button("Find", systemImage: "magnifyingglass") { request.ask(for: .showFindInterface) }
@@ -25,6 +26,10 @@ struct FindTextButtons: View {
                         .keyboardShortcut("g", modifiers: .command)
                     Button("Find Previous") { request.ask(for: .previousMatch) }
                         .keyboardShortcut("g", modifiers: [.command, .shift])
+                    if canReplace {
+                        Button("Find and Replace") { request.ask(for: .showReplaceInterface) }
+                            .keyboardShortcut("f", modifiers: [.command, .option])
+                    }
                 }
                 .opacity(0)
                 .accessibilityHidden(true)

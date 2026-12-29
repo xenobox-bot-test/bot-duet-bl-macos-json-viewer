@@ -34,6 +34,7 @@ struct ShortcutGroup: Identifiable {
             ]),
             ShortcutGroup(title: localized("Finding"), entries: [
                 Entry(keys: "⌘F", action: localized("Find in this view")),
+                Entry(keys: "⌥⌘F", action: localized("Find and replace in Raw")),
                 Entry(keys: "⌘G  ⇧⌘G", action: localized("Next match, previous match")),
                 Entry(keys: "⇧⌘F", action: localized("Find in all tabs")),
                 Entry(keys: "⌘E", action: localized("Go to the mistake in the text"))

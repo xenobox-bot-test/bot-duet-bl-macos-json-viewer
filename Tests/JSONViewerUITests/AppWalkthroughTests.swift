@@ -78,6 +78,7 @@ final class AppWalkthroughTests: XCTestCase {
         let end = process.isRunning ? "running" : "ended with \(process.terminationReason.rawValue) \(process.terminationStatus)"
         print("[walkthrough] app is \(end)")
         print("[walkthrough] no \(name) in:\n\(app.outline(of: app.application))")
+        if app.windowTitles.isEmpty { MacState.report() }
         throw Missing(name: name)
     }
 

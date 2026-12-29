@@ -486,7 +486,9 @@ struct CodeTextView: NSViewRepresentable {
             RunLoop.main.perform(inModes: [.common]) { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self, let textView = self.textView else { return }
-                    if request.action == .showFindInterface { textView.window?.makeFirstResponder(textView) }
+                    if [.showFindInterface, .showReplaceInterface].contains(request.action) {
+                        textView.window?.makeFirstResponder(textView)
+                    }
                     self.performFinderAction(request.action, in: textView)
                 }
             }

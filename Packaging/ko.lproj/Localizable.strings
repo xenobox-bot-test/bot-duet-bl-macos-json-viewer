@@ -134,6 +134,7 @@
 "Copy Line" = "줄 복사";
 "Copy Message" = "메시지 복사";
 "Copy Path" = "경로 복사";
+"Copy Request as curl" = "요청을 curl 명령으로 복사";
 "Copy Results" = "결과 복사";
 "Copy Row as CSV" = "행을 CSV로 복사";
 "Copy Rows" = "행 복사";
@@ -205,6 +206,8 @@
 "Find" = "찾기";
 "Find Next" = "다음 찾기";
 "Find Previous" = "이전 찾기";
+"Find and Replace" = "찾아 바꾸기";
+"Find and replace in Raw" = "Raw에서 찾아 바꾸기";
 "Find in All Tabs…" = "모든 탭에서 찾기…";
 "Find in all tabs" = "모든 탭에서 찾기";
 "Find in every tab and every file of the folder" = "모든 탭과 폴더의 모든 파일에서 찾기";

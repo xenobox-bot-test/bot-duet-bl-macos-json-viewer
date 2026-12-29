@@ -200,6 +200,9 @@ struct TreeTableView: NSViewRepresentable {
             if model.reference(at: row.id) != nil {
                 addItem(localized("Go to Reference"), #selector(goToReference), for: row, to: menu)
             }
+            if model.request(around: row.id) != nil {
+                addItem(localized("Copy Request as curl"), #selector(copyRequest), for: row, to: menu)
+            }
             if row.isExpandable {
                 addTypeMenu(for: row, to: menu)
                 addItem(localized("Copy as YAML"), #selector(copyYAML), for: row, to: menu)
@@ -351,6 +354,11 @@ struct TreeTableView: NSViewRepresentable {
                 addItem(language.rawValue, #selector(copyType), for: row, to: languages)
             }
             menu.addItem(withTitle: localized("Copy as Type"), action: nil, keyEquivalent: "").submenu = languages
+        }
+
+        @objc private func copyRequest(_ item: NSMenuItem) {
+            guard let path = path(of: item), let request = model.request(around: path) else { return }
+            copy(request.curl)
         }
 
         @objc private func copyYAML(_ item: NSMenuItem) {
