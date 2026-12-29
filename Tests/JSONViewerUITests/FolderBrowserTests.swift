@@ -92,7 +92,7 @@ final class FolderBrowserTests: XCTestCase {
         )
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        window.contentView = NSHostingView(rootView: DocumentTabsView(tabs: tabs).frame(minWidth: 640, minHeight: 420))
+        window.contentView = NSHostingView(rootView: DocumentTabsView(tabs: tabs).modifier(SmallestWindowSize(tabs: tabs)))
         window.orderFrontRegardless()
         EventPump.run(for: 0.3)
         let content = try XCTUnwrap(window.contentView)
@@ -102,5 +102,7 @@ final class FolderBrowserTests: XCTestCase {
         EventPump.run(for: 0.5)
         print("[measured] window with a folder is \(content.frame.width) points wide")
         XCTAssertGreaterThanOrEqual(content.frame.width, 640 + FolderSidebar.width)
+        let screen = try XCTUnwrap(window.screen).visibleFrame
+        XCTAssertLessThanOrEqual(window.frame.maxX, max(screen.maxX, window.frame.width))
     }
 }

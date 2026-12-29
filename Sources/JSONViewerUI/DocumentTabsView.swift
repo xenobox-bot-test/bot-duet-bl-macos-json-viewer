@@ -2,8 +2,6 @@ import AppKit
 import SwiftUI
 
 public struct DocumentTabsView: View {
-    private static let narrowestContent: CGFloat = 640
-
     private let tabs: DocumentTabs
     private let savedFilters: SavedFilters?
     private let textSize: TextSize
@@ -28,7 +26,7 @@ public struct DocumentTabsView: View {
                 ContentView(model: tabs.selected, savedFilters: savedFilters, tabs: tabs)
                     .id(ObjectIdentifier(tabs.selected))
             }
-            .frame(minWidth: tabs.folder.url == nil ? nil : Self.narrowestContent)
+            .frame(minWidth: tabs.folder.url == nil ? nil : SmallestWindowSize.documentWidth)
         }
         .environment(\.textSize, textSize.points)
         .background {
