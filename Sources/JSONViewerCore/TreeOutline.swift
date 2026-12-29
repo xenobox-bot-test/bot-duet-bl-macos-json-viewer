@@ -370,7 +370,7 @@ extension JSONValue {
         }
     }
 
-    var rowText: String {
+    public var rowText: String {
         switch self {
         case .null:
             return "null"

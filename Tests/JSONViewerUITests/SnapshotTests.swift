@@ -68,6 +68,17 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, model.tree?.outline.rows.count)
     }
 
+    func testRendersPinnedValues() throws {
+        let model = DocumentModel(text: #"{"jobs":{"left":2,"names":["a","b"]},"state":"on"}"#)
+        let root = try XCTUnwrap(model.tree?.outline.root)
+        for path in [[0, 0], [1]] as [TreePath] {
+            model.pinnedValues.toggle(try XCTUnwrap(model.tree?.outline.location(of: path)), in: root)
+        }
+        model.pinnedValues.read(try JSONParser().parse(#"{"jobs":{"left":1}}"#))
+        let view = try render(ContentView(model: model), name: "pinned-values")
+        XCTAssertNotNil(descendant(NSTableView.self, of: view))
+    }
+
     func testRendersFormattedText() async throws {
         let model = DocumentModel(text: sample)
         model.mode = .formatted

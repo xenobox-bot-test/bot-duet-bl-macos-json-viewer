@@ -307,6 +307,8 @@
 "Opening %@" = "%@ 여는 중";
 "Overwrite" = "덮어쓰기";
 "Path" = "경로";
+"Pin Value" = "값 고정하기";
+"Pinned values" = "고정한 값";
 "Previous Error" = "이전 오류";
 "Previous Mark" = "이전 표시";
 "Previous Match" = "이전 결과";
@@ -425,6 +427,8 @@
 "Unexpected end of input" = "글이 중간에 끝났습니다";
 "Unix time" = "유닉스 시각";
 "Unmark Line" = "줄 표시 지우기";
+"Unpin" = "고정 풀기";
+"Unpin Value" = "값 고정 풀기";
 "Unterminated string" = "따옴표가 닫히지 않았습니다";
 "Until 10:10" = "10:10까지";
 "Untitled" = "제목 없음";
@@ -461,6 +465,7 @@
 "most often %@ (%@ times)" = "가장 많은 값 %@ (%@번)";
 "needs the key \"%@\"" = "\"%@\" 키가 있어야 합니다";
 "needs the key \"%@\" because it has \"%@\"" = "\"%2$@\" 키가 있으면 \"%1$@\" 키도 있어야 합니다";
+"nothing" = "없음";
 "p95 %@" = "p95 %@";
 "should be %@" = "다음 값이어야 합니다: %@";
 "should be %@, not %@" = "%@이어야 하는데 %@입니다";

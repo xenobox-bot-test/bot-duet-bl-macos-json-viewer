@@ -360,7 +360,13 @@ public struct ContentView: View {
         } else if model.mode == .table, let table = model.table {
             ArrayTablePane(model: table, onShowInTree: model.showInTree, onExport: chooseTableExportFile)
         } else if let tree = model.tree {
-            TreeView(model: tree, actions: treeActions)
+            VStack(spacing: 0) {
+                if !model.pinnedValues.items.isEmpty {
+                    PinnedValuesBar(pins: model.pinnedValues, onShow: model.showInTree(at:))
+                    Divider()
+                }
+                TreeView(model: tree, actions: treeActions, pins: model.pinnedValues)
+            }
         } else if let error = model.error {
             ParseErrorView(error: error, text: model.text, onReveal: model.revealError)
         } else {

@@ -143,6 +143,7 @@ public final class DocumentModel: Identifiable {
     @ObservationIgnored private var autoReloadTask: Task<Void, Never>?
     private(set) var duplicateKeys: [TreePath] = []
     private(set) var schemaChecking: SchemaChecking?
+    let pinnedValues = PinnedValues()
     @ObservationIgnored private var duplicateTask: Task<Void, Never>?
     public private(set) var tree: TreeModel?
     public private(set) var log: LogModel?
@@ -1035,6 +1036,11 @@ public final class DocumentModel: Identifiable {
         hasComments = content.hasComments
         findDuplicateKeys()
         schemaChecking?.check(jsonValue)
+        if !keepsTree {
+            pinnedValues.removeAll()
+        } else if let jsonValue {
+            pinnedValues.read(jsonValue)
+        }
         tree = content.outline.map(TreeModel.init(outline:))
         if let state { tree?.restore(state) }
         treeState = tree == nil ? state : nil

@@ -102,10 +102,10 @@ final class TreeTableTests: XCTestCase {
         NSApp.activate(ignoringOtherApps: true)
         EventPump.run(for: 0.3)
         let menu = try XCTUnwrap(table.menu)
-        let types = ["Copy as Type", "Copy as YAML", ""]
+        let types = ["Copy as Type", "Copy as YAML"]
         let titlesByRow = [
-            (0, ["Copy Value", "Copy Path"] + types + ["Add Item…", "Show in Raw"]),
-            (2, ["Copy Value", "Copy Key", "Copy Path"] + types + ["Add Item…", "Rename Key…", "Delete", "Show in Raw"])
+            (0, ["Copy Value", "Copy Path"] + types + ["", "Add Item…", "Show in Raw"]),
+            (2, ["Copy Value", "Copy Key", "Copy Path"] + types + ["Pin Value", "", "Add Item…", "Rename Key…", "Delete", "Show in Raw"])
         ]
         for (row, titles) in titlesByRow {
             let opened = expectation(forNotification: NSMenu.didBeginTrackingNotification, object: menu)

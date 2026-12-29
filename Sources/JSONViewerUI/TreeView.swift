@@ -5,6 +5,7 @@ import SwiftUI
 struct TreeView: View {
     let model: TreeModel
     var actions: TreeActions?
+    var pins: PinnedValues?
     var onFilter: ((String) -> Void)?
 
     var body: some View {
@@ -16,6 +17,7 @@ struct TreeView: View {
                 matches: model.matches,
                 currentMatch: model.currentMatch,
                 actions: actions,
+                pins: pins,
                 onFilter: onFilter
             )
             if let decoded = model.selectedValue.flatMap({ DecodedValue($0) }) {
@@ -33,6 +35,7 @@ struct TreeTableView: NSViewRepresentable {
     let matches: [TreePath]
     let currentMatch: Int?
     let actions: TreeActions?
+    let pins: PinnedValues?
     let onFilter: ((String) -> Void)?
 
     func makeCoordinator() -> Coordinator {
@@ -83,6 +86,7 @@ struct TreeTableView: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.resizeText(to: context.environment.textSize)
         context.coordinator.actions = actions
+        context.coordinator.pins = pins
         context.coordinator.onFilter = onFilter
         context.coordinator.openText = context.environment.openText
         context.coordinator.display(model)
@@ -127,6 +131,7 @@ struct TreeTableView: NSViewRepresentable {
         weak var tableView: NSTableView?
         var textSize = TextSize.standard
         var actions: TreeActions?
+        weak var pins: PinnedValues?
         var onFilter: ((String) -> Void)?
         var openText: OpenTextAction?
         private var model: TreeModel
@@ -200,6 +205,10 @@ struct TreeTableView: NSViewRepresentable {
             if openText != nil, row.isContainer, !row.id.isEmpty || onFilter != nil {
                 addItem(localized("Open in New Tab"), #selector(openInNewTab), for: row, to: menu)
             }
+            if let pins, !row.id.isEmpty, let location = model.outline.location(of: row.id) {
+                let title = pins.contains(location) ? localized("Unpin Value") : localized("Pin Value")
+                addItem(title, #selector(togglePin), for: row, to: menu)
+            }
             if onFilter != nil, model.condition(at: row.id, isEqual: true) != nil {
                 menu.addItem(.separator())
                 addItem(localized("Show Only Lines With This Value"), #selector(showLinesWithValue), for: row, to: menu)
@@ -220,6 +229,11 @@ struct TreeTableView: NSViewRepresentable {
                 addItem(localized("Delete"), #selector(removeItem), for: row, to: menu)
             }
             addItem(localized("Show in Raw"), #selector(showInRaw), for: row, to: menu)
+        }
+
+        @objc private func togglePin(_ item: NSMenuItem) {
+            guard let location = path(of: item).flatMap({ model.outline.location(of: $0) }) else { return }
+            pins?.toggle(location, in: model.outline.root)
         }
 
         @objc private func showLinesWithValue(_ item: NSMenuItem) {
