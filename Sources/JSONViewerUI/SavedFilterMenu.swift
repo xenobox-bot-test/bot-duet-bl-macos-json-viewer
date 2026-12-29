@@ -27,6 +27,8 @@ struct SavedFilterItems: View {
             }
         }
         Divider()
+        Button("Color the Keyword Instead", action: log.highlightKeyword)
+            .disabled(log.keyword.isEmpty)
         Menu("Lines Around Matches") {
             ForEach(Self.nearbyLineCounts, id: \.self) { count in
                 Toggle(count == 0 ? localized("None") : "\(count)", isOn: Binding(

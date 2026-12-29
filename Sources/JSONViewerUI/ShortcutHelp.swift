@@ -50,6 +50,7 @@ struct ShortcutGroup: Identifiable {
             ShortcutGroup(title: localized("Logs"), entries: [
                 Entry(keys: "⌥⌘↓  ⌥⌘↑", action: localized("Next error, previous error")),
                 Entry(keys: "⇧⌘L", action: localized("Show the selected line in the full log")),
+                Entry(keys: "⇧⌘K", action: localized("Color the keyword and show all lines")),
                 Entry(keys: "⌘D", action: localized("Mark the selected line")),
                 Entry(keys: "⌘]  ⌘[", action: localized("Next mark, previous mark")),
                 Entry(keys: "⇧⌘S", action: localized("Save the lines or rows shown"))

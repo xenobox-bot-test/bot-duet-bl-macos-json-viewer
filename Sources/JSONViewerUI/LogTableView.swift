@@ -10,6 +10,7 @@ struct LogTableView: NSViewRepresentable {
     let columns: [LogField]
     let showsGaps: Bool
     let showsLocalTimes: Bool
+    let highlights: [LogHighlight]
     let marks: Set<LogEntry.ID>
     let revealRequest: Int
     let isFollowing: Bool
@@ -123,6 +124,7 @@ struct LogTableView: NSViewRepresentable {
         private var displayedRevision = -1
         private var displayedRows = 0
         private var displayedLocalTimes = false
+        private var highlights = HighlightMatchers()
         private var displayedMarks: Set<LogEntry.ID>
         private var displayedRevealRequest: Int
         private var isUpdating = false
@@ -151,7 +153,10 @@ struct LogTableView: NSViewRepresentable {
             let changedGapColumn = show(.gap, log.showsGaps, after: .time, in: tableView)
             let changedTimes = log.showsLocalTimes != displayedLocalTimes
             displayedLocalTimes = log.showsLocalTimes
-            if needsReload || changedColumns || changedFileColumn || changedGapColumn || changedTimes {
+            let changedHighlights = log.highlights != highlights.highlights
+            if changedHighlights { highlights = HighlightMatchers(log.highlights) }
+            let changedCells = changedTimes || changedHighlights
+            if needsReload || changedColumns || changedFileColumn || changedGapColumn || changedCells {
                 tableView.reloadData()
             } else if !isCurrent, let changedRow = log.changedRow {
                 let replaced = changedRow..<max(changedRow, min(displayedRows, rows))
@@ -419,7 +424,7 @@ struct LogTableView: NSViewRepresentable {
             let color = log.isNearbyLine(entry.id) ? NSColor.secondaryLabelColor : .labelColor
             let font = NSFont.monospacedSystemFont(ofSize: textSize, weight: .regular)
             let shown = String(text.prefix(Self.maximumMessageLength))
-            return HighlightedText.attributed(keyword.segments(of: shown), font: font, color: color)
+            return highlights.apply(to: HighlightedText.attributed(keyword.segments(of: shown), font: font, color: color))
         }
 
         private func styled(_ text: String, _ font: NSFont, _ color: NSColor) -> NSAttributedString {

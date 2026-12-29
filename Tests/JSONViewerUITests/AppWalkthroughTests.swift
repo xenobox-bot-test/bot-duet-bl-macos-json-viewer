@@ -98,6 +98,18 @@ final class AppWalkthroughTests: XCTestCase {
         EventPump.run(for: 0.4)
     }
 
+    private func choose(_ title: String, in menuName: String) throws {
+        let menu = try find([kAXMenuButtonRole, kAXPopUpButtonRole], menuName)
+        _ = app.press(menu)
+        var item: AXUIElement?
+        try wait("\(title) in the menu \(menuName)") {
+            item = app.element([kAXMenuItemRole], named: title, in: menu)
+            return item != nil
+        }
+        _ = app.press(try XCTUnwrap(item))
+        EventPump.run(for: 0.4)
+    }
+
     private func openLogFromEmptyWindow() throws {
         try press([kAXButtonRole, "AXLink"], "server.log")
         try wait("window of server.log") { app.windowTitles.contains("server.log") }
@@ -116,7 +128,7 @@ final class AppWalkthroughTests: XCTestCase {
         let worker = folder.appendingPathComponent("worker.log")
         try Data("20:00:02 WARN slow job\n".utf8).write(to: worker)
         try openLogFromEmptyWindow()
-        try press([kAXButtonRole], "Merge With…")
+        try choose("Merge With…", in: "Merge Logs")
         _ = try find([kAXButtonRole], "Cancel")
         goTo(worker)
         Keyboard.press(Keyboard.returnKey)
@@ -189,14 +201,7 @@ final class AppWalkthroughTests: XCTestCase {
         try press([kAXMenuItemRole], "access.log")
         try wait("window of access.log") { app.windowTitles.contains("access.log") }
         try press([kAXRadioButtonRole], "Diff")
-        let menu = try find([kAXMenuButtonRole, kAXPopUpButtonRole], "Compare With")
-        _ = app.press(menu)
-        var item: AXUIElement?
-        try wait("server.log in the menu") {
-            item = app.element([kAXMenuItemRole], named: "server.log", in: menu)
-            return item != nil
-        }
-        _ = app.press(try XCTUnwrap(item))
+        try choose("server.log", in: "Compare With")
         _ = try find([kAXStaticTextRole], "Compared with server.log")
     }
 
