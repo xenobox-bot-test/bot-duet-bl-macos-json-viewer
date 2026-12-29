@@ -37,6 +37,7 @@ struct SavedFilterItems: View {
                 ))
             }
         }
+        Toggle("Fold Stack Traces", isOn: Binding(get: { log.foldsTraces }, set: { log.foldsTraces = $0 }))
     }
 }
 

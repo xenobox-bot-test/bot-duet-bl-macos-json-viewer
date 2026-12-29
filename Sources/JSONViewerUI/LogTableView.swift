@@ -289,7 +289,7 @@ struct LogTableView: NSViewRepresentable {
         }
 
         private func copyLines(_ rows: IndexSet) {
-            let export = LogExport(entries: rows.compactMap(entry(at:)))
+            let export = LogExport(entries: rows.compactMap(entry(at:)).flatMap { [$0] + log.traceLines(foldedInto: $0) })
             copyTask?.cancel()
             guard rows.count > Self.immediateCopyLimit else {
                 if !rows.isEmpty { Clipboard.copy(export.text) }
@@ -416,7 +416,14 @@ struct LogTableView: NSViewRepresentable {
                     (gap?.seconds ?? 0) >= Self.longGapSeconds ? .systemOrange : .secondaryLabelColor
                 )
             case .message:
-                return highlighted(entry.message, in: entry)
+                let message = highlighted(entry.message, in: entry)
+                let count = log.traceLines(foldedInto: entry).count
+                guard count > 0 else { return message }
+                let text = NSMutableAttributedString(attributedString: styled(
+                    "+\(count)  ", .monospacedDigitSystemFont(ofSize: textSize - 2, weight: .semibold), .secondaryLabelColor
+                ))
+                text.append(message)
+                return text
             }
         }
 

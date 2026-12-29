@@ -38,6 +38,7 @@ public struct ContentView: View {
                 CommandBanner(model: model, run: run)
                 Divider()
             }
+            RecordingBannerRow(model: model)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
