@@ -112,6 +112,11 @@ private struct FolderFileRow: View {
                 Task { await selected.compare(with: file.url) }
             }
             .disabled(isShown || !tabs.selected.hasDocument)
+            Button("Merge Into the Shown Log") {
+                let selected = tabs.selected
+                Task { await selected.merge(with: file.url) }
+            }
+            .disabled(isShown || tabs.selected.log == nil)
             Divider()
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
             Button("Copy File Path") { Clipboard.copy(file.url.path) }

@@ -267,6 +267,7 @@
 "Mark or Unmark Line" = "줄 표시 켜기/끄기";
 "Mark the selected line" = "고른 줄에 표시하기";
 "Match Items by ID" = "ID로 짝짓기";
+"Merge Into the Shown Log" = "보고 있는 로그에 합치기";
 "Merge Logs" = "로그 합치기";
 "Merge With…" = "다른 로그와 합치기…";
 "Message" = "메시지";
