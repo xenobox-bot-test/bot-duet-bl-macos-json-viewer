@@ -8,6 +8,7 @@ struct TableState: Sendable {
     let filterText: String
     let conditions: [JSONTable.Condition]
     let hiddenColumns: Set<JSONTable.Column>
+    let scrollOrigin: CGPoint?
 }
 
 @MainActor
@@ -38,6 +39,7 @@ final class TableModel {
     @ObservationIgnored private let root: JSONValue
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var pendingState: TableState?
+    @ObservationIgnored var scrollOrigin: CGPoint?
 
     init(root: JSONValue, state: TableState? = nil) {
         self.root = root
@@ -129,7 +131,8 @@ final class TableModel {
             sorting: sorting,
             filterText: filterText,
             conditions: conditions,
-            hiddenColumns: hiddenColumns
+            hiddenColumns: hiddenColumns,
+            scrollOrigin: scrollOrigin
         )
     }
 
@@ -160,6 +163,7 @@ final class TableModel {
         }.value
         guard !Task.isCancelled else { return }
         pendingState = nil
+        scrollOrigin = state?.scrollOrigin
         self.table = table
         self.sorting = sorting
         self.conditions = conditions
@@ -222,6 +226,12 @@ final class TableModel {
     func path(ofRow row: Int) -> TreePath? {
         guard let source, let element = element(at: row) else { return nil }
         return source.path + [element]
+    }
+
+    func path(ofRow row: Int, column: JSONTable.Column) -> TreePath? {
+        guard let path = path(ofRow: row), let element = element(at: row).flatMap({ table?.elements[$0] }),
+              let inner = JSONLocation(components: column.path.map { .key($0) }).path(in: element) else { return nil }
+        return path + inner
     }
 
     func waitForTable() async {

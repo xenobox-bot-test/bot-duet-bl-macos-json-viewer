@@ -112,6 +112,34 @@ final class LogGroupTests: XCTestCase {
         XCTAssertEqual(log.groups.map(\.pattern.text), ["WARN slow #"])
     }
 
+    func testHidesLinesThatAreAlsoInAnotherLog() async throws {
+        let log = try XCTUnwrap(DocumentModel(text: text).log)
+        let other = try XCTUnwrap(DocumentModel(text: """
+        19:00:01 INFO ready
+        19:00:05 ERROR order 7 failed
+        \tat com.example.Orders
+        19:00:06 WARN slow
+
+        """).log)
+        await log.hideLines(alsoIn: other.entries, named: "old.log")
+        await log.waitForFilter()
+        XCTAssertTrue(log.isFiltering)
+        XCTAssertEqual(log.visibleEntries.map(\.id), [4])
+        let added = LogEntry.entries(from: NDJSONParser().parse(Data("20:00:05 INFO ready\n20:00:06 WARN new\n".utf8), firstLine: 5))
+        log.replaceEntries(from: 5, with: added)
+        XCTAssertEqual(log.visibleEntries.map(\.id), [4, 6])
+        await log.showInFullLog(4)
+        XCTAssertNil(log.baseline)
+        XCTAssertEqual(log.visibleEntries.count, 6)
+        log.returnToFilter()
+        await log.waitForFilter()
+        XCTAssertEqual(log.baseline?.name, "old.log")
+        XCTAssertEqual(log.visibleEntries.map(\.id), [4, 6])
+        log.clearFilter()
+        await log.waitForFilter()
+        XCTAssertEqual(log.visibleEntries.count, 6)
+    }
+
     func testHidesLinesAndShowsThemAgain() async throws {
         let model = DocumentModel(text: text)
         let log = try XCTUnwrap(model.log)

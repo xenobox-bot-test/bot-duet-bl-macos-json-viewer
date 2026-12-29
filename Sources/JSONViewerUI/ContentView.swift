@@ -117,6 +117,11 @@ public struct ContentView: View {
         )
     }
 
+    private var editTableValue: ((TreePath) -> Void)? {
+        guard let actions = treeActions else { return nil }
+        return { actions.edit($0, .value) }
+    }
+
     private var showDifferenceInTree: ((JSONLocation) -> Void)? {
         guard model.tree != nil else { return nil }
         return { model.showInTree(at: $0) }
@@ -356,10 +361,16 @@ public struct ContentView: View {
                 log: log,
                 savedFilters: savedFilters,
                 isFollowing: model.isFollowing,
+                otherLogs: tabs?.comparable(with: model).filter { $0.log != nil } ?? [],
                 onExport: chooseLogExportFile
             )
         } else if model.mode == .table, let table = model.table {
-            ArrayTablePane(model: table, onShowInTree: model.showInTree, onExport: chooseTableExportFile)
+            ArrayTablePane(
+                model: table,
+                onShowInTree: model.showInTree,
+                onEdit: editTableValue,
+                onExport: chooseTableExportFile
+            )
         } else if let tree = model.tree {
             VStack(spacing: 0) {
                 if !model.pinnedValues.items.isEmpty {

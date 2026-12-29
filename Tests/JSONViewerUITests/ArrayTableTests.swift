@@ -76,6 +76,33 @@ final class ArrayTableTests: XCTestCase {
         XCTAssertNil(tableModel.columnSummary)
     }
 
+    func testEditsAValueAndStaysAtTheSamePlace() async throws {
+        let items = (0..<300).map { "{\"n\":\($0),\"in\":{\"v\":\"x\($0)\"}}" }.joined(separator: ",")
+        let model = DocumentModel(text: "{\"items\":[\(items)]}")
+        let table = try await show(model)
+        let tableModel = try XCTUnwrap(model.table)
+        table.scrollRowToVisible(250)
+        EventPump.run(for: 0.3)
+        let place = table.visibleRect.minY
+        XCTAssertGreaterThan(place, 1_000)
+        let inner = try XCTUnwrap(tableModel.shownColumns.last)
+        XCTAssertEqual(inner.name, "in.v")
+        let path = try XCTUnwrap(tableModel.path(ofRow: 250, column: inner))
+        XCTAssertEqual(path, [0, 250, 1, 0])
+        let found = await model.draft(at: path)
+        var draft = try XCTUnwrap(found)
+        XCTAssertEqual(draft.source, "\"x250\"")
+        draft.source = "new"
+        await model.apply(draft, undoManager: nil)
+        await model.waitForParse()
+        await model.table?.waitForTable()
+        EventPump.run(for: 0.5)
+        XCTAssertFalse(model.table === tableModel)
+        let shown = try XCTUnwrap(self.table(in: window?.contentView))
+        XCTAssertEqual(column(2, of: shown)[249...251], ["x249", "new", "x251"])
+        XCTAssertEqual(shown.visibleRect.minY, place, accuracy: 1)
+    }
+
     func testFiltersRowsAndKeepsTheirOrder() async throws {
         let model = DocumentModel(text: #"[{"n":"b1"},{"n":"a"},{"n":"b3"},{"n":"b2"}]"#)
         let table = try await show(model)

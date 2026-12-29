@@ -6,11 +6,12 @@ struct LogBrowserView: View {
     @Bindable var log: LogModel
     let savedFilters: SavedFilters
     let isFollowing: Bool
+    var otherLogs: [DocumentModel] = []
     let onExport: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            LogFilterBar(log: log, savedFilters: savedFilters, onExport: onExport)
+            LogFilterBar(log: log, savedFilters: savedFilters, otherLogs: otherLogs, onExport: onExport)
             if log.showsTimeline {
                 LogTimelineView(log: log)
             }
@@ -72,6 +73,7 @@ struct LogBrowserView: View {
 struct LogFilterBar: View {
     @Bindable var log: LogModel
     let savedFilters: SavedFilters
+    var otherLogs: [DocumentModel] = []
     let onExport: () -> Void
     @FocusState private var isKeywordFocused: Bool
 
@@ -104,7 +106,7 @@ struct LogFilterBar: View {
                         }
                         .help("Text to look for, or a regular expression between slashes like /time(d )?out/")
                     InvalidExpressionIcon(query: log.keyword)
-                    SavedFilterMenu(log: log, savedFilters: savedFilters)
+                    SavedFilterMenu(log: log, savedFilters: savedFilters, otherLogs: otherLogs)
                 }
             }
             AdaptiveBar {
@@ -161,6 +163,7 @@ struct LogFilterBar: View {
                 }
             }
             if !log.hiddenPatterns.isEmpty { HiddenLinesBar(log: log) }
+            if let baseline = log.baseline { LogBaselineBar(log: log, baseline: baseline) }
             if !log.highlights.isEmpty { HighlightsBar(log: log) }
         }
         .controlSize(.small)

@@ -10,6 +10,7 @@ struct LogSettings {
     let endTime: String
     let pattern: LogPattern?
     let hiddenPatterns: [LogPattern]
+    let baseline: LogBaseline?
     let nearbyLines: Int
     let foldsTraces: Bool
     let highlights: [LogHighlight]
@@ -96,6 +97,13 @@ public final class LogModel {
     public internal(set) var hiddenPatterns: [LogPattern] = [] {
         didSet {
             guard hiddenPatterns != oldValue else { return }
+            scheduleFilter()
+        }
+    }
+
+    var baseline: LogBaseline? {
+        didSet {
+            guard baseline != oldValue else { return }
             scheduleFilter()
         }
     }
@@ -330,7 +338,7 @@ public final class LogModel {
         get {
             LogSettings(
                 levels: levels, keyword: keyword, conditionText: conditionText, startTime: startTime,
-                endTime: endTime, pattern: pattern, hiddenPatterns: hiddenPatterns, nearbyLines: nearbyLines,
+                endTime: endTime, pattern: pattern, hiddenPatterns: hiddenPatterns, baseline: baseline, nearbyLines: nearbyLines,
                 foldsTraces: foldsTraces, highlights: highlights, columns: columns, showsGaps: showsGaps, showsLocalTimes: showsLocalTimes
             )
         }
@@ -342,6 +350,7 @@ public final class LogModel {
             endTime = newValue.endTime
             pattern = newValue.pattern
             hiddenPatterns = newValue.hiddenPatterns
+            baseline = newValue.baseline
             nearbyLines = newValue.nearbyLines
             foldsTraces = newValue.foldsTraces
             highlights = newValue.highlights
@@ -473,7 +482,7 @@ public final class LogModel {
         if isFiltering { filterToReturnTo = nil }
         filterTask?.cancel()
         var filter = LogFilter(
-            levels: levels, keyword: keyword, pattern: pattern, hiddenPatterns: Set(hiddenPatterns),
+            levels: levels, keyword: keyword, pattern: pattern, hiddenPatterns: Set(hiddenPatterns).union(baseline?.patterns ?? []),
             foldsTraces: foldsTraces
         )
         do {

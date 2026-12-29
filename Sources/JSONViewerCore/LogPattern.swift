@@ -14,6 +14,10 @@ public struct LogPattern: Hashable, Sendable {
         level = entry.level
     }
 
+    public static func patterns(of entries: [LogEntry]) -> Set<LogPattern> {
+        Set(entries.lazy.filter { !$0.isContinuation }.map(LogPattern.init(of:)))
+    }
+
     static func text(of message: String) -> String {
         var message = message
         return message.withUTF8 { bytes in
