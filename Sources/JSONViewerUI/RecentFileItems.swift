@@ -25,7 +25,7 @@ struct RecentFileList: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             ForEach(recentFiles.urls.prefix(Self.limit), id: \.self) { url in
-                Button(recentFiles.title(for: url), systemImage: "doc.text") { onOpen(url) }
+                Button(recentFiles.title(for: url), systemImage: url.hasDirectoryPath ? "folder" : "doc.text") { onOpen(url) }
                     .buttonStyle(.link)
                     .lineLimit(1)
                     .truncationMode(.middle)

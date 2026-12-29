@@ -17,6 +17,11 @@ struct LogSettings {
     let columns: [LogField]
     let showsGaps: Bool
     let showsLocalTimes: Bool
+
+    var isFiltering: Bool {
+        !levels.isEmpty || !keyword.isEmpty || !conditionText.isEmpty || !startTime.isEmpty || !endTime.isEmpty
+            || pattern != nil || !hiddenPatterns.isEmpty || baseline != nil
+    }
 }
 
 @MainActor
@@ -43,6 +48,7 @@ public final class LogModel {
     private(set) var revealRequest = 0
     var isAskingPlace = false
     var filterToReturnTo: LogSettings?
+    var followedIdentifier: String?
     public var showsGaps = false
     var highlights: [LogHighlight] = []
     public var showsLocalTimes = false
@@ -479,7 +485,10 @@ public final class LogModel {
     }
 
     private func scheduleFilter() {
-        if isFiltering { filterToReturnTo = nil }
+        if isFiltering, keyword != followedIdentifier {
+            filterToReturnTo = nil
+            followedIdentifier = nil
+        }
         filterTask?.cancel()
         var filter = LogFilter(
             levels: levels, keyword: keyword, pattern: pattern, hiddenPatterns: Set(hiddenPatterns).union(baseline?.patterns ?? []),

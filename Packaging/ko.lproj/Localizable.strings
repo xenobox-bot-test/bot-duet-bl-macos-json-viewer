@@ -406,6 +406,7 @@
 "Show From This Time" = "이 시각부터 보기";
 "Show Line in Full Log" = "전체 로그에서 줄 보기";
 "Show Lines From p95 Up" = "p95 이상인 줄 보기";
+"Show Lines With %@" = "%@ 든 줄만 보기";
 "Show Next Tab" = "다음 탭 보기";
 "Show Only Lines With This Value" = "이 값의 줄만 보기";
 "Show Only Matches" = "찾은 것만 보기";
@@ -429,6 +430,7 @@
 "Show the selected line in the full log" = "고른 줄을 전체 로그에서 보기";
 "Show this place in Raw" = "Raw에서 이 자리 보기";
 "Showing the full log" = "전체 로그를 보는 중";
+"Showing the lines with %@" = "%@ 든 줄만 보는 중";
 "Slice step cannot be 0" = "건너뛰는 간격은 0이 될 수 없습니다";
 "Smaller Text" = "글자 작게";
 "Sort Keys" = "키 정렬";

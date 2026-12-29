@@ -165,6 +165,7 @@ public final class DocumentTabs {
     public func open(_ url: URL) async {
         guard !FolderListing.isFolder(url) else {
             folder.open(url)
+            recentFiles?.add(url)
             return
         }
         guard !UnpackedArchive.isArchive(url) else {

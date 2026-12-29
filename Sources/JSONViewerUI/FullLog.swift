@@ -11,21 +11,39 @@ extension LogModel {
         guard isFiltering else { return }
         let filter = settings
         selection = id
-        levels = []
-        keyword = ""
-        conditionText = ""
-        clearTimes()
-        pattern = nil
-        hiddenPatterns = []
-        baseline = nil
+        followedIdentifier = nil
+        showEverything()
         filterToReturnTo = filter
         await waitForFilter()
         reveal(id)
     }
 
+    func identifiers(of id: LogEntry.ID) -> [LogIdentifier] {
+        guard let row = LogModel.rowIndex(of: id, in: entries) else { return [] }
+        return LogIdentifier.identifiers(in: entries[row])
+    }
+
+    func showLines(with identifier: String, from id: LogEntry.ID) async {
+        let filter = filterToReturnTo ?? settings
+        selection = id
+        followedIdentifier = nil
+        showEverything()
+        followedIdentifier = identifier
+        keyword = identifier
+        filterToReturnTo = filter
+        await waitForFilter()
+        reveal(id)
+    }
+
+    private func showEverything() {
+        clearFilter()
+        clearTimes()
+    }
+
     func returnToFilter() {
         guard let filterToReturnTo else { return }
         self.filterToReturnTo = nil
+        followedIdentifier = nil
         levels = filterToReturnTo.levels
         keyword = filterToReturnTo.keyword
         conditionText = filterToReturnTo.conditionText
@@ -42,10 +60,21 @@ struct ReturnToFilterBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("Showing the full log")
+            Text(title)
                 .foregroundStyle(.secondary)
-            Button("Back to Filter", systemImage: "arrow.uturn.backward", action: log.returnToFilter)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Button(
+                log.filterToReturnTo?.isFiltering == true ? "Back to Filter" : "Show All Lines",
+                systemImage: "arrow.uturn.backward",
+                action: log.returnToFilter
+            )
+            .fixedSize()
             Spacer()
         }
+    }
+
+    private var title: String {
+        log.followedIdentifier.map { localized("Showing the lines with \($0)") } ?? localized("Showing the full log")
     }
 }
