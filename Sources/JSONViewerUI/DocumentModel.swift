@@ -143,6 +143,8 @@ public final class DocumentModel: Identifiable {
     @ObservationIgnored private var autoReloadTask: Task<Void, Never>?
     private(set) var duplicateKeys: [TreePath] = []
     private(set) var schemaChecking: SchemaChecking?
+    let pinnedValues = PinnedValues()
+    let cursorPlace = CursorPlace()
     @ObservationIgnored private var duplicateTask: Task<Void, Never>?
     public private(set) var tree: TreeModel?
     public private(set) var log: LogModel?
@@ -918,6 +920,14 @@ public final class DocumentModel: Identifiable {
         showInTree(path)
     }
 
+    func moveCursor(to offset: Int) {
+        cursorPlace.move(to: offset, in: text, of: canShowInRaw ? tree : nil)
+    }
+
+    private func findCursorPlace() {
+        cursorPlace.find(in: text, of: canShowInRaw ? tree : nil)
+    }
+
     var canShowInRaw: Bool {
         jsonValue != nil && !format.isConverted
     }
@@ -1035,8 +1045,14 @@ public final class DocumentModel: Identifiable {
         hasComments = content.hasComments
         findDuplicateKeys()
         schemaChecking?.check(jsonValue)
+        if !keepsTree {
+            pinnedValues.removeAll()
+        } else if let jsonValue {
+            pinnedValues.read(jsonValue)
+        }
         tree = content.outline.map(TreeModel.init(outline:))
         if let state { tree?.restore(state) }
+        if keepsTree { findCursorPlace() } else { cursorPlace.forget() }
         treeState = tree == nil ? state : nil
         let showsTimeline = log?.showsTimeline ?? false
         let showsGroups = log?.showsGroups ?? false

@@ -30,6 +30,27 @@ final class JSONSourceTests: XCTestCase {
         }
     }
 
+    func testFindsThePlaceOfTheCursor() throws {
+        let text = "\u{FEFF}" + #" {"이름" : "😀 a", "list" :[1 ,[ ],{"c": null}] , "end":{"x]":"}"}} "#
+        var outline = TreeOutline(root: try JSONParser().parse(text))
+        outline.expandAll()
+        for row in outline.rows {
+            let range = try XCTUnwrap(JSONSource.utf16Range(of: row.id, in: text))
+            XCTAssertEqual(JSONSource.path(atUTF16Offset: range.lowerBound, in: text), row.id)
+            XCTAssertEqual(JSONSource.path(atUTF16Offset: range.upperBound, in: text), row.id)
+        }
+        func path(before mark: String) throws -> TreePath? {
+            let place = try XCTUnwrap(text.range(of: mark)).lowerBound
+            return JSONSource.path(atUTF16Offset: text.utf16.distance(from: text.startIndex, to: place), in: text)
+        }
+        XCTAssertEqual(try path(before: "이름"), [0])
+        XCTAssertEqual(try path(before: "list"), [1])
+        XCTAssertEqual(try path(before: "\"c\""), [1, 2, 0])
+        XCTAssertEqual(try path(before: " \"end\""), [])
+        XCTAssertEqual(JSONSource.path(atUTF16Offset: 0, in: text), [])
+        XCTAssertNil(JSONSource.path(atUTF16Offset: text.utf16.count + 1, in: text))
+    }
+
     func testSkipsComments() throws {
         let text = """
         // top {

@@ -65,6 +65,7 @@ struct CodeTextView: NSViewRepresentable {
     let buffer: TextBuffer
     let revision: Int
     var onEdit: ((String) -> Void)?
+    var onSelect: ((Int) -> Void)?
     var errorRange: Range<Int>?
     var errorFocusRequest = 0
     var findRequest = FindRequest()
@@ -92,6 +93,7 @@ struct CodeTextView: NSViewRepresentable {
 
     func updateNSView(_ view: NumberedTextView, context: Context) {
         context.coordinator.onEdit = onEdit
+        context.coordinator.onSelect = onSelect
         context.coordinator.hasComments = hasComments
         guard let textView = view.scrollView.documentView as? FileDroppingTextView else { return }
         textView.onFileDrop = onFileDrop
@@ -153,6 +155,7 @@ struct CodeTextView: NSViewRepresentable {
         static let longestTextLaidOut = 1_048_576
 
         var onEdit: ((String) -> Void)?
+        var onSelect: ((Int) -> Void)?
         private weak var buffer: TextBuffer?
         private var displayedRevision = -1
         private var displayedContentID = -1
@@ -242,6 +245,11 @@ struct CodeTextView: NSViewRepresentable {
                 displayedContentID = buffer.contentID
             }
             scheduleHighlight()
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard shownLength == nil, let textView else { return }
+            onSelect?(textView.selectedRange().location)
         }
 
         func display(_ buffer: TextBuffer) {

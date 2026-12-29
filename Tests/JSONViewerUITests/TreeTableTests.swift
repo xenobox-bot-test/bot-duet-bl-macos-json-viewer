@@ -17,7 +17,7 @@ final class TreeTableTests: XCTestCase {
         return view?.subviews.lazy.compactMap { self.descendant(type, of: $0) }.first
     }
 
-    private func showTable(_ model: DocumentModel) throws -> NSTableView {
+    private func show(_ model: DocumentModel) {
         _ = NSApplication.shared
         let size = NSSize(width: 600, height: 300)
         let window = NSWindow(
@@ -33,7 +33,11 @@ final class TreeTableTests: XCTestCase {
         window.orderFrontRegardless()
         self.window = window
         settle()
-        return try XCTUnwrap(descendant(NSTableView.self, of: window.contentView))
+    }
+
+    private func showTable(_ model: DocumentModel) throws -> NSTableView {
+        show(model)
+        return try XCTUnwrap(descendant(NSTableView.self, of: window?.contentView))
     }
 
     private func temporaryFile(_ text: String) throws -> URL {
@@ -102,10 +106,10 @@ final class TreeTableTests: XCTestCase {
         NSApp.activate(ignoringOtherApps: true)
         EventPump.run(for: 0.3)
         let menu = try XCTUnwrap(table.menu)
-        let types = ["Copy as Type", "Copy as YAML", ""]
+        let types = ["Copy as Type", "Copy as YAML"]
         let titlesByRow = [
-            (0, ["Copy Value", "Copy Path"] + types + ["Add Item…", "Show in Raw"]),
-            (2, ["Copy Value", "Copy Key", "Copy Path"] + types + ["Add Item…", "Rename Key…", "Delete", "Show in Raw"])
+            (0, ["Copy Value", "Copy Path"] + types + ["", "Add Item…", "Show in Raw"]),
+            (2, ["Copy Value", "Copy Key", "Copy Path"] + types + ["Pin Value", "", "Add Item…", "Rename Key…", "Delete", "Show in Raw"])
         ]
         for (row, titles) in titlesByRow {
             let opened = expectation(forNotification: NSMenu.didBeginTrackingNotification, object: menu)
@@ -176,6 +180,27 @@ final class TreeTableTests: XCTestCase {
             model.mode = .tree
             settle()
         }
+    }
+
+    func testShowsThePlaceOfTheCursorInRaw() async throws {
+        let model = DocumentModel(text: sample)
+        model.mode = .raw
+        show(model)
+        let textView = try XCTUnwrap(descendant(NSTextView.self, of: window?.contentView))
+        let place = (sample as NSString).range(of: "two").location
+        textView.setSelectedRange(NSRange(location: place, length: 0))
+        await model.cursorPlace.waitForLocation()
+        XCTAssertEqual(model.cursorPlace.location?.description, "$.b[0].id")
+        textView.insertText("{\"id\":0},", replacementRange: NSRange(location: (sample as NSString).range(of: "[{").location + 1, length: 0))
+        await model.waitForParse()
+        textView.setSelectedRange(NSRange(location: place + 10, length: 0))
+        await model.cursorPlace.waitForLocation()
+        XCTAssertEqual(model.cursorPlace.location?.description, "$.b[1].id")
+        model.showInTree(at: try XCTUnwrap(model.cursorPlace.location))
+        XCTAssertEqual(model.mode, .tree)
+        XCTAssertEqual(model.tree?.selection, [1, 1, 0])
+        await model.open(try temporaryFile("[1]"))
+        XCTAssertNil(model.cursorPlace.location)
     }
 
     func testScrollsToMatchAndStartsNewDocumentAtTheTop() async throws {

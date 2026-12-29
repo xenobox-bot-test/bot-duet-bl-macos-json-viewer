@@ -307,6 +307,8 @@
 "Opening %@" = "%@ 여는 중";
 "Overwrite" = "덮어쓰기";
 "Path" = "경로";
+"Pin Value" = "값 고정하기";
+"Pinned values" = "고정한 값";
 "Previous Error" = "이전 오류";
 "Previous Mark" = "이전 표시";
 "Previous Match" = "이전 결과";
@@ -400,6 +402,7 @@
 "The file was changed by another program" = "다른 프로그램이 파일을 바꿨습니다";
 "The indentation does not fit the lines above" = "들여쓰기가 윗줄과 맞지 않습니다";
 "The levels, keyword and condition are saved. A saved filter with the same name is replaced." = "레벨, 키워드, 조건을 저장합니다. 이름이 같은 필터는 새것으로 바뀝니다.";
+"The place of the cursor. Click to see it in the tree." = "커서가 있는 자리입니다. 누르면 트리에서 보여 줍니다.";
 "The server answered %lld %@" = "서버의 답: %lld %@";
 "There are too many changes to use at once. Show fewer of them with the filter and try again." = "한 번에 가져오기에는 차이가 너무 많아요. 거르기로 보이는 차이를 줄이고 다시 해 보세요.";
 "There is no text in the selection" = "고른 글이 없습니다";
@@ -425,6 +428,8 @@
 "Unexpected end of input" = "글이 중간에 끝났습니다";
 "Unix time" = "유닉스 시각";
 "Unmark Line" = "줄 표시 지우기";
+"Unpin" = "고정 풀기";
+"Unpin Value" = "값 고정 풀기";
 "Unterminated string" = "따옴표가 닫히지 않았습니다";
 "Until 10:10" = "10:10까지";
 "Untitled" = "제목 없음";
@@ -461,6 +466,7 @@
 "most often %@ (%@ times)" = "가장 많은 값 %@ (%@번)";
 "needs the key \"%@\"" = "\"%@\" 키가 있어야 합니다";
 "needs the key \"%@\" because it has \"%@\"" = "\"%2$@\" 키가 있으면 \"%1$@\" 키도 있어야 합니다";
+"nothing" = "없음";
 "p95 %@" = "p95 %@";
 "should be %@" = "다음 값이어야 합니다: %@";
 "should be %@, not %@" = "%@이어야 하는데 %@입니다";
