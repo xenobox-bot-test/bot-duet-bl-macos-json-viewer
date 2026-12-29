@@ -7,10 +7,18 @@ import SwiftUI
 @Observable
 final class TabSearch {
     struct Found: Identifiable {
-        let id: ObjectIdentifier
+        enum Source: Hashable {
+            case tab(ObjectIdentifier, contentID: Int)
+            case file(URL, length: Int)
+        }
+
+        let source: Source
         let title: String
-        let contentID: Int
         let matches: [LineMatch]
+
+        var id: Source {
+            source
+        }
 
         var isCut: Bool {
             matches.count >= TabSearch.limit
@@ -18,11 +26,14 @@ final class TabSearch {
     }
 
     nonisolated static let limit = 200
+    nonisolated static let longestFile = 64 * 1_048_576
+    static let fileLimit = 100
 
     var isShown = false
     var query = ""
     private(set) var found: [Found] = []
     private(set) var isSearching = false
+    private(set) var isCut = false
     @ObservationIgnored private var task: Task<Void, Never>?
 
     var hasInvalidPattern: Bool {
@@ -32,6 +43,7 @@ final class TabSearch {
     func search(in tabs: DocumentTabs, after delay: Duration = .zero) {
         task?.cancel()
         let matcher = KeywordMatcher(query)
+        isCut = false
         guard !query.isEmpty else {
             found = []
             isSearching = false
@@ -41,6 +53,9 @@ final class TabSearch {
         task = Task { [weak self, weak tabs] in
             if delay > .zero { try? await Task.sleep(for: delay) }
             guard !Task.isCancelled, let models = tabs?.tabs else { return }
+            await tabs?.folder.waitForListing()
+            let openFiles = Set(models.compactMap { $0.fileURL?.standardizedFileURL })
+            let files = (tabs?.folder.listing?.files ?? []).filter { !openFiles.contains($0.url.standardizedFileURL) }
             var found: [Found] = []
             for model in models {
                 let (text, contentID) = (model.text, model.rawText.contentID)
@@ -48,9 +63,22 @@ final class TabSearch {
                 guard !Task.isCancelled, let self, let tabs else { return }
                 guard !matches.isEmpty else { continue }
                 let title = tabs.title(of: model)
-                found.append(Found(id: ObjectIdentifier(model), title: title, contentID: contentID, matches: matches))
+                found.append(Found(source: .tab(ObjectIdentifier(model), contentID: contentID), title: title, matches: matches))
                 self.found = found
             }
+            let foundTabs = found.count
+            for file in files {
+                guard !Task.isCancelled else { return }
+                guard let (length, matches) = await TabSearch.matches(of: matcher, in: file.url) else { continue }
+                guard !Task.isCancelled, let self else { return }
+                found.append(Found(source: .file(file.url, length: length), title: file.path, matches: matches))
+                self.found = found
+                if found.count - foundTabs >= TabSearch.fileLimit {
+                    self.isCut = true
+                    break
+                }
+            }
+            guard !Task.isCancelled else { return }
             self?.found = found
             self?.isSearching = false
         }
@@ -61,10 +89,29 @@ final class TabSearch {
     }
 
     func show(_ match: LineMatch, of found: Found, in tabs: DocumentTabs) async {
-        guard let model = tabs.tabs.first(where: { ObjectIdentifier($0) == found.id }),
-              model.rawText.contentID == found.contentID,
+        switch found.source {
+        case .tab(let id, let contentID):
+            await show(match, ofTab: id, contentID: contentID, in: tabs)
+        case .file(let url, let length):
+            await show(match, ofFile: url, length: length, in: tabs)
+        }
+    }
+
+    private func show(_ match: LineMatch, ofFile url: URL, length: Int, in tabs: DocumentTabs) async {
+        isShown = false
+        await tabs.open(url)
+        let model = tabs.selected
+        guard model.shows(url), model.hasDocument || !model.text.isEmpty else { return }
+        model.mode = .raw
+        guard model.text.utf8.count == length, let range = await TabSearch.utf16Range(of: match, in: model.text) else { return }
+        model.rawText.request(range)
+    }
+
+    private func show(_ match: LineMatch, ofTab id: ObjectIdentifier, contentID: Int, in tabs: DocumentTabs) async {
+        guard let model = tabs.tabs.first(where: { ObjectIdentifier($0) == id }),
+              model.rawText.contentID == contentID,
               let range = await TabSearch.utf16Range(of: match, in: model.text),
-              model.rawText.contentID == found.contentID else {
+              model.rawText.contentID == contentID else {
             search(in: tabs)
             return
         }
@@ -76,6 +123,19 @@ final class TabSearch {
 
     private nonisolated static func matches(of matcher: KeywordMatcher, in text: String) async -> [LineMatch] {
         matcher.lineMatches(in: text, limit: limit)
+    }
+
+    private nonisolated static func matches(of matcher: KeywordMatcher, in url: URL) async -> (Int, [LineMatch])? {
+        guard let stored = try? Data(contentsOf: url, options: .mappedIfSafe), stored.count <= longestFile else { return nil }
+        guard let data = unpacked(stored), !PropertyListReader.isBinary(data) else { return nil }
+        let text = String(decoding: data, as: UTF8.self)
+        let matches = matcher.lineMatches(in: text, limit: limit)
+        return matches.isEmpty ? nil : (text.utf8.count, matches)
+    }
+
+    private nonisolated static func unpacked(_ data: Data) -> Data? {
+        guard GzipDecoder.canDecode(data) else { return data }
+        return try? GzipDecoder(limit: longestFile).decode(data)
     }
 
     private nonisolated static func utf16Range(of match: LineMatch, in text: String) async -> Range<Int>? {
@@ -104,7 +164,7 @@ struct TabSearchView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                TextField("Find in the text of every tab", text: $search.query)
+                TextField(tabs.folder.url == nil ? localized("Find in the text of every tab") : localized("Find in every tab and every file of the folder"), text: $search.query)
                     .textFieldStyle(.roundedBorder)
                     .focused($isQueryFocused)
                 if search.isSearching {
@@ -135,7 +195,7 @@ struct TabSearchView: View {
         if search.query.isEmpty {
             message(localized("Type a word, or a regular expression between two slashes"))
         } else if search.found.isEmpty {
-            message(search.isSearching ? localized("Searching…") : localized("Nothing found in the open tabs"))
+            message(search.isSearching ? localized("Searching…") : nothingFound)
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
@@ -155,7 +215,16 @@ struct TabSearchView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if search.isCut {
+                Text("More files have it. Only the first \(TabSearch.fileLimit) are listed.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
+    }
+
+    private var nothingFound: String {
+        tabs.folder.url == nil ? localized("Nothing found in the open tabs") : localized("Nothing found in the open tabs or in the folder")
     }
 
     private func message(_ text: String) -> some View {

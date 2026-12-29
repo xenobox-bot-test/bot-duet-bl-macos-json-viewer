@@ -276,7 +276,7 @@ public final class DocumentModel: Identifiable {
             guard let file = try await load(url, request: request) else { return }
             show(file, from: url)
             webRequest = request
-            if url.isFileURL { recentFiles?.add(url) }
+            if url.isFileURL, !UnpackedArchive.contains(url) { recentFiles?.add(url) }
         } catch {
             if url.isFileURL, !FileManager.default.fileExists(atPath: url.path) { recentFiles?.remove(url) }
             fileError = "\(url.isFileURL ? url.lastPathComponent : url.absoluteString): \(error.localizedDescription)"
@@ -394,7 +394,7 @@ public final class DocumentModel: Identifiable {
     }
 
     public var canSaveInPlace: Bool {
-        fileURL != nil && !isCompressed && isExactText
+        fileURL.map { !UnpackedArchive.contains($0) } == true && !isCompressed && isExactText
     }
 
     var hasUnsavedFile: Bool {

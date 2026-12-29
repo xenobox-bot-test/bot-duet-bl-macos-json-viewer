@@ -17,6 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UnsavedChanges.shouldTerminate(sender)
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        UnpackedArchive.removeAll()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
     }
@@ -29,7 +33,6 @@ struct JSONViewerApp: App {
     var body: some Scene {
         WindowGroup("JSON Viewer") {
             DocumentWindow()
-                .frame(minWidth: 640, minHeight: 420)
         }
         .commands {
             TabCommands()
@@ -46,6 +49,7 @@ struct DocumentWindow: View {
 
     var body: some View {
         DocumentTabsView(tabs: tabs)
+            .modifier(SmallestWindowSize(tabs: tabs))
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
     }
 }

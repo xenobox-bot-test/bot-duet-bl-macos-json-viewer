@@ -68,6 +68,21 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, model.tree?.outline.rows.count)
     }
 
+    func testRendersFolder() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let logs = folder.appendingPathComponent("logs")
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data(sample.utf8).write(to: folder.appendingPathComponent("checkout.json"))
+        try Data("20:00:01 INFO started".utf8).write(to: logs.appendingPathComponent("server.log"))
+        let tabs = DocumentTabs()
+        await tabs.open([folder, folder.appendingPathComponent("checkout.json")])
+        await tabs.selected.waitForParse()
+        await tabs.folder.waitForListing()
+        XCTAssertEqual(tabs.folder.files.count, 2)
+        try render(DocumentTabsView(tabs: tabs), name: "folder")
+    }
+
     func testRendersPinnedValues() throws {
         let model = DocumentModel(text: #"{"jobs":{"left":2,"names":["a","b"]},"state":"on"}"#)
         let root = try XCTUnwrap(model.tree?.outline.root)

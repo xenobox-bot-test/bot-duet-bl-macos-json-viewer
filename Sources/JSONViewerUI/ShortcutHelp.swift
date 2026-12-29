@@ -21,6 +21,7 @@ struct ShortcutGroup: Identifiable {
         [
             ShortcutGroup(title: localized("Files and tabs"), entries: [
                 Entry(keys: "⌘O", action: localized("Open a file")),
+                Entry(keys: "⌥⌘O", action: localized("Open a folder and list its files")),
                 Entry(keys: "⇧⌘O", action: localized("Open a web address or a curl command")),
                 Entry(keys: "⇧⌘R", action: localized("Run a command and follow what it prints")),
                 Entry(keys: "⌘R", action: localized("Read the document again")),

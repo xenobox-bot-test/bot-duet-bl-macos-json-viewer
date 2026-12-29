@@ -89,6 +89,7 @@
 "Clipboard" = "클립보드";
 "Close" = "닫기";
 "Close %@" = "%@ 닫기";
+"Close Folder" = "폴더 닫기";
 "Close Other Tabs" = "다른 탭 닫기";
 "Close Tab" = "탭 닫기";
 "Close Tabs to the Right" = "오른쪽 탭 닫기";
@@ -109,6 +110,7 @@
 "Compare These Groups in New Tab" = "새 탭에서 묶음끼리 비교";
 "Compare With" = "비교할 대상";
 "Compare With This Tab" = "이 탭과 비교";
+"Compare With the Shown Document" = "보고 있는 문서와 비교";
 "Compare list items that have the same id, key or name, whatever their order" = "순서와 상관없이 id, key, name이 같은 항목끼리 비교하기";
 "Compared with %@" = "비교한 대상: %@";
 "Copy" = "복사";
@@ -184,6 +186,7 @@
 "Files and tabs" = "파일과 탭";
 "File…" = "파일…";
 "Filter changes" = "차이 거르기";
+"Filter files" = "파일 거르기";
 "Filter rows" = "행 거르기";
 "Filters" = "필터";
 "Find" = "찾기";
@@ -191,6 +194,7 @@
 "Find Previous" = "이전 찾기";
 "Find in All Tabs…" = "모든 탭에서 찾기…";
 "Find in all tabs" = "모든 탭에서 찾기";
+"Find in every tab and every file of the folder" = "모든 탭과 폴더의 모든 파일에서 찾기";
 "Find in the text" = "글에서 찾기";
 "Find in the text of every tab" = "열어 둔 모든 탭의 글에서 찾기";
 "Find in this view" = "이 보기에서 찾기";
@@ -262,6 +266,7 @@
 "Merge Logs" = "로그 합치기";
 "Merge With…" = "다른 로그와 합치기…";
 "Message" = "메시지";
+"More files have it. Only the first %lld are listed." = "더 많은 파일에 있습니다. 처음 %lld개만 나옵니다.";
 "Move Item" = "항목 이동";
 "Move Left" = "왼쪽으로 옮기기";
 "Move Right" = "오른쪽으로 옮기기";
@@ -272,6 +277,7 @@
 "New Tab From Clipboard" = "클립보드로 새 탭";
 "New errors since you last looked" = "마지막으로 본 뒤에 쌓인 오류";
 "New tab, close the tab" = "새 탭, 탭 닫기";
+"Newest First" = "최근에 바뀐 파일부터";
 "Next Error" = "다음 오류";
 "Next Mark" = "다음 표시";
 "Next Match" = "다음 결과";
@@ -279,9 +285,11 @@
 "Next mark, previous mark" = "다음 표시, 이전 표시";
 "Next match, previous match" = "다음, 이전 찾은 곳";
 "Next tab, tab by its number" = "다음 탭, 번호로 탭 고르기";
+"No JSON or log files in this folder" = "이 폴더에는 JSON이나 로그 파일이 없습니다";
 "No anchor is named %@" = "%@이라는 앵커가 없습니다";
 "No differences" = "차이 없음";
 "No document" = "문서 없음";
+"No files match" = "맞는 파일이 없습니다";
 "No line shown is at that time or later" = "보이는 줄 가운데 그 시각이거나 그 뒤인 줄이 없습니다";
 "No matches" = "결과 없음";
 "No rotated files such as app.log.1 or app.log.2.gz were found next to this log." = "이 로그 옆에 app.log.1이나 app.log.2.gz 같은 지난 파일이 없습니다.";
@@ -290,6 +298,7 @@
 "None" = "없음";
 "Not checked: %@" = "확인하지 못한 규칙: %@";
 "Nothing found in the open tabs" = "열린 탭에서 찾지 못했습니다";
+"Nothing found in the open tabs or in the folder" = "열린 탭과 폴더에서 찾지 못했습니다";
 "Nothing to compare yet" = "비교할 대상 없음";
 "OK" = "확인";
 "One log writes dates and the other does not, so their lines cannot be put in order." = "한쪽 로그에만 날짜가 있어서 줄의 순서를 정할 수 없습니다.";
@@ -300,10 +309,12 @@
 "Open" = "열기";
 "Open Address" = "주소 열기";
 "Open Address…" = "주소 열기…";
+"Open Folder…" = "폴더 열기…";
 "Open Recent" = "최근 파일 열기";
 "Open Results in New Tab" = "찾은 값을 새 탭으로 열기";
 "Open Tabs" = "열린 탭";
 "Open a file" = "파일 열기";
+"Open a folder and list its files" = "폴더를 열고 파일 목록 보기";
 "Open a web address or a curl command" = "웹 주소나 curl 명령으로 열기";
 "Open as Table" = "표로 열기";
 "Open in New Tab" = "새 탭에서 열기";
@@ -322,6 +333,7 @@
 "Previous Match" = "이전 결과";
 "Quit Without Saving" = "저장하지 않고 종료";
 "Raw" = "원본";
+"Read Folder Again" = "폴더 다시 읽기";
 "Read the document again" = "문서 다시 읽기";
 "Reads the JSON or log at a web address. A curl command copied from a browser works too." = "웹 주소의 JSON이나 로그를 읽습니다. 브라우저에서 복사한 curl 명령도 됩니다.";
 "Recent files" = "최근 파일";
@@ -414,6 +426,10 @@
 "The levels, keyword and condition are saved. A saved filter with the same name is replaced." = "레벨, 키워드, 조건을 저장합니다. 이름이 같은 필터는 새것으로 바뀝니다.";
 "The place of the cursor. Click to see it in the tree." = "커서가 있는 자리입니다. 누르면 트리에서 보여 줍니다.";
 "The server answered %lld %@" = "서버의 답: %lld %@";
+"The zip file is damaged or is still downloading." = "zip 파일이 손상됐거나 아직 받는 중입니다.";
+"The zip file needs a password. Unpack it in Finder first." = "zip 파일에 암호가 걸려 있습니다. Finder에서 먼저 풀어 주세요.";
+"The zip file uses a kind of compression that cannot be read here. Unpack it in Finder first." = "여기서 읽을 수 없는 방식으로 압축된 zip 파일입니다. Finder에서 먼저 풀어 주세요.";
+"There are more files than are listed here" = "파일이 더 있지만 여기까지만 나옵니다";
 "There are too many changes to use at once. Show fewer of them with the filter and try again." = "한 번에 가져오기에는 차이가 너무 많아요. 거르기로 보이는 차이를 줄이고 다시 해 보세요.";
 "There is no text in the selection" = "고른 글이 없습니다";
 "There is no text on the clipboard" = "클립보드에 글이 없습니다";

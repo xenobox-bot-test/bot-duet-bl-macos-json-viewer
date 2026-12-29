@@ -20,12 +20,41 @@ final class TabSearchTests: XCTestCase {
         tabs.search.search(in: tabs)
         await tabs.search.waitForSearch()
         XCTAssertFalse(tabs.search.isSearching)
-        XCTAssertEqual(tabs.search.found.map(\.id), [tabs.tabs[0], tabs.tabs[2]].map { ObjectIdentifier($0) })
+        XCTAssertEqual(tabs.search.found.map(\.source), [tabs.tabs[0], tabs.tabs[2]].map {
+            TabSearch.Found.Source.tab(ObjectIdentifier($0), contentID: $0.rawText.contentID)
+        })
         XCTAssertEqual(tabs.search.found.map { $0.matches.map(\.line) }, [[2], [1, 2]])
         tabs.search.query = ""
         tabs.search.search(in: tabs)
         await tabs.search.waitForSearch()
         XCTAssertTrue(tabs.search.found.isEmpty)
+    }
+
+    func testFindsInTheFilesOfTheFolder() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let logs = folder.appendingPathComponent("logs")
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data(#"{"name":"alpha"}"#.utf8).write(to: folder.appendingPathComponent("open.json"))
+        try Data(#"{"name":"beta"}"#.utf8).write(to: folder.appendingPathComponent("other.json"))
+        try Data("20:00:01 INFO 시작\n20:00:02 ERROR 주문 alpha\n".utf8).write(to: logs.appendingPathComponent("server.log"))
+        let tabs = DocumentTabs()
+        await tabs.open([folder, folder.appendingPathComponent("open.json")])
+        tabs.search.isShown = true
+        tabs.search.query = "ALPHA"
+        tabs.search.search(in: tabs)
+        await tabs.search.waitForSearch()
+        XCTAssertEqual(tabs.search.found.map(\.title), ["open.json", "logs/server.log"])
+        XCTAssertFalse(tabs.search.isCut)
+        let found = try XCTUnwrap(tabs.search.found.last)
+        XCTAssertEqual(found.matches.map(\.line), [2])
+        await tabs.search.show(found.matches[0], of: found, in: tabs)
+        XCTAssertFalse(tabs.search.isShown)
+        XCTAssertEqual(tabs.tabs.count, 2)
+        XCTAssertEqual(tabs.selected.title, "server.log")
+        XCTAssertEqual(tabs.selected.mode, .raw)
+        let range = try XCTUnwrap(tabs.selected.rawText.requestedRange)
+        XCTAssertEqual((tabs.selected.text as NSString).substring(with: NSRange(range)), "alpha")
     }
 
     func testShowsAFoundPlaceInRaw() async throws {
