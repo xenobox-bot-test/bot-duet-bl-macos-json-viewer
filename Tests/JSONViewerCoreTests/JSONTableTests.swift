@@ -51,6 +51,35 @@ final class JSONTableTests: XCTestCase {
         XCTAssertEqual(counts.grouped(by: counts.columns[0], rows: [0, 1]), try value(#"[{"count":2,"rows":2}]"#))
     }
 
+    func testCountsNumbersInEqualSteps() throws {
+        let numbers = try XCTUnwrap(NumberDistribution([10, 1, 2, 2, 3, .infinity]))
+        XCTAssertEqual(numbers.bins.count, 19)
+        XCTAssertEqual(numbers.bins.first?.range, 1..<1.5)
+        XCTAssertEqual(numbers.bins.last?.range, 10..<10.5)
+        XCTAssertEqual(numbers.bins.filter { $0.count > 0 }.map(\.count), [1, 2, 1, 1])
+        let tail = try XCTUnwrap(NumberDistribution((0..<100).map(Double.init) + [10_000]))
+        XCTAssertEqual(tail.bins.map(\.count), Array(repeating: 5, count: 20) + [1])
+        XCTAssertEqual(tail.bins.last?.range, 100..<Double.infinity)
+        XCTAssertEqual(tail.bins.filter(\.isOpen).count, 1)
+        XCTAssertNil(NumberDistribution([]))
+        XCTAssertNil(NumberDistribution([4, 4]))
+        XCTAssertNil(NumberDistribution([-Double.greatestFiniteMagnitude, .greatestFiniteMagnitude]))
+        let small = try XCTUnwrap(NumberDistribution([0.1, 0.2, 0.3]))
+        XCTAssertEqual(small.bins.reduce(0) { $0 + $1.count }, 3)
+    }
+
+    func testKeepsRowsWithNumbersInARange() throws {
+        let table = try table(#"[{"n":1},{"n":5},{"n":"5"},{},{"n":9.5},{"n":10}]"#)
+        let distribution = try XCTUnwrap(table.distribution(of: table.columns[0], rows: Array(table.elements.indices)))
+        XCTAssertEqual(distribution.bins.reduce(0) { $0 + $1.count }, 4)
+        func rows(_ range: Range<Double>) -> [Int] {
+            table.rows(table.elements.indices, meeting: [JSONTable.Condition(column: table.columns[0], range: range)])
+        }
+        XCTAssertEqual(rows(5..<10), [1, 4])
+        XCTAssertEqual(rows(5..<Double.infinity), [1, 4, 5])
+        for bin in distribution.bins { XCTAssertEqual(rows(bin.range).count, bin.count) }
+    }
+
     func testKeepsRowsWithAValue() throws {
         let table = try table(#"[{"n":1,"s":"a"},{"n":1.0,"s":"b"},{"n":null,"s":"a"},{"s":"a"},{"n":"1","s":""}]"#)
         func rows(_ value: JSONValue, isEqual: Bool = true) -> [Int] {

@@ -55,6 +55,7 @@ struct ShortcutGroup: Identifiable {
                 Entry(keys: "⇧⌘K", action: localized("Color the keyword and show all lines")),
                 Entry(keys: "⌘D", action: localized("Mark the selected line")),
                 Entry(keys: "⌘]  ⌘[", action: localized("Next mark, previous mark")),
+                Entry(keys: "⇧⌘C", action: localized("Copy a summary of the lines shown")),
                 Entry(keys: "⇧⌘S", action: localized("Save the lines or rows shown"))
             ])
         ]

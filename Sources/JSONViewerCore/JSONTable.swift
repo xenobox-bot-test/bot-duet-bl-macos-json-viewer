@@ -17,11 +17,26 @@ public struct JSONTable: Sendable {
         public let column: Column
         public let value: JSONValue
         public let isEqual: Bool
+        public let range: Range<Double>?
 
         public init(column: Column, value: JSONValue, isEqual: Bool) {
             self.column = column
             self.value = value
             self.isEqual = isEqual
+            range = nil
+        }
+
+        public init(column: Column, range: Range<Double>) {
+            self.column = column
+            self.range = range
+            value = .null
+            isEqual = false
+        }
+
+        func isMet(by value: JSONValue) -> Bool {
+            guard let range else { return value.isEquivalent(to: self.value) == isEqual }
+            guard case .number(let number) = value, let amount = number.doubleValue else { return false }
+            return range.contains(amount)
         }
     }
 
@@ -78,8 +93,7 @@ public struct JSONTable: Sendable {
     public func rows(_ rows: some Sequence<Int>, meeting conditions: [Condition]) -> [Int] {
         rows.filter { row in
             conditions.allSatisfy { condition in
-                let value = self.value(row: row, column: condition.column) ?? .null
-                return value.isEquivalent(to: condition.value) == condition.isEqual
+                condition.isMet(by: value(row: row, column: condition.column) ?? .null)
             }
         }
     }
