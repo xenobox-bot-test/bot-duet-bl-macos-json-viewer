@@ -96,7 +96,8 @@ final class PlainTextLogTests: XCTestCase {
         let expected: [String: ViewerDocument.Format] = [
             "server.log": .lines, "server.log.1": .lines, "server.LOG.2026-12-24": .lines, "nohup.out": .lines,
             "notes.txt": .text, "syslog": .text, "server.log.gz": .automatic, "data.json": .automatic, "log.json": .automatic,
-            "users.csv": .csv, "users.TSV": .csv, "deploy.yaml": .yaml, "ci.YML": .yaml, "Info.plist": .propertyList
+            "users.csv": .csv, "users.TSV": .csv, "deploy.yaml": .yaml, "ci.YML": .yaml, "Info.plist": .propertyList,
+            "Cargo.toml": .toml, "Cargo.lock": .toml, "yarn.lock": .automatic
         ]
         for (name, format) in expected {
             XCTAssertEqual(ViewerDocument.Format(fileName: name), format, name)

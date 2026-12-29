@@ -65,6 +65,19 @@ final class FileLoadingTests: XCTestCase {
         XCTAssertEqual(model.error?.column, 3)
     }
 
+    func testOpensTOMLAsTree() async throws {
+        let model = DocumentModel()
+        await model.open(try temporaryFile("Cargo.toml", "[package]\nname = \"api\"\n\n[[bin]]\nname = \"a\"\n"))
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.mode, .tree)
+        XCTAssertEqual(model.jsonValue?["bin"]?[0]?["name"], .string("a"))
+        XCTAssertFalse(model.canShowInRaw)
+        model.text = "[package]\nname = \"api\"\nname = 1\n"
+        await model.waitForParse()
+        XCTAssertEqual(model.error?.reason, .repeatedKey("name"))
+        XCTAssertEqual(model.error?.line, 3)
+    }
+
     func testOpensBinaryPropertyList() async throws {
         let content: [String: Any] = ["CFBundleName": "Viewer", "Count": 3, "On": true, "List": ["a", 1.5]]
         let data = try PropertyListSerialization.data(fromPropertyList: content, format: .binary, options: 0)
