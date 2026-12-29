@@ -125,7 +125,9 @@ public struct NDJSONParser: Sendable {
             let value = try parser.parse(bytes: line)
             return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .json(value))
         } catch let error as JSONParseError {
-            if let fields = LogfmtParser.value(in: line) ?? prefixedFields(in: line) ?? trailingFields(in: line) {
+            let fields = LogfmtParser.value(in: line) ?? AccessLogLine.value(in: line)
+                ?? prefixedFields(in: line) ?? trailingFields(in: line)
+            if let fields {
                 return LogRecord(lineNumber: lineNumber, rawText: rawText, content: .fields(fields))
             }
             let shifted = JSONParseError(
@@ -148,7 +150,7 @@ public struct NDJSONParser: Sendable {
         if let time { rest = UnsafeBufferPointer(rebasing: rest[time.end...]) }
         guard service != nil || time != nil, let first = rest.first else { return nil }
         let json = first == Byte.leftBrace ? (try? parser.parse(bytes: rest)) : nil
-        guard case .object(var members)? = json ?? LogfmtParser.value(in: rest) else { return nil }
+        guard case .object(var members)? = json ?? LogfmtParser.value(in: rest) ?? AccessLogLine.value(in: rest) else { return nil }
         if let time, !members.contains(where: { LogEntry.isTimestampKey($0.key) }) {
             members.insert(JSONMember(key: TimePrefix.key, value: .string(time.text)), at: 0)
         }

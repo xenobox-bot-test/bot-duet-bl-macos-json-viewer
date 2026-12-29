@@ -18,6 +18,11 @@ struct LogfmtParser {
         return .object(members)
     }
 
+    static func fields(in bytes: UnsafeBufferPointer<UInt8>) -> [JSONMember]? {
+        var parser = LogfmtParser(bytes: bytes)
+        return parser.members()
+    }
+
     private mutating func members() -> [JSONMember]? {
         var members: [JSONMember] = []
         while index < bytes.count {
