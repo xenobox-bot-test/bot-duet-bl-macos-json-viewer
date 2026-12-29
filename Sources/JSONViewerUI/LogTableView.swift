@@ -2,6 +2,11 @@ import AppKit
 import JSONViewerCore
 import SwiftUI
 
+private struct FollowRequest {
+    let id: LogEntry.ID
+    let identifier: String
+}
+
 struct LogTableView: NSViewRepresentable {
     let log: LogModel
     let revision: Int
@@ -314,6 +319,10 @@ struct LogTableView: NSViewRepresentable {
             if log.linePattern(of: entry.id) != nil {
                 addItem(localized("Hide Lines Like This"), #selector(hideLines), entry.id, to: menu)
             }
+            for identifier in log.identifiers(of: entry.id) {
+                let title = localized("Show Lines With \(String(identifier.value.prefix(40)))")
+                addItem(title, #selector(showLinesWithIdentifier), FollowRequest(id: entry.id, identifier: identifier.value), to: menu)
+            }
             if log.isFiltering { addItem(localized("Show in Full Log"), #selector(showInFullLog), entry.id, to: menu) }
             guard entry.time != nil else { return }
             menu.addItem(.separator())
@@ -337,6 +346,11 @@ struct LogTableView: NSViewRepresentable {
             let lines = rows.compactMap(entry(at:))
             guard lines.count == 2, let first = lines[0].record.jsonText, let second = lines[1].record.jsonText else { return }
             openText?.compare(first, second, localized("line \(lines[1].id)"))
+        }
+
+        @objc private func showLinesWithIdentifier(_ item: NSMenuItem) {
+            guard let request = item.representedObject as? FollowRequest else { return }
+            Task { await log.showLines(with: request.identifier, from: request.id) }
         }
 
         @objc private func showInFullLog(_ item: NSMenuItem) {

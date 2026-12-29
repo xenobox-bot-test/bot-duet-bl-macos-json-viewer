@@ -97,6 +97,31 @@ final class LogNavigationTests: XCTestCase {
         XCTAssertNil(log.filterToReturnTo)
     }
 
+    func testFollowsAnIdentifierAndReturns() async throws {
+        let (_, log) = try makeLog([
+            "20:00:01 INFO start requestId=req-88f1", "20:00:02 ERROR lost requestId=req-90aa",
+            "20:00:03 ERROR failed requestId=req-88f1", "20:00:04 INFO done"
+        ])
+        log.toggle(.error)
+        await log.waitForFilter()
+        XCTAssertEqual(log.identifiers(of: 3).map(\.value), ["req-88f1"])
+        XCTAssertEqual(log.identifiers(of: 4), [])
+        await log.showLines(with: "req-88f1", from: 3)
+        XCTAssertEqual(log.visibleEntries.map(\.id), [1, 3])
+        XCTAssertEqual(log.selection, 3)
+        XCTAssertEqual(log.filterToReturnTo?.isFiltering, true)
+        await log.showLines(with: "req-90aa", from: 2)
+        XCTAssertEqual(log.visibleEntries.map(\.id), [2])
+        log.returnToFilter()
+        await log.waitForFilter()
+        XCTAssertNil(log.followedIdentifier)
+        XCTAssertEqual(log.visibleEntries.map(\.id), [2, 3])
+        await log.showLines(with: "req-88f1", from: 3)
+        log.keyword = "lost"
+        XCTAssertNil(log.filterToReturnTo)
+        XCTAssertNil(log.followedIdentifier)
+    }
+
     func testStaysWithoutErrorsOrMarks() throws {
         let (_, log) = try makeLog(["20:00:01 INFO ready", "20:00:02 INFO done"])
         XCTAssertFalse(log.hasErrors)
