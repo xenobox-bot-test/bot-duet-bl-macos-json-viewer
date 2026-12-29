@@ -25,6 +25,7 @@ public final class DocumentTabs {
     @ObservationIgnored private(set) var lastCommand = ""
     let search = TabSearch()
     let folder = FolderBrowser()
+    let quickOpen = QuickOpen()
     private var closedTabs: [ClosedTab] = []
     @ObservationIgnored private let recentFiles: RecentFiles?
     @ObservationIgnored private let markedLines: MarkedLines?
@@ -59,6 +60,10 @@ public final class DocumentTabs {
         tabs.append(model)
         selected = model
         return model
+    }
+
+    var recentURLs: [URL] {
+        recentFiles?.urls ?? []
     }
 
     public func select(_ model: DocumentModel) {
