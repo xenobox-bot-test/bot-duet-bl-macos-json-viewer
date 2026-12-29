@@ -24,9 +24,15 @@ public struct GzipDecoder: Sendable {
     private static let chunkLength = 1_048_576
 
     private let limit: Int
+    private let windowBits: Int32
 
     public init(limit: Int = GzipDecoder.defaultLimit) {
+        self.init(limit: limit, windowBits: MAX_WBITS + 16)
+    }
+
+    init(limit: Int, windowBits: Int32) {
         self.limit = limit
+        self.windowBits = windowBits
     }
 
     public static func canDecode(_ data: Data) -> Bool {
@@ -45,7 +51,7 @@ public struct GzipDecoder: Sendable {
             stream.deinitialize(count: 1)
             stream.deallocate()
         }
-        let version = inflateInit2_(stream, MAX_WBITS + 16, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size))
+        let version = inflateInit2_(stream, windowBits, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size))
         guard version == Z_OK else { throw GzipError.damaged }
         defer { inflateEnd(stream) }
         return try data.withUnsafeBytes { try decode($0, with: stream, onProgress: onProgress) }

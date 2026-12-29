@@ -14,7 +14,9 @@ enum DocumentSaving {
     static func saveAs(_ model: DocumentModel, in tabs: DocumentTabs?) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = model.suggestedFileName
-        panel.directoryURL = model.fileURL?.deletingLastPathComponent()
+        if let url = model.fileURL, !UnpackedArchive.contains(url) {
+            panel.directoryURL = url.deletingLastPathComponent()
+        }
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         panel.begin { response in

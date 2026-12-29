@@ -150,7 +150,7 @@ public final class DocumentTabs {
     }
 
     func saveSession() {
-        session?.save(tabs.compactMap(\.fileURL), of: ObjectIdentifier(self))
+        session?.save(tabs.compactMap(\.fileURL).filter { !UnpackedArchive.contains($0) }, of: ObjectIdentifier(self))
     }
 
     public func open(_ urls: [URL]) async {
@@ -162,7 +162,22 @@ public final class DocumentTabs {
             folder.open(url)
             return
         }
+        guard !UnpackedArchive.isArchive(url) else {
+            await openArchive(url)
+            return
+        }
         await open(url, request: nil)
+    }
+
+    private func openArchive(_ url: URL) async {
+        let previousFolder = folder.url
+        folder.open(url)
+        await folder.waitForListing()
+        guard folder.url == url, let listing = folder.listing else { return }
+        recentFiles?.add(url)
+        guard listing.files.count == 1, let file = listing.files.first else { return }
+        if let previousFolder { folder.open(previousFolder) } else { folder.close() }
+        await open(file.url, request: nil)
     }
 
     func open(_ request: WebRequest) async {
@@ -215,7 +230,7 @@ public final class DocumentTabs {
     }
 
     public func openDropped(_ urls: [URL]) async {
-        if selected.mode == .diff, selected.hasDocument, let url = urls.first, !FolderListing.isFolder(url) {
+        if selected.mode == .diff, selected.hasDocument, let url = urls.first, !FolderListing.isFolder(url), !UnpackedArchive.isArchive(url) {
             await selected.compare(with: url)
         } else {
             await open(urls)

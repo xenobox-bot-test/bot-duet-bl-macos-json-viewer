@@ -17,6 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UnsavedChanges.shouldTerminate(sender)
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        UnpackedArchive.removeAll()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
     }

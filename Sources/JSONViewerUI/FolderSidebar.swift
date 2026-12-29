@@ -11,7 +11,7 @@ struct FolderSidebar: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 HStack(spacing: 5) {
-                    Image(systemName: "folder")
+                    Image(systemName: folder.isArchive ? "doc.zipper" : "folder")
                     Text(verbatim: folder.url?.lastPathComponent ?? "")
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -22,8 +22,10 @@ struct FolderSidebar: View {
                 Toggle("Newest First", systemImage: "clock", isOn: $folder.showsNewestFirst)
                     .toggleStyle(.button)
                     .help("Newest First")
-                Button("Read Folder Again", systemImage: "arrow.clockwise", action: folder.read)
-                    .help("Read Folder Again")
+                if !folder.isArchive {
+                    Button("Read Folder Again", systemImage: "arrow.clockwise", action: folder.read)
+                        .help("Read Folder Again")
+                }
                 Button("Close Folder", systemImage: "xmark", action: folder.close)
                     .help("Close Folder")
             }

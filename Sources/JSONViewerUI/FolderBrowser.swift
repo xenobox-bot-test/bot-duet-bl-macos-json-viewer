@@ -12,6 +12,10 @@ final class FolderBrowser {
     var showsNewestFirst = false
     @ObservationIgnored private var task: Task<Void, Never>?
 
+    var isArchive: Bool {
+        url.map(UnpackedArchive.isArchive) ?? false
+    }
+
     var files: [FolderFile] {
         guard let listing else { return [] }
         let word = filter.trimmingCharacters(in: .whitespaces)
@@ -20,7 +24,7 @@ final class FolderBrowser {
     }
 
     func open(_ url: URL) {
-        if self.url != url {
+        if self.url != url || isArchive {
             listing = nil
             filter = ""
         }
@@ -38,11 +42,13 @@ final class FolderBrowser {
     }
 
     func read() {
-        guard let url else { return }
+        guard let url, !isArchive || listing == nil else { return }
         task?.cancel()
         isReading = true
         task = Task { [weak self] in
-            let reading = Task.detached(priority: .userInitiated) { Result { try FolderListing(url) } }
+            let reading = Task.detached(priority: .userInitiated) {
+                Result { try FolderListing(UnpackedArchive.isArchive(url) ? UnpackedArchive.unpack(url) : url) }
+            }
             let result = await withTaskCancellationHandler {
                 await reading.value
             } onCancel: {
@@ -69,7 +75,7 @@ final class FolderBrowser {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
-        panel.directoryURL = tabs.folder.url ?? tabs.selected.fileURL?.deletingLastPathComponent()
+        panel.directoryURL = tabs.folder.isArchive ? nil : tabs.folder.url ?? tabs.selected.fileURL?.deletingLastPathComponent()
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
             tabs.folder.open(url)
