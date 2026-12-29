@@ -12,7 +12,7 @@ extension LogModel {
         let filter = settings
         selection = id
         followedIdentifier = nil
-        clearFilter()
+        showEverything()
         filterToReturnTo = filter
         await waitForFilter()
         reveal(id)
@@ -27,7 +27,7 @@ extension LogModel {
         let filter = filterToReturnTo ?? settings
         selection = id
         followedIdentifier = nil
-        clearFilter()
+        showEverything()
         followedIdentifier = identifier
         keyword = identifier
         filterToReturnTo = filter
@@ -35,14 +35,9 @@ extension LogModel {
         reveal(id)
     }
 
-    private func clearFilter() {
-        levels = []
-        keyword = ""
-        conditionText = ""
+    private func showEverything() {
+        clearFilter()
         clearTimes()
-        pattern = nil
-        hiddenPatterns = []
-        baseline = nil
     }
 
     func returnToFilter() {
