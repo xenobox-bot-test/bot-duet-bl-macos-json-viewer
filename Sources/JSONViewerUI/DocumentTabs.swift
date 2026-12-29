@@ -51,6 +51,7 @@ public final class DocumentTabs {
             guard let self else { return false }
             return self.selected === model && self.isAppActive()
         }
+        model.onAwaitedLine = AwaitedLine.announce
     }
 
     @discardableResult

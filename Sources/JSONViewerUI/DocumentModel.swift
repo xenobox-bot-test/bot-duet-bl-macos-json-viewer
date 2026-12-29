@@ -157,6 +157,7 @@ public final class DocumentModel: Identifiable {
     private var canFollowMerged = false
     private(set) var unseenErrors = 0
     @ObservationIgnored var isOnScreen: @MainActor () -> Bool = { true }
+    @ObservationIgnored var onAwaitedLine: @MainActor () -> Void = {}
     public private(set) var isChangedOnDisk = false
     public private(set) var isOutdated = false
     public private(set) var saveError: String?
@@ -171,6 +172,7 @@ public final class DocumentModel: Identifiable {
     @ObservationIgnored private var dismissedStamp: FileStamp?
 
     @ObservationIgnored private var followTask: Task<Void, Never>?
+    @ObservationIgnored private var hasReadFollowedFile = false
     @ObservationIgnored private var format = ViewerDocument.Format.automatic
     @ObservationIgnored private var isFormattedTextStale = true
     @ObservationIgnored private var treeState: TreeState?
@@ -565,6 +567,7 @@ public final class DocumentModel: Identifiable {
         guard canFollow, !isFollowing, let log else { return }
         isFollowing = true
         isOutdated = false
+        hasReadFollowedFile = false
         if mergedURLs.isEmpty, let followedURL {
             follow(LogFollower(url: followedURL), every: interval)
         } else {
@@ -595,7 +598,13 @@ public final class DocumentModel: Identifiable {
     private func showFollowed(_ update: LogUpdate) {
         guard !Task.isCancelled else { return }
         let errorsBefore = log?.errorCount ?? 0
+        let isFirstReading = !hasReadFollowedFile && mergedURLs.isEmpty
+        hasReadFollowedFile = true
+        let firstNewLine = isFirstReading ? max(update.firstLine, log?.entries.last?.id ?? 1) : update.firstLine
+        let isRewritten = update.restartsFile && !isFirstReading
+        let knownLines = isRewritten ? 0 : log?.awaitedLines(from: firstNewLine).count ?? 0
         show(update)
+        if log?.findAwaitedLine(from: firstNewLine, knownCount: knownLines) == true { onAwaitedLine() }
         if update.restartsFile { restoreMarks() }
         if !isOnScreen() { unseenErrors += max((log?.errorCount ?? 0) - errorsBefore, 0) }
     }

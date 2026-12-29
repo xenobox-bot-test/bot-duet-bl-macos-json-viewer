@@ -363,6 +363,7 @@ public struct ContentView: View {
                 isFollowing: model.isFollowing,
                 name: model.title,
                 otherLogs: tabs?.comparable(with: model).filter { $0.log != nil } ?? [],
+                onFollow: model.canFollow ? { model.startFollowing() } : nil,
                 onExport: chooseLogExportFile
             )
         } else if model.mode == .table, let table = model.table {
