@@ -109,4 +109,15 @@ final class JSONPathQueryTests: XCTestCase {
         let repeated = try JSONPathQuery(deepest.location.description).evaluate(value)
         XCTAssertEqual(repeated, [deepest])
     }
+
+    func testWritesPathsForJQ() {
+        let paths: [([PathComponent], String)] = [
+            ([], "."), ([.index(2)], ".[2]"), ([.key("a_1"), .index(0), .key("b")], ".a_1[0].b"),
+            ([.key("x-y"), .key("c")], ".[\"x-y\"].c"), ([.key("a"), .key("1b"), .key("한글"), .key("")], ".a[\"1b\"][\"한글\"][\"\"]"),
+            ([.key("a \"b\"\\")], ".[\"a \\\"b\\\"\\\\\"]"),
+        ]
+        for (components, filter) in paths {
+            XCTAssertEqual(JSONLocation(components: components).jqFilter, filter)
+        }
+    }
 }

@@ -196,6 +196,19 @@ final class EnginePerformanceTests: XCTestCase {
         }
     }
 
+    func testReadsLargeAccessLog() throws {
+        let lines = (0..<LargeInput.recordCount).map { index in
+            "10.0.0.\(index % 250) - - [24/Dec/2026:20:00:01 +0900] \"GET /v1/items/\(index)?a=1 HTTP/1.1\" 200 \(index) \"-\" \"curl/8.7.1\" rt=0.\(index % 977)"
+        }
+        let data = Data(lines.joined(separator: "\n").utf8)
+        let (entries, seconds) = Measurement.seconds("read access log of \(LargeInput.recordCount) lines") {
+            LogEntry.entries(from: NDJSONParser().parse(data))
+        }
+        XCTAssertEqual(entries.count, LargeInput.recordCount)
+        XCTAssertTrue(entries.allSatisfy { $0.level == .info && $0.record.value?["rt"] != nil })
+        XCTAssertLessThan(seconds, 2)
+    }
+
     func testChecksLargeDocumentWithSchema() throws {
         let value = try JSONParser().parse(LargeInput.document)
         let schema = try XCTUnwrap(JSONSchema(root: JSONParser().parse("""
