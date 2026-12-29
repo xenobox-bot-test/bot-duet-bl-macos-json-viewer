@@ -76,6 +76,22 @@ final class ArrayTableTests: XCTestCase {
         XCTAssertNil(tableModel.columnSummary)
     }
 
+    func testShowsOnlyRowsOfAHistogramBar() async throws {
+        let model = DocumentModel(text: #"[{"ms":1},{"ms":2},{"ms":2},{"ms":900}]"#)
+        let table = try await show(model)
+        let tableModel = try XCTUnwrap(model.table)
+        let ms = try XCTUnwrap(tableModel.shownColumns.first)
+        let found = await tableModel.distribution(of: ms)
+        let bin = try XCTUnwrap(found?.bins.first)
+        XCTAssertEqual(NumberHistogram.title(of: bin), "0 to below 50, 3 rows")
+        tableModel.add(JSONTable.Condition(column: ms, range: bin.range))
+        await tableModel.waitForTable()
+        EventPump.run(for: 0.3)
+        XCTAssertEqual(column(1, of: table), ["1", "2", "2"])
+        XCTAssertEqual(tableModel.conditions.map(\.title), ["ms: 0 to below 50"])
+        XCTAssertEqual(NumberHistogram.title(of: 1_500..<Double.infinity), "1,500 or more")
+    }
+
     func testEditsAValueAndStaysAtTheSamePlace() async throws {
         let items = (0..<300).map { "{\"n\":\($0),\"in\":{\"v\":\"x\($0)\"}}" }.joined(separator: ",")
         let model = DocumentModel(text: "{\"items\":[\(items)]}")

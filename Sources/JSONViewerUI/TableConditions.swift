@@ -3,6 +3,7 @@ import SwiftUI
 
 extension JSONTable.Condition {
     var title: String {
+        if let range { return "\(column.name): \(NumberHistogram.title(of: range))" }
         let text = value == .string("") ? localized("(empty)") : value.scalarText ?? ""
         return "\(column.name) \(isEqual ? "=" : "≠") \(text)"
     }
@@ -52,6 +53,7 @@ struct ColumnValuesView: View {
     let model: TableModel
     @State private var column: JSONTable.Column?
     @State private var values: LogFieldValues?
+    @State private var distribution: NumberDistribution?
     @Environment(\.openText) private var openText
 
     init(model: TableModel) {
@@ -70,6 +72,9 @@ struct ColumnValuesView: View {
                 Text(ColumnValuesView.summary(of: values))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let distribution {
+                    NumberHistogram(distribution: distribution) { model.add(JSONTable.Condition(column: column, range: $0)) }
+                }
                 list(values, of: column)
                 if let openText {
                     Button("Compare These Groups in New Tab", systemImage: "tablecells.badge.ellipsis") {
@@ -84,11 +89,15 @@ struct ColumnValuesView: View {
             }
         }
         .padding(12)
-        .frame(width: 340, height: 380)
+        .frame(width: 340, height: 440)
+        .onChange(of: column) { distribution = nil }
         .task(id: Request(column: column, revision: model.revision)) {
             guard let column else { return }
             let values = await model.values(of: column)
-            if !Task.isCancelled { self.values = values }
+            let distribution = await model.distribution(of: column)
+            guard !Task.isCancelled else { return }
+            self.values = values
+            self.distribution = distribution
         }
     }
 

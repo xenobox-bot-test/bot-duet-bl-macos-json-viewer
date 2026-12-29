@@ -103,6 +103,12 @@ final class TableModel {
         return await Task.detached { LogFieldValues(of: column, in: table, rows: rows) }.value
     }
 
+    func distribution(of column: JSONTable.Column) async -> NumberDistribution? {
+        guard let table else { return nil }
+        let rows = order ?? Array(table.elements.indices)
+        return await Task.detached { table.distribution(of: column, rows: rows) }.value
+    }
+
     func groupsText(by column: JSONTable.Column) async -> String {
         guard let table else { return "" }
         let rows = order ?? Array(table.elements.indices)
