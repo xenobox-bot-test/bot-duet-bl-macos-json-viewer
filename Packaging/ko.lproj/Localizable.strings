@@ -473,6 +473,7 @@
 "This is not a valid property list" = "올바른 속성 목록(plist)이 아닙니다";
 "This is not a valid regular expression" = "올바른 정규식이 아닙니다";
 "This is not a valid regular expression, so it is searched for as text" = "올바른 정규식이 아니어서 적힌 글자 그대로 찾습니다";
+"This is not valid XML" = "올바른 XML이 아닙니다";
 "This kind of key cannot be shown" = "이런 형태의 키는 보여 줄 수 없습니다";
 "Time" = "시각";
 "Time Since Previous Line" = "윗줄과의 시간 차이";

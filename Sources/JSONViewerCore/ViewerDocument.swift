@@ -11,11 +11,17 @@ public enum ViewerDocument: Hashable, Sendable {
         case toml
         case propertyList
         case settings
+        case xml
 
         private static let lockFiles: Set<String> = ["cargo.lock", "poetry.lock", "uv.lock", "pdm.lock"]
 
         public var isConverted: Bool {
-            self == .csv || self == .yaml || self == .toml || self == .propertyList || self == .settings
+            switch self {
+            case .csv, .yaml, .toml, .propertyList, .settings, .xml:
+                return true
+            case .automatic, .json, .lines, .text:
+                return false
+            }
         }
 
         public init(fileExtension: String) {
@@ -34,6 +40,8 @@ public enum ViewerDocument: Hashable, Sendable {
                 self = .propertyList
             case "ini", "cfg", "properties", "env", "editorconfig", "gitconfig", "npmrc":
                 self = .settings
+            case "xml", "xsd", "wsdl", "pom", "csproj", "vcxproj", "nuspec", "resx", "storyboard", "xib", "xcscheme", "rss", "atom", "gpx", "kml":
+                self = .xml
             default:
                 self = .automatic
             }
@@ -87,6 +95,8 @@ public enum ViewerDocument: Hashable, Sendable {
             self = .json(try PropertyListReader().parse(data))
         case .settings:
             self = .json(SettingsParser().parse(data))
+        case .xml:
+            self = .json(try XMLReader().parse(data, onProgress: onProgress))
         case .automatic, .text:
             do {
                 self = .json(try parser.parse(data, onProgress: onProgress))

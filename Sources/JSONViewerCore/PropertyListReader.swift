@@ -34,7 +34,7 @@ public struct PropertyListReader: Sendable {
         )
     }
 
-    private static func offset(ofLine line: Int, in data: Data) -> Int {
+    static func offset(ofLine line: Int, in data: Data) -> Int {
         var remaining = line - 1
         guard remaining > 0 else { return 0 }
         for (offset, byte) in data.enumerated() where byte == Byte.lineFeed {
