@@ -133,6 +133,37 @@ final class TreeTableTests: XCTestCase {
         }
     }
 
+    func testGoesToReferenceAndBack() async throws {
+        let model = DocumentModel(text: #"""
+        {"paths":{"order":{"$ref":"#/parts/Order"},"broken":{"$ref":"#/parts/None"}},"parts":{"Item":{"type":"object"},"Order":{"item":{"$ref":"#/parts/Item"}}}}
+        """#)
+        let table = try showTable(model)
+        let tree = try XCTUnwrap(model.tree)
+        XCTAssertNil(tree.reference(at: [0, 1]))
+        XCTAssertNil(tree.reference(at: [1]))
+        XCTAssertFalse(tree.history.canGoBack)
+        tree.goToReference(at: [0, 0, 0])
+        XCTAssertEqual(tree.selection, [1, 1])
+        tree.goToReference(at: [1, 1, 0])
+        settle()
+        XCTAssertEqual(texts(table)[table.selectedRow], "Item: {1}")
+        tree.goBack()
+        XCTAssertEqual(tree.selection, [1, 1, 0])
+        tree.goBack()
+        XCTAssertEqual(tree.selection, [0, 0, 0])
+        XCTAssertFalse(tree.history.canGoBack)
+        tree.goForward()
+        tree.goForward()
+        XCTAssertEqual(tree.selection, [1, 0])
+        XCTAssertFalse(tree.history.canGoForward)
+        let restored = TreeModel(outline: tree.outline)
+        restored.restore(tree.state)
+        restored.goBack()
+        XCTAssertEqual(restored.selection, [1, 1, 0])
+        restored.show([0])
+        XCTAssertFalse(restored.history.canGoForward)
+    }
+
     func testKeepsTheTreeWhenTheFileIsReadAgain() async throws {
         let items = (0..<300).map { "{\"id\":\($0),\"tags\":[\"t\($0)\"]}" }.joined(separator: ",")
         let url = try temporaryFile("{\"items\":[\(items)],\"next\":null}")

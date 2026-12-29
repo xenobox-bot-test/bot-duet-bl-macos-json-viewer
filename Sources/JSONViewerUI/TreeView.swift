@@ -197,6 +197,9 @@ struct TreeTableView: NSViewRepresentable {
                 addItem(localized("Copy Key"), #selector(copyKey), for: row, to: menu)
             }
             addItem(localized("Copy Path"), #selector(copyPath), for: row, to: menu)
+            if model.reference(at: row.id) != nil {
+                addItem(localized("Go to Reference"), #selector(goToReference), for: row, to: menu)
+            }
             if row.isExpandable {
                 addTypeMenu(for: row, to: menu)
                 addItem(localized("Copy as YAML"), #selector(copyYAML), for: row, to: menu)
@@ -228,6 +231,11 @@ struct TreeTableView: NSViewRepresentable {
                 addItem(localized("Delete"), #selector(removeItem), for: row, to: menu)
             }
             addItem(localized("Show in Raw"), #selector(showInRaw), for: row, to: menu)
+        }
+
+        @objc private func goToReference(_ item: NSMenuItem) {
+            guard let path = path(of: item) else { return }
+            model.goToReference(at: path)
         }
 
         @objc private func togglePin(_ item: NSMenuItem) {

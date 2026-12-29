@@ -45,6 +45,7 @@ struct ShortcutGroup: Identifiable {
             ShortcutGroup(title: localized("Tree"), entries: [
                 Entry(keys: "←  →", action: localized("Collapse, expand")),
                 Entry(keys: "⌥←  ⌥→", action: localized("Collapse, expand with everything inside")),
+                Entry(keys: "⌃⌘←  ⌃⌘→", action: localized("Go back or forward in the tree")),
                 Entry(keys: "⌃⌘1–⌃⌘5", action: localized("Expand the tree to a level")),
                 Entry(keys: "⌥↑  ⌥↓", action: localized("Move the selected item"))
             ]),

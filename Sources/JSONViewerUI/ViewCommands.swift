@@ -22,6 +22,12 @@ public struct ViewCommands: Commands {
                 }
             }
             .disabled(tabs?.selected.activeTree == nil || tabs?.selected.mode != .tree)
+            Button("Back to Earlier Item") { tabs?.selected.tree?.goBack() }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .control])
+                .disabled(tabs?.selected.tree?.history.canGoBack != true || tabs?.selected.mode != .tree)
+            Button("Forward to Later Item") { tabs?.selected.tree?.goForward() }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .control])
+                .disabled(tabs?.selected.tree?.history.canGoForward != true || tabs?.selected.mode != .tree)
             Divider()
         }
         CommandGroup(replacing: .help) {
