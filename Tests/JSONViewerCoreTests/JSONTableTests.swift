@@ -146,6 +146,14 @@ final class JSONTableTests: XCTestCase {
         XCTAssertEqual(table.order(by: table.columns[0], ascending: false), [1, 5, 0, 6, 3, 4, 2])
     }
 
+    func testFollowsAnEarlierOrderForEqualCells() throws {
+        let table = try table(#"[{"s":2,"t":3},{"s":1,"t":2},{"s":2,"t":1},{"s":1,"t":4},{"t":0}]"#)
+        let byTime = table.order(by: table.columns[1], ascending: false)
+        XCTAssertEqual(byTime, [3, 0, 1, 2, 4])
+        XCTAssertEqual(table.order(by: table.columns[0], ascending: true, after: byTime), [3, 1, 0, 2, 4])
+        XCTAssertEqual(table.order(by: table.columns[0], ascending: false, after: byTime), [0, 2, 3, 1, 4])
+    }
+
     func testFindsRowsByTheirValues() throws {
         let table = try table(#"[{"name":"Kim","tags":["vip"]},{"name":"lee","age":31},{"kim":null},{"in":{"x":"KIM"}}]"#)
         XCTAssertEqual(table.rows(0..<4, containing: "kim"), [0, 3])

@@ -10,11 +10,12 @@ public enum ViewerDocument: Hashable, Sendable {
         case yaml
         case toml
         case propertyList
+        case settings
 
         private static let lockFiles: Set<String> = ["cargo.lock", "poetry.lock", "uv.lock", "pdm.lock"]
 
         public var isConverted: Bool {
-            self == .csv || self == .yaml || self == .toml || self == .propertyList
+            self == .csv || self == .yaml || self == .toml || self == .propertyList || self == .settings
         }
 
         public init(fileExtension: String) {
@@ -31,6 +32,8 @@ public enum ViewerDocument: Hashable, Sendable {
                 self = .toml
             case "plist", "entitlements", "xcprivacy", "strings", "stringsdict":
                 self = .propertyList
+            case "ini", "cfg", "properties", "env", "editorconfig", "gitconfig", "npmrc":
+                self = .settings
             default:
                 self = .automatic
             }
@@ -39,6 +42,10 @@ public enum ViewerDocument: Hashable, Sendable {
         public init(fileName: String) {
             guard !Format.lockFiles.contains(fileName.lowercased()) else {
                 self = .toml
+                return
+            }
+            guard !fileName.lowercased().hasPrefix(".env.") else {
+                self = .settings
                 return
             }
             let parts = fileName.lowercased().split(separator: ".", omittingEmptySubsequences: false)
@@ -78,6 +85,8 @@ public enum ViewerDocument: Hashable, Sendable {
             self = .json(try TOMLParser().parse(data, onProgress: onProgress))
         case .propertyList:
             self = .json(try PropertyListReader().parse(data))
+        case .settings:
+            self = .json(SettingsParser().parse(data))
         case .automatic, .text:
             do {
                 self = .json(try parser.parse(data, onProgress: onProgress))

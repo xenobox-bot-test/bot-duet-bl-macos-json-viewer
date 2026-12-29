@@ -67,8 +67,10 @@ public struct JSONTable: Sendable {
         value(row: row, column: column)?.summaryText ?? ""
     }
 
-    public func order(by column: Column, ascending: Bool) -> [Int] {
+    public func order(by column: Column, ascending: Bool, after earlierOrder: [Int]? = nil) -> [Int] {
         let keys = elements.indices.map { SortKey(value(row: $0, column: column)) }
+        var places = Array(elements.indices)
+        for (place, row) in (earlierOrder ?? []).enumerated() { places[row] = place }
         return elements.indices.sorted { left, right in
             let (first, second) = (keys[left], keys[right])
             if first.rank != second.rank {
@@ -81,7 +83,7 @@ public struct JSONTable: Sendable {
             if first.text != second.text {
                 return ascending ? first.text < second.text : first.text > second.text
             }
-            return left < right
+            return places[left] < places[right]
         }
     }
 

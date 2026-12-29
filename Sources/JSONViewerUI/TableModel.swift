@@ -5,6 +5,7 @@ import Observation
 struct TableState: Sendable {
     let source: JSONLocation?
     let sorting: TableModel.Sorting?
+    let earlierSortings: [TableModel.Sorting]
     let filterText: String
     let conditions: [JSONTable.Condition]
     let hiddenColumns: Set<JSONTable.Column>
@@ -19,10 +20,13 @@ final class TableModel {
         let ascending: Bool
     }
 
+    private static let mostEarlierSortings = 2
+
     private(set) var sources: [JSONTableSource] = []
     private(set) var source: JSONTableSource?
     private(set) var table: JSONTable?
     private(set) var sorting: Sorting?
+    private(set) var earlierSortings: [Sorting] = []
     private(set) var columnSummary: JSONColumnSummary?
     private(set) var hiddenColumns: Set<JSONTable.Column> = []
     private(set) var conditions: [JSONTable.Condition] = []
@@ -70,7 +74,10 @@ final class TableModel {
             ? localized("first \(table.columns.count) of \(table.columns.count + table.hiddenColumnCount) columns")
             : hiddenColumns.isEmpty ? localized("\(table.columns.count) columns")
             : localized("\(shownColumns.count) of \(table.columns.count) columns")
-        return "\(rows), \(columns)"
+        guard let sorting, !earlierSortings.isEmpty else { return "\(rows), \(columns)" }
+        let names = ([sorting] + earlierSortings).map(\.column.name).joined(separator: " › ")
+        let order = localized("sorted by \(names)")
+        return "\(rows), \(columns), \(order)"
     }
 
     var shownColumns: [JSONTable.Column] {
@@ -135,6 +142,7 @@ final class TableModel {
         pendingState ?? TableState(
             source: source?.location,
             sorting: sorting,
+            earlierSortings: earlierSortings,
             filterText: filterText,
             conditions: conditions,
             hiddenColumns: hiddenColumns,
@@ -145,10 +153,16 @@ final class TableModel {
     private nonisolated static func order(
         of table: JSONTable,
         by sorting: Sorting?,
+        then earlierSortings: [Sorting],
         meeting conditions: [JSONTable.Condition],
         containing query: String
     ) -> [Int]? {
-        let sorted = sorting.map { table.order(by: $0.column, ascending: $0.ascending) }
+        let sorted = sorting.map { sorting in
+            let earlierOrder = earlierSortings.reversed().reduce(nil as [Int]?) { order, earlier in
+                table.order(by: earlier.column, ascending: earlier.ascending, after: order)
+            }
+            return table.order(by: sorting.column, ascending: sorting.ascending, after: earlierOrder)
+        }
         guard !query.isEmpty || !conditions.isEmpty else { return sorted }
         let rows = table.rows(sorted ?? Array(table.elements.indices), meeting: conditions)
         return query.isEmpty ? rows : table.rows(rows, containing: query)
@@ -159,19 +173,21 @@ final class TableModel {
         self.source = source
         let root = root
         let query = state?.filterText ?? ""
-        let (table, sorting, conditions, order) = await Task.detached {
-            () -> (JSONTable?, Sorting?, [JSONTable.Condition], [Int]?) in
-            guard let table = source?.value(in: root).flatMap({ JSONTable($0) }) else { return (nil, nil, [], nil) }
+        let (table, sorting, earlierSortings, conditions, order) = await Task.detached {
+            () -> (JSONTable?, Sorting?, [Sorting], [JSONTable.Condition], [Int]?) in
+            guard let table = source?.value(in: root).flatMap({ JSONTable($0) }) else { return (nil, nil, [], [], nil) }
             let sorting = state?.sorting.flatMap { table.columns.contains($0.column) ? $0 : nil }
             let conditions = state?.conditions.filter { table.columns.contains($0.column) } ?? []
-            let order = TableModel.order(of: table, by: sorting, meeting: conditions, containing: query)
-            return (table, sorting, conditions, order)
+            let earlier = sorting == nil ? [] : state?.earlierSortings.filter { table.columns.contains($0.column) } ?? []
+            let order = TableModel.order(of: table, by: sorting, then: earlier, meeting: conditions, containing: query)
+            return (table, sorting, earlier, conditions, order)
         }.value
         guard !Task.isCancelled else { return }
         pendingState = nil
         scrollOrigin = state?.scrollOrigin
         self.table = table
         self.sorting = sorting
+        self.earlierSortings = earlierSortings
         self.conditions = conditions
         self.order = order
         let hidden = state?.hiddenColumns.intersection(table?.columns ?? []) ?? []
@@ -185,6 +201,14 @@ final class TableModel {
 
     func sort(_ sorting: Sorting?) {
         guard table != nil, !isLoading, sorting != self.sorting else { return }
+        if let sorting, let current = self.sorting {
+            if current.column != sorting.column {
+                let others = ([current] + earlierSortings).filter { $0.column != sorting.column }
+                earlierSortings = Array(others.prefix(TableModel.mostEarlierSortings))
+            }
+        } else {
+            earlierSortings = []
+        }
         self.sorting = sorting
         refreshOrder()
     }
@@ -192,6 +216,7 @@ final class TableModel {
     private func refreshOrder(after delay: Duration = .zero) {
         guard let table, !isLoading else { return }
         let sorting = sorting
+        let earlierSortings = earlierSortings
         let conditions = conditions
         let query = filterText
         task?.cancel()
@@ -199,7 +224,7 @@ final class TableModel {
             if delay > .zero { try? await Task.sleep(for: delay) }
             guard !Task.isCancelled else { return }
             let order = await Task.detached {
-                TableModel.order(of: table, by: sorting, meeting: conditions, containing: query)
+                TableModel.order(of: table, by: sorting, then: earlierSortings, meeting: conditions, containing: query)
             }.value
             guard !Task.isCancelled, let self else { return }
             self.order = order

@@ -144,6 +144,31 @@ final class ArrayTableTests: XCTestCase {
         XCTAssertEqual(column(1, of: table), ["a", "b1", "b2", "b3"])
     }
 
+    func testSortsEqualRowsByTheEarlierColumns() async throws {
+        let model = DocumentModel(text: #"[{"s":2,"m":"b","t":3},{"s":1,"m":"a","t":2},{"s":2,"m":"b","t":1},{"s":1,"m":"b","t":4}]"#)
+        model.mode = .table
+        let table = try XCTUnwrap(model.table)
+        await table.waitForTable()
+        let columns = table.shownColumns
+        for (index, ascending) in [(2, true), (0, true), (1, false)] {
+            table.sort(TableModel.Sorting(column: columns[index], ascending: ascending))
+            await table.waitForTable()
+        }
+        XCTAssertEqual((0..<4).map { table.element(at: $0) }, [3, 2, 0, 1])
+        XCTAssertEqual(table.earlierSortings.map(\.column.name), ["s", "t"])
+        XCTAssertTrue(table.summary.hasSuffix("sorted by m › s › t"))
+        table.sort(TableModel.Sorting(column: columns[1], ascending: true))
+        await table.waitForTable()
+        XCTAssertEqual((0..<4).map { table.element(at: $0) }, [1, 3, 2, 0])
+        let restored = TableModel(root: try XCTUnwrap(model.jsonValue), state: table.state)
+        await restored.waitForTable()
+        XCTAssertEqual((0..<4).map { restored.element(at: $0) }, [1, 3, 2, 0])
+        table.sort(nil)
+        await table.waitForTable()
+        XCTAssertTrue(table.earlierSortings.isEmpty)
+        XCTAssertEqual((0..<4).map { table.element(at: $0) }, [0, 1, 2, 3])
+    }
+
     func testKeepsRowsWithAChosenValue() async throws {
         let model = DocumentModel(text: #"[{"s":200,"m":"a"},{"s":500,"m":"b"},{"s":500,"m":"c"},{"s":404,"m":"b"}]"#)
         let table = try await show(model)
