@@ -229,6 +229,7 @@
 "Fold Stack Traces" = "스택 트레이스 접기";
 "Follow" = "이어 보기";
 "Follow a log, go to a line in Raw and Formatted" = "로그 이어 보기, 원본과 정리 보기에서는 줄로 가기";
+"Follow logs as soon as they open" = "로그를 열면 바로 이어 보기";
 "Format Text" = "글 정리";
 "Formatted" = "정리";
 "Forward to Later Item" = "다음에 보던 항목으로";
@@ -312,6 +313,7 @@
 "Nesting exceeds %lld levels" = "겹친 깊이가 %lld단계를 넘습니다";
 "New Tab" = "새 탭";
 "New Tab From Clipboard" = "클립보드로 새 탭";
+"New documents" = "새 문서";
 "New errors since you last looked" = "마지막으로 본 뒤에 쌓인 오류";
 "New tab, close the tab" = "새 탭, 탭 닫기";
 "Newest First" = "최근에 바뀐 파일부터";
@@ -365,8 +367,10 @@
 "Open tab" = "열린 탭";
 "Open the copied text in a new tab" = "복사해 둔 글을 새 탭으로 열기";
 "Open the decoded JSON in a new tab" = "풀어 쓴 JSON을 새 탭에서 열기";
+"Open the files of last time again" = "지난번에 열어 둔 파일 다시 열기";
 "Open the last closed tab again" = "방금 닫은 탭 다시 열기";
 "Open the lines shown as a table in a new tab, to sort and sum up their fields" = "보이는 줄을 새 탭에 표로 열어 정렬하고 합계 내기";
+"Open the settings" = "설정 열기";
 "Open the values found in a new tab, as a table if they are objects" = "찾은 값을 새 탭에 열기. 객체면 표로 엽니다";
 "Opening %@" = "%@ 여는 중";
 "Overwrite" = "덮어쓰기";
@@ -465,7 +469,9 @@
 "Stop waiting for this text" = "이 글을 그만 기다립니다";
 "Table" = "표";
 "Tabs" = "탭 문자";
+"Text" = "글자";
 "Text or a regular expression like /^id$/ finds keys and values. A JSONPath such as $.items[?(@.price > 10)] finds places." = "글자나 /^id$/ 같은 정규식으로 키와 값을 찾습니다. $.items[?(@.price > 10)] 같은 JSONPath는 자리를 찾습니다.";
+"Text size %lld" = "글자 크기 %lld";
 "Text to look for, or a regular expression between slashes like /time(d )?out/" = "찾을 글자나 /time(d )?out/처럼 빗금 사이에 넣은 정규식";
 "Texts over 8 MB are shown without breaking lines" = "8MB가 넘는 글은 줄을 접지 않습니다";
 "The aliases repeat too many values" = "별칭이 되풀이하는 값이 너무 많습니다";
@@ -530,6 +536,7 @@
 "Wait for the Keyword to Appear" = "키워드가 나올 때까지 기다리기";
 "Waiting for %@" = "기다리는 글: %@";
 "What Takes Space" = "자리를 많이 차지하는 항목";
+"When the app opens" = "앱을 열 때";
 "Wrap Lines" = "줄 접기";
 "YAML" = "YAML";
 "YAML cannot be indented with tabs" = "YAML은 탭으로 들여쓸 수 없습니다";

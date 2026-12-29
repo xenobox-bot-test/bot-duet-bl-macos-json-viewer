@@ -242,6 +242,35 @@ final class DocumentTabsTests: XCTestCase {
         XCTAssertTrue(session.previousFiles.isEmpty)
     }
 
+    func testFollowsThePreferences() async throws {
+        let name = "JSONViewerTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        let files = [try file("a.json", #"{"b":1,"a":2}"#), try file("b.log", "2026-12-24T20:00:01Z INFO one\n")]
+        await DocumentTabs(session: TabSession(defaults: defaults)).open(files)
+        let preferences = Preferences(defaults: defaults)
+        XCTAssertEqual(preferences.formatter, JSONFormatter())
+        let first = DocumentTabs(session: TabSession(defaults: defaults), preferences: preferences)
+        await first.reopenFilesAtLaunch()
+        XCTAssertTrue(first.selected.isBlank)
+        preferences.indentation = .tabs
+        preferences.sortsKeys = true
+        preferences.followsLogs = true
+        preferences.showsLocalTimes = true
+        preferences.reopensFiles = true
+        let saved = Preferences(defaults: defaults)
+        let tabs = DocumentTabs(session: TabSession(defaults: defaults), preferences: saved)
+        await tabs.reopenFilesAtLaunch()
+        XCTAssertEqual(titles(tabs), ["a.json", "b.log"])
+        XCTAssertFalse(tabs.tabs[0].isFollowing)
+        XCTAssertTrue(tabs.tabs[1].isFollowing)
+        XCTAssertEqual(tabs.tabs[1].log?.showsLocalTimes, true)
+        for model in tabs.tabs { XCTAssertEqual(model.formatter, JSONFormatter(style: .pretty(indent: "\t"), sortsKeys: true)) }
+        tabs.tabs[1].stopFollowing()
+        await tabs.reopenFilesAtLaunch()
+        XCTAssertEqual(tabs.tabs.count, 2)
+    }
+
     func testMovesBetweenTabs() {
         let tabs = DocumentTabs()
         tabs.add()
