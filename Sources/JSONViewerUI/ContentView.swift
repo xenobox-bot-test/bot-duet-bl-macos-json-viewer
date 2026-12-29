@@ -316,6 +316,7 @@ public struct ContentView: View {
                 buffer: model.rawText,
                 revision: model.rawText.revision,
                 onEdit: { model.text = $0 },
+                onSelect: model.moveCursor,
                 errorRange: model.error?.utf16Range(in: model.text),
                 errorFocusRequest: model.errorFocusRequest,
                 findRequest: findRequest,
@@ -449,7 +450,9 @@ struct StatusBar: View {
             if model.mode == .tree, let tree = model.tree {
                 SizesButton(tree: tree, onShow: model.showInTree)
             }
-            if let location = model.activeTree?.selectedLocation {
+            if model.mode == .raw, let location = model.cursorPlace.location {
+                CursorPlaceButton(location: location, onShow: model.showInTree(at:))
+            } else if let location = model.activeTree?.selectedLocation {
                 Text(location.description)
                     .font(.system(.callout, design: .monospaced))
                     .foregroundStyle(.secondary)

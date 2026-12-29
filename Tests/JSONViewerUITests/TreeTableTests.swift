@@ -178,6 +178,27 @@ final class TreeTableTests: XCTestCase {
         }
     }
 
+    func testShowsThePlaceOfTheCursorInRaw() async throws {
+        let model = DocumentModel(text: sample)
+        model.mode = .raw
+        _ = try? showTable(model)
+        let textView = try XCTUnwrap(descendant(NSTextView.self, of: window?.contentView))
+        let place = (sample as NSString).range(of: "two").location
+        textView.setSelectedRange(NSRange(location: place, length: 0))
+        await model.cursorPlace.waitForLocation()
+        XCTAssertEqual(model.cursorPlace.location?.description, "$.b[0].id")
+        textView.insertText("{\"id\":0},", replacementRange: NSRange(location: (sample as NSString).range(of: "[{").location + 1, length: 0))
+        await model.waitForParse()
+        textView.setSelectedRange(NSRange(location: place + 10, length: 0))
+        await model.cursorPlace.waitForLocation()
+        XCTAssertEqual(model.cursorPlace.location?.description, "$.b[1].id")
+        model.showInTree(at: try XCTUnwrap(model.cursorPlace.location))
+        XCTAssertEqual(model.mode, .tree)
+        XCTAssertEqual(model.tree?.selection, [1, 1, 0])
+        await model.open(try temporaryFile("[1]"))
+        XCTAssertNil(model.cursorPlace.location)
+    }
+
     func testScrollsToMatchAndStartsNewDocumentAtTheTop() async throws {
         let model = DocumentModel(text: "[" + (0..<400).map { "\"item \($0)\"" }.joined(separator: ",") + "]")
         let table = try showTable(model)

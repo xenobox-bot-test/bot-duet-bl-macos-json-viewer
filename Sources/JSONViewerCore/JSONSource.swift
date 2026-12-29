@@ -119,6 +119,15 @@ public enum JSONSource {
         }
     }
 
+    public static func path(atUTF16Offset offset: Int, in text: String) -> TreePath? {
+        var text = text
+        return text.withUTF8 { bytes in
+            guard let position = SourceScanner.utf8Offset(of: offset, in: bytes) else { return nil }
+            var scanner = SourceScanner(bytes: bytes)
+            return scanner.path(at: position)
+        }
+    }
+
     public static func utf16Range(of path: TreePath, in text: String) -> Range<Int>? {
         var text = text
         return text.withUTF8 { bytes in
@@ -154,6 +163,54 @@ private struct SourceScanner {
                 return length + 1
             }
         }
+    }
+
+    static func utf8Offset(of utf16Offset: Int, in bytes: UnsafeBufferPointer<UInt8>) -> Int? {
+        var remaining = utf16Offset
+        for (position, byte) in bytes.enumerated() where !(0x80..<0xC0).contains(byte) {
+            if remaining <= 0 { return position }
+            remaining -= byte >= 0xF0 ? 2 : 1
+        }
+        return remaining <= 0 ? bytes.count : nil
+    }
+
+    mutating func path(at offset: Int) -> TreePath {
+        var path: TreePath = []
+        skipWhitespace()
+        while offset > position, let opening = current, opening == Byte.leftBrace || opening == Byte.leftBracket {
+            position += 1
+            skipWhitespace()
+            guard let index = enterChild(around: offset, isObject: opening == Byte.leftBrace) else { return path }
+            path.append(index)
+        }
+        return path
+    }
+
+    private mutating func enterChild(around offset: Int, isObject: Bool) -> Int? {
+        var index = 0
+        while offset >= position, let byte = current, byte != Byte.rightBrace, byte != Byte.rightBracket {
+            if isObject {
+                guard byte == Byte.quote else { return nil }
+                skipString()
+                skipWhitespace()
+                guard current == Byte.colon else { return nil }
+                position += 1
+                skipWhitespace()
+            }
+            let start = position
+            skipValue()
+            guard position > start else { return nil }
+            if offset <= position {
+                position = start
+                return index
+            }
+            skipWhitespace()
+            guard current == Byte.comma else { return nil }
+            position += 1
+            index += 1
+            skipWhitespace()
+        }
+        return nil
     }
 
     mutating func range(of path: TreePath) -> Range<Int>? {
