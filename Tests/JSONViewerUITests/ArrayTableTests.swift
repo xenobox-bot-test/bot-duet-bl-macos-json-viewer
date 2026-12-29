@@ -146,6 +146,7 @@ final class ArrayTableTests: XCTestCase {
 
     func testSortsEqualRowsByTheEarlierColumns() async throws {
         let model = DocumentModel(text: #"[{"s":2,"m":"b","t":3},{"s":1,"m":"a","t":2},{"s":2,"m":"b","t":1},{"s":1,"m":"b","t":4}]"#)
+        model.mode = .table
         let table = try XCTUnwrap(model.table)
         await table.waitForTable()
         let columns = table.shownColumns
