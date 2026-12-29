@@ -24,6 +24,7 @@ public final class DocumentTabs {
     var isShowingShortcuts = false
     @ObservationIgnored private(set) var lastCommand = ""
     let search = TabSearch()
+    let folder = FolderBrowser()
     private var closedTabs: [ClosedTab] = []
     @ObservationIgnored private let recentFiles: RecentFiles?
     @ObservationIgnored private let markedLines: MarkedLines?
@@ -157,6 +158,10 @@ public final class DocumentTabs {
     }
 
     public func open(_ url: URL) async {
+        guard !FolderListing.isFolder(url) else {
+            folder.open(url)
+            return
+        }
         await open(url, request: nil)
     }
 
@@ -210,7 +215,7 @@ public final class DocumentTabs {
     }
 
     public func openDropped(_ urls: [URL]) async {
-        if selected.mode == .diff, selected.hasDocument, let url = urls.first {
+        if selected.mode == .diff, selected.hasDocument, let url = urls.first, !FolderListing.isFolder(url) {
             await selected.compare(with: url)
         } else {
             await open(urls)

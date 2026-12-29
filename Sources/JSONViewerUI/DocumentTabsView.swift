@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 
 public struct DocumentTabsView: View {
+    private static let narrowestContent: CGFloat = 640
+
     private let tabs: DocumentTabs
     private let savedFilters: SavedFilters?
     private let textSize: TextSize
@@ -13,13 +15,20 @@ public struct DocumentTabsView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            if tabs.tabs.count > 1 {
-                DocumentTabBar(tabs: tabs)
+        HStack(spacing: 0) {
+            if tabs.folder.url != nil {
+                FolderSidebar(folder: tabs.folder, tabs: tabs)
                 Divider()
             }
-            ContentView(model: tabs.selected, savedFilters: savedFilters, tabs: tabs)
-                .id(ObjectIdentifier(tabs.selected))
+            VStack(spacing: 0) {
+                if tabs.tabs.count > 1 {
+                    DocumentTabBar(tabs: tabs)
+                    Divider()
+                }
+                ContentView(model: tabs.selected, savedFilters: savedFilters, tabs: tabs)
+                    .id(ObjectIdentifier(tabs.selected))
+            }
+            .frame(minWidth: tabs.folder.url == nil ? nil : Self.narrowestContent)
         }
         .environment(\.textSize, textSize.points)
         .background {
@@ -119,6 +128,11 @@ public struct TabCommands: Commands {
             Button("Open Address…") { tabs?.isAskingForAddress = true }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
                 .disabled(tabs == nil)
+            Button("Open Folder…") {
+                if let tabs { FolderBrowser.choose(for: tabs) }
+            }
+            .keyboardShortcut("o", modifiers: [.command, .option])
+            .disabled(tabs == nil)
             Button("Run Command…") { tabs?.isAskingForCommand = true }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(tabs == nil)
