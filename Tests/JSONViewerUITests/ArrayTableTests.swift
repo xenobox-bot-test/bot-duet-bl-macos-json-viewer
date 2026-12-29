@@ -48,6 +48,13 @@ final class ArrayTableTests: XCTestCase {
         }
     }
 
+    func testShowsTheTimeOfUnixTimesInATip() async throws {
+        let table = try await show(DocumentModel(text: #"[{"id":1766692800,"createdAt":1766692800}]"#))
+        let tips = (1...2).map { (table.view(atColumn: $0, row: 0, makeIfNecessary: true) as? NSTableCellView)?.textField?.toolTip }
+        XCTAssertEqual(tips, [nil, UnixTime.text(of: "1766692800", forKey: "createdAt")])
+        XCTAssertNotNil(tips[1])
+    }
+
     func testSortsCopiesAndChangesLists() async throws {
         let model = DocumentModel(text: text)
         let table = try await show(model)

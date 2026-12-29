@@ -274,6 +274,7 @@ struct ArrayTableView: NSViewRepresentable {
             guard let field = cell.textField else { return cell }
             field.font = .monospacedSystemFont(ofSize: textSize, weight: .regular)
             field.alignment = .natural
+            field.toolTip = nil
             guard let column = columns[identifier] else {
                 field.stringValue = "\(element)"
                 field.textColor = .secondaryLabelColor
@@ -282,7 +283,10 @@ struct ArrayTableView: NSViewRepresentable {
             let value = table.value(row: element, column: column)
             field.stringValue = String(table.text(row: element, column: column).prefix(Self.maximumLength))
             field.textColor = color(for: value)
-            if case .number = value { field.alignment = .right }
+            if case .number(let number) = value {
+                field.alignment = .right
+                field.toolTip = UnixTime.text(of: number.literal, forKey: column.name)
+            }
             return cell
         }
 
