@@ -197,6 +197,7 @@ struct TreeTableView: NSViewRepresentable {
                 addItem(localized("Copy Key"), #selector(copyKey), for: row, to: menu)
             }
             addItem(localized("Copy Path"), #selector(copyPath), for: row, to: menu)
+            addItem(localized("Copy Path for jq"), #selector(copyPathForJQ), for: row, to: menu)
             if model.reference(at: row.id) != nil {
                 addItem(localized("Go to Reference"), #selector(goToReference), for: row, to: menu)
             }
@@ -341,6 +342,10 @@ struct TreeTableView: NSViewRepresentable {
 
         @objc private func copyPath(_ item: NSMenuItem) {
             copy(path(of: item).flatMap(model.pathText(at:)))
+        }
+
+        @objc private func copyPathForJQ(_ item: NSMenuItem) {
+            copy(path(of: item).flatMap(model.outline.location(of:))?.jqFilter)
         }
 
         @objc private func openInNewTab(_ item: NSMenuItem) {

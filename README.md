@@ -52,7 +52,7 @@ swift test
 
 | 보기 | 하는 일 |
 | --- | --- |
-| Tree | 접고 펼치는 트리, 키·값 검색, 값·키·경로 복사, Swift, TypeScript, Go, Kotlin 타입과 JSON Schema로 복사. 로그 파일은 표와 필터로 열린다 |
+| Tree | 접고 펼치는 트리, 키·값 검색, 값·키·경로 복사(경로는 JSONPath나 jq 꼴), Swift, TypeScript, Go, Kotlin 타입과 JSON Schema로 복사. 로그 파일은 표와 필터로 열린다 |
 | Table | 객체 배열을 표로 보기. 머리글로 정렬, 열마다 값 세기, 고른 값의 행만 보기와 숨기기, CSV·Markdown·JSON으로 복사, CSV 파일로 저장, 트리에서 그 항목 보기 |
 | Formatted | 들여쓰기 선택, 압축, 키 정렬, YAML로 보기, 그 모양을 원본 글에 적용 |
 | Raw | 원본 편집, 오류 위치 표시 |

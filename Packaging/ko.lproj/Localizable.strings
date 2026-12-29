@@ -140,6 +140,7 @@
 "Copy Line" = "줄 복사";
 "Copy Message" = "메시지 복사";
 "Copy Path" = "경로 복사";
+"Copy Path for jq" = "jq용 경로 복사";
 "Copy Request as curl" = "요청을 curl 명령으로 복사";
 "Copy Results" = "결과 복사";
 "Copy Row as CSV" = "행을 CSV로 복사";

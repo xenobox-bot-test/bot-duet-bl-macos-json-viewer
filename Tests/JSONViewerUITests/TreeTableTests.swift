@@ -108,8 +108,8 @@ final class TreeTableTests: XCTestCase {
         let menu = try XCTUnwrap(table.menu)
         let types = ["Copy as Type", "Copy as YAML"]
         let titlesByRow = [
-            (0, ["Copy Value", "Copy Path"] + types + ["", "Add Item…", "Show in Raw"]),
-            (2, ["Copy Value", "Copy Key", "Copy Path"] + types + ["Pin Value", "", "Add Item…", "Rename Key…", "Delete", "Show in Raw"])
+            (0, ["Copy Value", "Copy Path", "Copy Path for jq"] + types + ["", "Add Item…", "Show in Raw"]),
+            (2, ["Copy Value", "Copy Key", "Copy Path", "Copy Path for jq"] + types + ["Pin Value", "", "Add Item…", "Rename Key…", "Delete", "Show in Raw"])
         ]
         for (row, titles) in titlesByRow {
             let opened = expectation(forNotification: NSMenu.didBeginTrackingNotification, object: menu)
@@ -124,6 +124,8 @@ final class TreeTableTests: XCTestCase {
             guard menu.items.count == titles.count else { return }
             menu.performActionForItem(at: menu.indexOfItem(withTitle: "Copy Path"))
             XCTAssertEqual(NSPasteboard.general.string(forType: .string), row == 0 ? "$" : "$.b")
+            menu.performActionForItem(at: menu.indexOfItem(withTitle: "Copy Path for jq"))
+            XCTAssertEqual(NSPasteboard.general.string(forType: .string), row == 0 ? "." : ".b")
             let languages = try XCTUnwrap(menu.item(withTitle: "Copy as Type")?.submenu)
             XCTAssertEqual(languages.items.map(\.title), ["Swift", "TypeScript", "Go", "Kotlin", "JSON Schema"])
             languages.performActionForItem(at: 2)
