@@ -325,6 +325,7 @@ final class SnapshotTests: XCTestCase {
                 await tabs.selected.table?.waitForTable()
                 if let lines = tabs.selected.log, let pattern = lines.linePattern(of: 1) {
                     lines.hide(pattern)
+                    lines.toggleMark(of: 2)
                     await lines.waitForFilter()
                 }
                 if let tree = tabs.selected.tree, mode == .tree {
@@ -364,6 +365,7 @@ final class SnapshotTests: XCTestCase {
             }
         }
         let logModel = try XCTUnwrap(DocumentModel(text: log).log)
+        for entry in logModel.entries { logModel.toggleMark(of: entry.id) }
         let bar = narrowestSize(of: LogFilterBar(log: logModel, savedFilters: SavedFilters(), onExport: {}))
         print("[measured] log filter bar asks for \(bar.width) points of 640")
         XCTAssertLessThanOrEqual(bar.width, 640)

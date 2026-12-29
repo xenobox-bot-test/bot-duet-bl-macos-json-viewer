@@ -361,6 +361,7 @@ public struct ContentView: View {
                 log: log,
                 savedFilters: savedFilters,
                 isFollowing: model.isFollowing,
+                name: model.title,
                 otherLogs: tabs?.comparable(with: model).filter { $0.log != nil } ?? [],
                 onExport: chooseLogExportFile
             )

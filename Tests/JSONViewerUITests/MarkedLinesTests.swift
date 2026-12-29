@@ -45,6 +45,32 @@ final class MarkedLinesTests: XCTestCase {
         XCTAssertEqual(second.log?.marks, [])
     }
 
+    func testKeepsNotesOfMarkedLines() async throws {
+        let defaults = try makeDefaults()
+        let url = try makeLog(["20:00:01 INFO ready", "20:00:02 ERROR no space left", "\tat main", "20:00:03 INFO retry"])
+        let first = DocumentModel(markedLines: MarkedLines(defaults: defaults))
+        await first.open(url)
+        first.log?.setNote("not marked", for: 1)
+        for line in [2, 4] { first.log?.toggleMark(of: line) }
+        first.log?.setNote("disk was full\nsince noon", for: 2)
+        first.log?.setNote("gone", for: 4)
+        first.log?.toggleMark(of: 4)
+        first.log?.toggleMark(of: 4)
+        let second = DocumentModel(markedLines: MarkedLines(defaults: defaults))
+        await second.open(url)
+        let log = try XCTUnwrap(second.log)
+        XCTAssertEqual(log.marks, [2, 4])
+        XCTAssertEqual(log.markNotes, [2: "disk was full\nsince noon"])
+        XCTAssertEqual(log.notes(named: "server.log").lines.map(\.note), ["disk was full since noon", ""])
+        log.levels = [.info]
+        await log.waitForFilter()
+        await log.showMark(2)
+        XCTAssertEqual(log.selection, 2)
+        XCTAssertEqual(log.visibleEntries.count, 4)
+        log.setNote("", for: 2)
+        XCTAssertEqual(log.markNotes, [:])
+    }
+
     func testForgetsTheOldestFiles() throws {
         let defaults = try makeDefaults()
         let markedLines = MarkedLines(defaults: defaults)
@@ -52,8 +78,8 @@ final class MarkedLinesTests: XCTestCase {
         let urls = (0...MarkedLines.fileLimit).map { URL(fileURLWithPath: "/logs/\($0).log") }
         for url in urls { markedLines.save([1], in: entries, of: url) }
         let restored = MarkedLines(defaults: defaults)
-        XCTAssertEqual(restored.marks(in: entries, of: urls[0]), [])
-        XCTAssertEqual(restored.marks(in: entries, of: urls[1]), [1])
-        XCTAssertEqual(restored.marks(in: [], of: urls[1]), [])
+        XCTAssertEqual(restored.marks(in: entries, of: urls[0]).lines, [])
+        XCTAssertEqual(restored.marks(in: entries, of: urls[1]).lines, [1])
+        XCTAssertEqual(restored.marks(in: [], of: urls[1]).lines, [])
     }
 }
