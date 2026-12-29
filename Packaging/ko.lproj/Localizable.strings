@@ -194,6 +194,7 @@
 "Find Previous" = "이전 찾기";
 "Find in All Tabs…" = "모든 탭에서 찾기…";
 "Find in all tabs" = "모든 탭에서 찾기";
+"Find in every tab and every file of the folder" = "모든 탭과 폴더의 모든 파일에서 찾기";
 "Find in the text" = "글에서 찾기";
 "Find in the text of every tab" = "열어 둔 모든 탭의 글에서 찾기";
 "Find in this view" = "이 보기에서 찾기";
@@ -265,6 +266,7 @@
 "Merge Logs" = "로그 합치기";
 "Merge With…" = "다른 로그와 합치기…";
 "Message" = "메시지";
+"More files have it. Only the first %lld are listed." = "더 많은 파일에 있습니다. 처음 %lld개만 나옵니다.";
 "Move Item" = "항목 이동";
 "Move Left" = "왼쪽으로 옮기기";
 "Move Right" = "오른쪽으로 옮기기";
@@ -296,6 +298,7 @@
 "None" = "없음";
 "Not checked: %@" = "확인하지 못한 규칙: %@";
 "Nothing found in the open tabs" = "열린 탭에서 찾지 못했습니다";
+"Nothing found in the open tabs or in the folder" = "열린 탭과 폴더에서 찾지 못했습니다";
 "Nothing to compare yet" = "비교할 대상 없음";
 "OK" = "확인";
 "One log writes dates and the other does not, so their lines cannot be put in order." = "한쪽 로그에만 날짜가 있어서 줄의 순서를 정할 수 없습니다.";
