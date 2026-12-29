@@ -20,9 +20,8 @@ struct TreeView: View {
                 pins: pins,
                 onFilter: onFilter
             )
-            if let decoded = model.selectedValue.flatMap({ DecodedValue($0) }) {
-                Divider()
-                DecodedValueView(decoded: decoded)
+            if let value = model.selectedValue {
+                ValuePreview(value: value)
             }
         }
     }

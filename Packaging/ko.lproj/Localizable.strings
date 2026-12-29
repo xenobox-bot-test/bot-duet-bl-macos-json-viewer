@@ -8,6 +8,8 @@
 "%@ empty" = "빈칸 %@개";
 "%@ ended with status %lld" = "%@ 종료 상태 %lld";
 "%@ has finished" = "%@ 끝남";
+"%@ image" = "%@ 그림";
+"%@ image, %lld × %lld, %@" = "%@ 그림, %lld × %lld, %@";
 "%@ is not a JSON Schema" = "%@: JSON Schema가 아닙니다";
 "%@ is the file you are viewing. Choose another name." = "%@: 지금 보고 있는 파일입니다. 다른 이름을 고르세요.";
 "%@ or more" = "%@ 이상";
@@ -102,6 +104,7 @@
 "Collapse All" = "모두 접기";
 "Collapse, expand" = "접기, 펼치기";
 "Collapse, expand with everything inside" = "안쪽까지 모두 접기, 펼치기";
+"Color" = "색";
 "Color the Keyword Instead" = "거르지 않고 키워드에 색칠하기";
 "Color the keyword and show all lines" = "키워드에 색칠하고 모든 줄 보기";
 "Colored words" = "색칠한 말";
@@ -124,6 +127,7 @@
 "Copy Before" = "바뀌기 전 값 복사";
 "Copy Decoded Value" = "풀어 쓴 값 복사";
 "Copy File Path" = "파일 경로 복사";
+"Copy Image" = "그림 복사";
 "Copy Key" = "키 복사";
 "Copy Line" = "줄 복사";
 "Copy Message" = "메시지 복사";
@@ -142,6 +146,7 @@
 "Copy or Use Changes" = "차이 복사와 가져오기";
 "Copy the changes shown as text, copy all of them as a JSON Patch, or bring the changes shown into this document" = "보이는 차이를 글로 복사하거나, 모든 차이를 JSON Patch로 복사하거나, 보이는 차이를 이 문서로 가져오기";
 "Copy the decoded value" = "풀어 쓴 값 복사";
+"Copy the image" = "그림을 복사";
 "Copy the rows shown" = "보이는 행 복사";
 "Copy the values found as a JSON list" = "찾은 값을 JSON 배열로 복사";
 "Count" = "횟수";
@@ -369,6 +374,8 @@
 "Save As…" = "다른 이름으로 저장…";
 "Save Current Filter…" = "지금 필터 저장…";
 "Save Filter" = "필터 저장";
+"Save Image…" = "그림 저장…";
+"Save the image to a file" = "그림을 파일로 저장";
 "Save the lines or rows shown" = "보이는 줄이나 행 저장";
 "Save the lines shown to a file" = "보이는 줄을 파일로 저장";
 "Save the rows shown to a CSV file" = "보이는 행을 CSV 파일로 저장";
@@ -444,6 +451,7 @@
 "There is no text on the clipboard" = "클립보드에 글이 없습니다";
 "There is no web address" = "웹 주소가 없습니다";
 "There is nothing in it to compare" = "비교할 내용이 없습니다";
+"This image could not be read" = "그림을 읽을 수 없습니다";
 "This is not a valid property list" = "올바른 속성 목록(plist)이 아닙니다";
 "This is not a valid regular expression" = "올바른 정규식이 아닙니다";
 "This is not a valid regular expression, so it is searched for as text" = "올바른 정규식이 아니어서 적힌 글자 그대로 찾습니다";
