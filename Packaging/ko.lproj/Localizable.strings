@@ -543,6 +543,7 @@
 "should have at most %lld keys, not %lld" = "키가 %lld개 이하여야 하는데 %lld개입니다";
 "should hold at least %lld matching items, not %lld" = "맞는 항목이 %lld개 이상이어야 하는데 %lld개입니다";
 "should hold at most %lld matching items, not %lld" = "맞는 항목이 %lld개 이하여야 하는데 %lld개입니다";
+"sorted by %@" = "%@ 순서로 정렬";
 "sum %@" = "합계 %@";
 "to" = "~";
 "top %lld of %lld values in %lld lines" = "%3$lld줄에 값 %2$lld가지, 많은 순서로 %1$lld가지";
