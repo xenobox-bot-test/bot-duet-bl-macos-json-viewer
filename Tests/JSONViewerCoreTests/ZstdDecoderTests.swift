@@ -32,7 +32,7 @@ final class ZstdDecoderTests: XCTestCase {
         let lines = (0..<40).map { index -> String in
             let time = String(format: "2026-12-24T00:00:%02dZ", index)
             let milliseconds = index * index * 31 % 997
-            return #"{"time":"\#(time)","level":"\#(levels[index * index % 7 % 4])","message":"요청 \#(index)","ms":\#(milliseconds)}"#
+            return #"{"time":"\#(time)","level":"\#(levels[index * index % 7 % 4])","message":"요청 \#(index * 7_919 % 100_003)","ms":\#(milliseconds)}"#
         }
         XCTAssertEqual(String(decoding: try decode(log), as: UTF8.self), lines.joined(separator: "\n"))
     }
