@@ -151,6 +151,7 @@
 "Copy a summary of the lines shown" = "보이는 줄을 간추려 복사";
 "Copy as %@" = "%@(으)로 복사";
 "Copy as JSON Patch" = "JSON Patch로 복사";
+"Copy as Markdown" = "Markdown으로 복사";
 "Copy as Text" = "글로 복사";
 "Copy as Type" = "타입으로 복사";
 "Copy as YAML" = "YAML로 복사";
