@@ -67,7 +67,8 @@ struct LogBrowserView: View {
                     revealRequest: log.revealRequest,
                     isFollowing: isFollowing
                 )
-                LogOverviewBar(log: log)
+                LogOverviewBar(log: log, revision: log.listRevision, marks: log.marks)
+                    .frame(width: LogOverviewBar.width)
             }
         }
     }
