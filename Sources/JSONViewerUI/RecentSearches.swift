@@ -60,27 +60,26 @@ private struct RecentSearchesModifier: ViewModifier {
     let isValid: Bool
 
     func body(content: Content) -> some View {
-        content
-            .onSubmit(remember)
-            .overlay(alignment: .trailing) {
-                if text.isEmpty, !searches.texts.isEmpty {
-                    Menu {
-                        RecentSearchItems(searches: searches) { text = $0 }
-                    } label: {
-                        Image(systemName: "clock.arrow.circlepath")
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .padding(.trailing, 4)
-                    .accessibilityLabel("Recent Searches")
-                    .help("Search for something again")
+        HStack(spacing: 2) {
+            content
+                .onSubmit(remember)
+            if !searches.texts.isEmpty {
+                Menu {
+                    RecentSearchItems(searches: searches) { text = $0 }
+                } label: {
+                    Image(systemName: "clock.arrow.circlepath")
                 }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("Recent Searches")
+                .help("Search for something again")
             }
-            .task(id: text) {
-                try? await Task.sleep(for: Self.pause)
-                if !Task.isCancelled { remember() }
-            }
+        }
+        .task(id: text) {
+            try? await Task.sleep(for: Self.pause)
+            if !Task.isCancelled { remember() }
+        }
     }
 
     private func remember() {

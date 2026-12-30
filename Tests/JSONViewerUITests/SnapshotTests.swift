@@ -325,6 +325,9 @@ final class SnapshotTests: XCTestCase {
         {"time":"2026-12-24T20:00:05Z","level":"trace","msg":"five","status":200}
         {"time":"2026-12-24T20:00:06Z","level":"fatal","msg":"six","status":500}
         """
+        let searches = [RecentSearches.tree, .keywords, .conditions]
+        for recent in searches { recent.add("timeout") }
+        defer { for recent in searches { recent.clear() } }
         for (name, text, modes) in [("log", log, [ViewMode.tree, .raw]), ("json", sample, ViewMode.allCases)] {
             for mode in modes {
                 let tabs = DocumentTabs()
