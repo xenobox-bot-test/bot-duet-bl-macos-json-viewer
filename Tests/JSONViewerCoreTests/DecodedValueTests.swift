@@ -24,6 +24,17 @@ final class DecodedValueTests: XCTestCase {
         }
     }
 
+    func testReadsTimesOfKeysThatNameATime() throws {
+        let seoul = try XCTUnwrap(self.seoul)
+        for key in ["createdAt", "created_at", "exp", "TS", "startTime", "expiresAtMs", "updated_at_ms", "timestamp"] {
+            XCTAssertEqual(UnixTime.text(of: "1766692800", forKey: key, timeZone: seoul), "2025-12-26 05:00:00 UTC+09:00", key)
+        }
+        for key in ["id", "userId", "phone", "format", "At", "ms", "latencyMs", "", "status"] {
+            XCTAssertNil(UnixTime.text(of: "1766692800", forKey: key, timeZone: seoul), key)
+        }
+        XCTAssertNil(UnixTime.text(of: "812", forKey: "createdAt", timeZone: seoul))
+    }
+
     func testReadsTokens() throws {
         let decoded = try decode("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLTEifQ.c2lnbmF0dXJl")
         XCTAssertEqual(decoded?.kind, .token)

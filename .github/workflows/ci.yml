@@ -37,10 +37,12 @@ jobs:
       - name: Build app
         run: swift build --product JSONViewer
       - name: Run tests
+        timeout-minutes: 8
         env:
           SNAPSHOT_DIR: ${{ github.workspace }}/dist/snapshots
         run: swift test
       - name: Run performance tests
+        timeout-minutes: 6
         run: swift test -c release -Xswiftc -enable-testing --scratch-path .build/performance --filter JSONViewerPerformanceTests
       - name: Upload snapshots
         if: always()

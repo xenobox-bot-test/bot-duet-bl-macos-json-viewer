@@ -467,6 +467,9 @@ final class TreeCellView: NSTableCellView {
         }
         text.append(styled(" ", .labelColor))
         text.append(styled(row.text, SyntaxPalette.color(for: row.kind), isSearched: true))
+        if case .key(let key) = row.label, row.kind == .number, let time = UnixTime.text(of: row.text, forKey: key) {
+            text.append(styled("  \(time)", .tertiaryLabelColor))
+        }
         textField?.attributedStringValue = text
     }
 }

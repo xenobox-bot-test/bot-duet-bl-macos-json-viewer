@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+@testable import JSONViewerCore
 @testable import JSONViewerUI
 
 @MainActor
@@ -65,6 +66,14 @@ final class TreeTableTests: XCTestCase {
             characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: keyCode
         )))
         settle()
+    }
+
+    func testShowsTheTimeBesideUnixTimes() throws {
+        let model = DocumentModel(text: #"{"id":1766692800,"createdAt":1766692800,"name":"a"}"#)
+        let table = try showTable(model)
+        let time = try XCTUnwrap(UnixTime.text(of: "1766692800", forKey: "createdAt"))
+        XCTAssertEqual(texts(table), ["$ {3}", "id: 1766692800", "createdAt: 1766692800  \(time)", "name: \"a\""])
+        XCTAssertEqual(model.tree?.valueText(at: [1]), "1766692800")
     }
 
     func testExpandsWithButtonAndArrowKeys() throws {
