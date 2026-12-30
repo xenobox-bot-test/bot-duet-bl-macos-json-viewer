@@ -267,7 +267,8 @@ struct LogTableView: NSViewRepresentable {
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
             guard let identifier = tableColumn?.identifier, let entry = entry(at: row) else { return nil }
             let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView
-                ?? NSTableCellView.label(identifier: identifier)
+                ?? NSTableCellView.label(identifier: identifier, hasDot: identifier.rawValue == Column.file.rawValue)
+            cell.imageView?.contentTintColor = LogModel.color(ofSource: entry.source)
             if let column = Column(rawValue: identifier.rawValue) {
                 cell.textField?.attributedStringValue = text(for: column, of: entry, at: row)
             } else {
@@ -425,12 +426,7 @@ struct LogTableView: NSViewRepresentable {
                     isMarked ? .systemOrange : .secondaryLabelColor
                 )
             case .file:
-                guard let name = log.sourceName(of: entry) else { return styled("", .systemFont(ofSize: textSize), .secondaryLabelColor) }
-                let text = NSMutableAttributedString(
-                    attributedString: styled("● ", .systemFont(ofSize: textSize), LogModel.color(ofSource: entry.source))
-                )
-                text.append(styled(name, .systemFont(ofSize: textSize), .secondaryLabelColor))
-                return text
+                return styled(log.sourceName(of: entry) ?? "", .systemFont(ofSize: textSize), .secondaryLabelColor)
             case .level:
                 return styled(
                     entry.isContinuation ? "" : entry.level?.rawValue.uppercased() ?? "",

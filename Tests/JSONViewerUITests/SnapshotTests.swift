@@ -413,7 +413,8 @@ final class SnapshotTests: XCTestCase {
         let table = try XCTUnwrap(descendant(NSTableView.self, of: view))
         XCTAssertEqual(table.tableColumns.map(\.title), ["Line", "File", "Level", "Time", "Message"])
         let cell = table.view(atColumn: 1, row: 1, makeIfNecessary: true) as? NSTableCellView
-        XCTAssertEqual(cell?.textField?.stringValue, "● worker.log")
+        XCTAssertEqual(cell?.textField?.stringValue, "worker.log")
+        XCTAssertEqual(cell?.imageView?.contentTintColor, LogModel.color(ofSource: 1))
         model.log?.toggle(source: 0)
         await model.log?.waitForFilter()
         try render(ContentView(model: model), name: "log-merged-one-file")
