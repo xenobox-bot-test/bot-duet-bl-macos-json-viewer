@@ -96,6 +96,7 @@
 "Choose which hidden lines to show again" = "숨긴 줄 가운데 다시 볼 것 고르기";
 "Choose which keys to compare again" = "다시 비교할 키를 고릅니다";
 "Clear Menu" = "메뉴 지우기";
+"Clear Recent Searches" = "최근 찾은 말 지우기";
 "Click a bar or drag across several to show only those times" = "막대를 누르거나 여러 개를 끌면 그 시간만 보여 줍니다";
 "Click a bar to show only the rows with those numbers" = "막대를 눌러 그 범위의 행만 보기";
 "Clipboard" = "클립보드";
@@ -390,6 +391,7 @@
 "Read Folder Again" = "폴더 다시 읽기";
 "Read the document again" = "문서 다시 읽기";
 "Reads the JSON or log at a web address. A curl command copied from a browser works too." = "웹 주소의 JSON이나 로그를 읽습니다. 브라우저에서 복사한 curl 명령도 됩니다.";
+"Recent Searches" = "최근 찾은 말";
 "Recent files" = "최근 파일";
 "Reload" = "다시 읽기";
 "Reload Every 5 Seconds" = "5초마다 다시 받기";
@@ -421,6 +423,7 @@
 "Save the rows shown to a CSV file" = "보이는 행을 CSV 파일로 저장";
 "Save, save under another name" = "저장, 다른 이름으로 저장";
 "Saving now would replace those changes with the text shown here." = "지금 저장하면 그 내용이 여기 보이는 글로 바뀝니다.";
+"Search for something again" = "전에 찾은 말 다시 찾기";
 "Search or $.path" = "찾기 또는 $.경로";
 "Searching…" = "찾는 중…";
 "See what does not fit %@" = "%@에 맞지 않는 값 보기";

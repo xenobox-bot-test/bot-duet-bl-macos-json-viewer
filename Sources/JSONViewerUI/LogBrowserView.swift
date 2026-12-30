@@ -116,6 +116,7 @@ struct LogFilterBar: View {
                         .textFieldStyle(.roundedBorder)
                         .frame(minWidth: 100)
                         .focused($isKeywordFocused)
+                        .remembersSearches(in: .keywords, text: $log.keyword)
                         .background {
                             Button("Find") { isKeywordFocused = true }
                                 .keyboardShortcut("f", modifiers: .command)
@@ -143,6 +144,7 @@ struct LogFilterBar: View {
                         .font(.system(.body, design: .monospaced))
                         .frame(minWidth: 140)
                         .accessibilityLabel("JSONPath condition")
+                        .remembersSearches(in: .conditions, text: $log.conditionText, isValid: log.conditionError == nil)
                     if let error = log.conditionError {
                         FilterErrorIcon(message: error.message, help: localized("\(error.message) at character \(error.position + 1)"))
                     }
