@@ -60,7 +60,7 @@ private struct RecentSearchesModifier: ViewModifier {
     let isValid: Bool
 
     func body(content: Content) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 6) {
             content
                 .onSubmit(remember)
             if !searches.texts.isEmpty {
