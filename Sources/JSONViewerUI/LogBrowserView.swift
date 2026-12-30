@@ -53,19 +53,23 @@ struct LogBrowserView: View {
         if log.showsGroups {
             LogGroupTableView(log: log, revision: log.groupsRevision, showsLocalTimes: log.showsLocalTimes)
         } else {
-            LogTableView(
-                log: log,
-                revision: log.listRevision,
-                selection: log.selection,
-                keyword: log.keyword,
-                columns: log.columns,
-                showsGaps: log.showsGaps,
-                showsLocalTimes: log.showsLocalTimes,
-                highlights: log.highlights,
-                marks: log.marks,
-                revealRequest: log.revealRequest,
-                isFollowing: isFollowing
-            )
+            HStack(spacing: 0) {
+                LogTableView(
+                    log: log,
+                    revision: log.listRevision,
+                    selection: log.selection,
+                    keyword: log.keyword,
+                    columns: log.columns,
+                    showsGaps: log.showsGaps,
+                    showsLocalTimes: log.showsLocalTimes,
+                    highlights: log.highlights,
+                    marks: log.marks,
+                    revealRequest: log.revealRequest,
+                    isFollowing: isFollowing
+                )
+                LogOverviewBar(log: log, revision: log.listRevision, marks: log.marks)
+                    .frame(width: LogOverviewBar.width)
+            }
         }
     }
 
@@ -161,6 +165,7 @@ struct LogFilterBar: View {
                 }
             }
             if let awaited = log.awaited { AwaitedLineBar(log: log, awaited: awaited, isFollowing: isFollowing) }
+            if log.sourceNames.count > 1 { MergedFilesBar(log: log) }
             if log.filterToReturnTo != nil { ReturnToFilterBar(log: log) }
             if let pattern = log.pattern {
                 HStack(spacing: 6) {

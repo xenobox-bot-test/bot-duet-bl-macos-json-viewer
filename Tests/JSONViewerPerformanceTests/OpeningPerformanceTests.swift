@@ -252,6 +252,7 @@ final class OpeningPerformanceTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(1_500))
         let closingStall = await closing.stop()
         Measurement.report("move between huge tabs", "longest stall \(movingStall), when closing \(closingStall)")
+        Measurement.report("stalls when moving between tabs", "\(moving.stalls)")
         XCTAssertLessThan(movingStall, .seconds(Self.longestStall))
         XCTAssertLessThan(closingStall, .seconds(Self.longestStall))
     }

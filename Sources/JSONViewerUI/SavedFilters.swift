@@ -102,6 +102,7 @@ extension LogModel {
         conditionText = ""
         pattern = nil
         hiddenPatterns = []
+        hiddenSources = []
         baseline = nil
     }
 }

@@ -50,6 +50,7 @@ public struct LogFilter: Hashable, Sendable {
     }
     private var hiddenLevels: Set<LogLevel?>
     public var foldsTraces: Bool
+    public var hiddenSources: Set<Int>
 
     public init(
         levels: Set<LogLevel> = [],
@@ -58,7 +59,8 @@ public struct LogFilter: Hashable, Sendable {
         timeRange: LogTimeRange? = nil,
         pattern: LogPattern? = nil,
         hiddenPatterns: Set<LogPattern> = [],
-        foldsTraces: Bool = false
+        foldsTraces: Bool = false,
+        hiddenSources: Set<Int> = []
     ) {
         self.levels = levels
         self.keyword = keyword
@@ -68,10 +70,12 @@ public struct LogFilter: Hashable, Sendable {
         self.hiddenPatterns = hiddenPatterns
         hiddenLevels = LogFilter.levels(of: hiddenPatterns)
         self.foldsTraces = foldsTraces
+        self.hiddenSources = hiddenSources
     }
 
     public var isEmpty: Bool {
         levels.isEmpty && keyword.isEmpty && condition == nil && timeRange == nil && !limitsPatterns && !foldsTraces
+            && hiddenSources.isEmpty
     }
 
     public func matches(_ entry: LogEntry) -> Bool {
@@ -125,7 +129,8 @@ public struct LogFilter: Hashable, Sendable {
 
     public func addingNearbyLines(to matches: [LogEntry], count: Int, from entries: [LogEntry]) -> [LogEntry] {
         let lines = LogFilter.addingLines(around: matches, count: count, from: entries)
-        return foldsTraces && count > 0 ? lines.filter { !$0.isContinuation } : lines
+        guard count > 0, foldsTraces || !hiddenSources.isEmpty else { return lines }
+        return lines.filter { !(foldsTraces && $0.isContinuation) && !hiddenSources.contains($0.source) }
     }
 
     public static func addingLines(
@@ -162,6 +167,7 @@ public struct LogFilter: Hashable, Sendable {
     }
 
     private func matches(_ entry: LogEntry, keyword matcher: KeywordMatcher) -> Bool {
+        guard !hiddenSources.contains(entry.source) else { return false }
         if !levels.isEmpty {
             guard let level = entry.level, levels.contains(level) else { return false }
         }
