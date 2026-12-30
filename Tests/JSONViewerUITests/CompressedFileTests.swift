@@ -34,7 +34,8 @@ final class CompressedFileTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let contents = [
             "app.log.2.bz2": "QlpoOTFBWSZTWfsYFg0AAAFWIQAQQAACAJAAIEAACCAAMQwIIaMnqdMUUA8XckU4UJD7GBYN",
-            "app.log.3.xz": "/Td6WFoAAATm1rRGAgAhARYAAAB0L+WjAQAJRVJST1Ig65GYCgAAACFt7NmYKiZjAAEiChUa4WcftvN9AQAAAAAEWVo="
+            "app.log.3.xz": "/Td6WFoAAATm1rRGAgAhARYAAAB0L+WjAQAJRVJST1Ig65GYCgAAACFt7NmYKiZjAAEiChUa4WcftvN9AQAAAAAEWVo=",
+            "app.log.4.zst": "KLUv/SQKUQAARVJST1Ig65GYCs4Zuvw="
         ]
         for (name, content) in contents {
             let url = folder.appendingPathComponent(name)

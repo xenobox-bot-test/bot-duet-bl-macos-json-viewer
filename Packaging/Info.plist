@@ -80,6 +80,7 @@
                 <string>org.gnu.gnu-zip-archive</string>
                 <string>public.bzip2-archive</string>
                 <string>org.tukaani.xz-archive</string>
+                <string>com.xenobox.bot.zstd</string>
             </array>
         </dict>
     </array>
@@ -169,6 +170,24 @@
                 <key>public.filename-extension</key>
                 <array>
                     <string>xz</string>
+                </array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.xenobox.bot.zstd</string>
+            <key>UTTypeDescription</key>
+            <string>Zstandard archive</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+                <string>public.archive</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>zst</string>
                 </array>
             </dict>
         </dict>

@@ -12,6 +12,11 @@ final class CompressedFormatTests: XCTestCase {
             .xz,
             Data(base64Encoded: "/Td6WFoAAATm1rRGAgAhARYAAAB0L+WjAQAISU5GTyBvbmUKAAAAACBYe1Vq3UT+AAEhCWwYxdUftvN9AQAAAAAEWVo=")!,
             Data(base64Encoded: "/Td6WFoAAAFpIt42AgAhARYAAAB0L+WjAQAJRVJST1Ig65GYCgAAAENHmEYAAR4K6mMSFJBCmQ0BAAAAAAFZWg==")!
+        ),
+        (
+            .zstd,
+            Data(base64Encoded: "KLUv/SQJSQAASU5GTyBvbmUKAZsmRg==")!,
+            Data(base64Encoded: "KLUv/SQKUQAARVJST1Ig65GYCs4Zuvw=")!
         )
     ]
 

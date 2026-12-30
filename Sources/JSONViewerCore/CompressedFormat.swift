@@ -4,6 +4,7 @@ public enum CompressedFormat: CaseIterable, Hashable, Sendable {
     case gzip
     case bzip2
     case xz
+    case zstd
 
     public init?(_ data: Data) {
         guard let format = CompressedFormat.allCases.first(where: { data.starts(with: $0.signature) }) else { return nil }
@@ -28,6 +29,8 @@ public enum CompressedFormat: CaseIterable, Hashable, Sendable {
             return try Bzip2Decoder(limit: limit).decode(data, signature: signature, onProgress: onProgress)
         case .xz:
             return try XZDecoder(limit: limit).decode(data, signature: signature, onProgress: onProgress)
+        case .zstd:
+            return try ZstdDecoder(limit: limit).decode(data, onProgress: onProgress)
         }
     }
 
@@ -39,6 +42,8 @@ public enum CompressedFormat: CaseIterable, Hashable, Sendable {
             return "bz2"
         case .xz:
             return "xz"
+        case .zstd:
+            return "zst"
         }
     }
 
@@ -50,6 +55,8 @@ public enum CompressedFormat: CaseIterable, Hashable, Sendable {
             return [0x42, 0x5A, 0x68]
         case .xz:
             return [0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00]
+        case .zstd:
+            return [0x28, 0xB5, 0x2F, 0xFD]
         }
     }
 }
