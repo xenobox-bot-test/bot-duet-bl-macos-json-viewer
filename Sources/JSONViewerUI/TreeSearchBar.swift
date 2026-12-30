@@ -12,6 +12,7 @@ struct TreeSearchBar: View {
                 .frame(minWidth: 140, maxWidth: 240)
                 .focused($isFocused)
                 .onSubmit { tree.selectNextMatch() }
+                .remembersSearches(in: .tree, text: $tree.searchText, isValid: tree.searchError == nil)
                 .help("Text or a regular expression like /^id$/ finds keys and values. A JSONPath such as $.items[?(@.price > 10)] finds places.")
             if let error = tree.searchError {
                 FilterErrorIcon(message: error.message, help: localized("\(error.message) at character \(error.position + 1)"))

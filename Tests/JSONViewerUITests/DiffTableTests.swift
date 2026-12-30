@@ -118,6 +118,8 @@ final class DiffTableTests: XCTestCase {
         XCTAssertEqual(rows(table).map { $0[1] }, ["$.name"])
         let found = await comparison.changesText()
         XCTAssertEqual(found, "~ $.name: \"old\" → \"new\"\n")
+        let markdown = await comparison.changesMarkdown()
+        XCTAssertTrue(markdown.hasSuffix("\n| changed | `$.name` | `\"old\"` | `\"new\"` |\n"))
         comparison.setHidden(true, .changed)
         await comparison.waitForFilter()
         EventPump.run(for: 0.2)

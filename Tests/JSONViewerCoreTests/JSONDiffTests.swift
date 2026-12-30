@@ -119,6 +119,23 @@ final class JSONDiffTests: XCTestCase {
         XCTAssertEqual(diff.changes(hiding: [.changed], containing: "user").count, 2)
     }
 
+    func testWritesChangesAsMarkdown() throws {
+        let long = String(repeating: "x", count: 300)
+        let left = try JSONParser().parse(#"{"name":"a|b","gone":[1],"code":"run `ls`"}"#)
+        let right = JSONValue.object([
+            JSONMember(key: "name", value: .string("new\nname")), JSONMember(key: "code", value: .null),
+            JSONMember(key: "long", value: .string(long))
+        ])
+        let lines = JSONDiff.markdown(of: JSONDiff(left: left, right: right).changes).split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines.prefix(2), ["| Change | Path | Before | After |", "| --- | --- | --- | --- |"])
+        XCTAssertEqual(Set(lines.dropFirst(2)), [
+            #"| changed | `$.name` | `"a\|b"` | `"new\nname"` |"#,
+            "| removed | `$.gone` | `[1]` |  |",
+            "| changed | `$.code` | `` \"run `ls`\" `` | `null` |",
+            "| added | `$.long` |  | `\"\(String(repeating: "x", count: 199))…` |"
+        ])
+    }
+
     func testAlignerKeepsPairsOrdered() {
         var left = Array(0..<5_000)
         let right = Array(0..<5_000)

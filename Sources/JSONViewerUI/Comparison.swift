@@ -88,6 +88,11 @@ final class Comparison {
         return await Task.detached { JSONDiff.text(of: changes) }.value
     }
 
+    func changesMarkdown() async -> String {
+        let changes = visibleChanges
+        return await Task.detached { JSONDiff.markdown(of: changes) }.value
+    }
+
     private func updateVisibleChanges(after delay: Duration = .zero) {
         filterTask?.cancel()
         let diff = diff

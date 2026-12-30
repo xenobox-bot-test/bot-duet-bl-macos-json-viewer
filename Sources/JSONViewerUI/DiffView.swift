@@ -36,6 +36,9 @@ struct DiffView: View {
                     Button("Copy as Text") {
                         Task { Clipboard.copy(await comparison.changesText()) }
                     }
+                    Button("Copy as Markdown") {
+                        Task { Clipboard.copy(await comparison.changesMarkdown()) }
+                    }
                     if let patchText {
                         Button("Copy as JSON Patch") {
                             Task { if let text = await patchText() { Clipboard.copy(text) } }
